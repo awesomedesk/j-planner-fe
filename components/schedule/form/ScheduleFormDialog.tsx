@@ -8,6 +8,7 @@ import DialogFrame, { useDialogRequestClose } from '@components/dialog/DialogFra
 import CategorySelect from '@components/form/CategorySelect';
 import { ColorPicker, Field, FieldError, LaterFeature } from '@components/form/FormParts';
 import { INPUT_CLASS } from '@components/form/formStyles';
+import TimeSelect from '@components/form/TimeSelect';
 
 import { useScheduleForm, type ScheduleFormTarget } from '../hooks/useScheduleForm';
 import { SCHEDULE_COLOR_OPTIONS, TITLE_MAX_LENGTH, URL_MAX_LENGTH } from '../utils/scheduleFormUtils';
@@ -89,13 +90,11 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
               className={INPUT_CLASS}
             />
             {!values.allDay && (
-              <input
-                type="time"
-                aria-label="시작 시간"
+              <TimeSelect
+                label="시작 시간"
                 value={values.startTime}
-                onChange={(e) => form.setStart(values.startDate, e.target.value)}
-                aria-invalid={Boolean(errors.startTime)}
-                className={INPUT_CLASS}
+                onChange={(time) => form.setStart(values.startDate, time)}
+                invalid={Boolean(errors.startTime)}
               />
             )}
             <FieldError message={errors.startDate ?? errors.startTime} />
@@ -112,14 +111,7 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
               className={INPUT_CLASS}
             />
             {!values.allDay && (
-              <input
-                type="time"
-                aria-label="종료 시간"
-                value={values.endTime}
-                onChange={(e) => form.setField('endTime', e.target.value)}
-                aria-invalid={Boolean(errors.endTime)}
-                className={INPUT_CLASS}
-              />
+              <TimeSelect label="종료 시간" value={values.endTime} onChange={(time) => form.setField('endTime', time)} invalid={Boolean(errors.endTime)} />
             )}
             <FieldError message={errors.endDate ?? errors.endTime} />
           </div>

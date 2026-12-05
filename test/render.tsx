@@ -1,6 +1,6 @@
 import { render, type RenderOptions } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { Provider } from 'react-redux';
 
 import { makeStore, type AppStore } from '@store/store';
@@ -11,6 +11,8 @@ import { makeStore, type AppStore } from '@store/store';
  */
 export const renderWithStore = (ui: ReactElement, { store = makeStore(), ...options }: { store?: AppStore } & RenderOptions = {}) => {
   const user = userEvent.setup();
-  const result = render(<Provider store={store}>{ui}</Provider>, options);
+  // wrapper로 붙여서 rerender해도 store가 남는다
+  const Wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>;
+  const result = render(ui, { wrapper: Wrapper, ...options });
   return { ...result, store, user };
 };

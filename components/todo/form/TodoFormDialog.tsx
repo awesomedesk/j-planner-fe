@@ -9,6 +9,7 @@ import DialogFrame, { useDialogRequestClose } from '@components/dialog/DialogFra
 import CategorySelect from '@components/form/CategorySelect';
 import { ColorPicker, Field, FieldError, LaterFeature } from '@components/form/FormParts';
 import { INPUT_CLASS } from '@components/form/formStyles';
+import TimeSelect from '@components/form/TimeSelect';
 
 import { selectWeekStartDay } from '@store/slices/settingsSlice';
 import { formatShortDay } from '@utils/date/dateUtils';
@@ -246,7 +247,7 @@ function TimeInput({ label, ariaLabel, value, invalid, onChange }: TimeInputProp
       <span className="text-[13px] font-semibold" aria-hidden="true">
         {label}
       </span>
-      <input type="time" aria-label={ariaLabel} value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={invalid} className={INPUT_CLASS} />
+      <TimeSelect label={ariaLabel} value={value} onChange={onChange} invalid={invalid} />
     </div>
   );
 }

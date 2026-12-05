@@ -7,6 +7,7 @@ import type { Category, LocalDate, Schedule } from '@/types/api';
 import ThemeButton from '@components/button/ThemeButton';
 import DiscardConfirm from '@components/dialog/DiscardConfirm';
 import CategorySelect from '@components/form/CategorySelect';
+import TimeSelect from '@components/form/TimeSelect';
 import { INPUT_CLASS } from '@components/form/formStyles';
 import Icon from '@components/icons/LineIcon';
 
@@ -51,7 +52,6 @@ export const QUICK_ADD_POPOVER_WIDTH = 340;
 export const QUICK_ADD_SHEET_HEIGHT = 300;
 const POPOVER_HEIGHT_ESTIMATE = 300;
 /** 좁은 자리라 시계 아이콘은 숨긴다 (눌러서 바로 입력) */
-const TIME_INPUT_CLASS = `${INPUT_CLASS} min-w-0 flex-1 px-2 [&::-webkit-calendar-picker-indicator]:hidden`;
 
 const usePopoverStyle = (variant: QuickAddScheduleProps['variant'], anchor: Rect | undefined) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -208,25 +208,16 @@ export default function QuickAddSchedule({
           </div>
 
           <div className={isSheet ? 'flex items-center gap-2' : 'flex flex-col gap-3'}>
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-sm">
               {!isSheet && <span className="shrink-0 font-semibold">{formatShortDay(date)}</span>}
-              <input
-                type="time"
-                aria-label="시작 시간"
+              <TimeSelect
+                label="시작 시간"
                 value={values.startTime}
-                onChange={(e) => form.setStart(values.startDate, e.target.value)}
-                aria-invalid={Boolean(errors.startTime)}
-                className={TIME_INPUT_CLASS}
+                onChange={(time) => form.setStart(values.startDate, time)}
+                invalid={Boolean(errors.startTime)}
               />
               <span aria-hidden="true">–</span>
-              <input
-                type="time"
-                aria-label="종료 시간"
-                value={values.endTime}
-                onChange={(e) => form.setField('endTime', e.target.value)}
-                aria-invalid={Boolean(errors.endTime)}
-                className={TIME_INPUT_CLASS}
-              />
+              <TimeSelect label="종료 시간" value={values.endTime} onChange={(time) => form.setField('endTime', time)} invalid={Boolean(errors.endTime)} />
             </div>
             <CategorySelect
               ariaLabel="카테고리"

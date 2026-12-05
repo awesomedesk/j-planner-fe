@@ -172,7 +172,8 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   lastViewStorage` (the only localStorage user, static-ban exception), AppShell saves each view change. Week start = `selectWeekStartDay`
   (month grid + headers, week, list, mini calendar, header title, weekly Todo range). 12H: `formatTimeOfDay`/`formatHourLabel` +
   `useClockText()` at every time display (bars, blocks, lists, drafts, now line); 30-min = `HourLabels halfHourLines` dotted lines (height same,
-  quick-add snap unchanged D-053). Still to do: custom time picker following 12/24H (D-040).
+  quick-add snap unchanged D-053). Time inputs = `components/form/TimeSelect` (D-040·127: native selects, 12H [오전/오후][시][분] /
+  24H [시][분], minutes 00~59, value `HH:mm`; group `data-time-value`). Tests use `test/time.ts` `timeValue`/`setTime`.
 - **Plugging a feature into the day tabs / sidebar** (one line each, nothing else in shared files):
   `components/layouts/app/dayTabSlots.tsx` (mobile day tab content; only plugged tabs are enabled; `directAddLabel` makes + act directly)
   and `components/layouts/app/sidebarSectionSlots.tsx` (sidebar/fold panel section; draw the head with `header(actions)`).
@@ -208,7 +209,7 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   Node web storage off via top-level `execArgv` — `poolOptions` no longer exists since Vitest 4).
 - Tests sit next to the code: `Foo.tsx` → `Foo.test.tsx`, `fooUtils.ts` → `fooUtils.test.ts`.
 - `describe`/`it` names are Korean and cite the source: `describe('월간 달력 (US-06)')`, `it('... (D-041)')`.
-- Helpers in `test/`: `renderWithStore` (fresh `makeStore()` + `user`), `mockApi({'GET /schedules': () => json(200, [...])})`
+- Helpers in `test/`: `renderWithStore` (fresh `makeStore()` + `user`, store kept on rerender), `mockApi({'GET /schedules': () => json(200, [...])})`
   (stubs fetch; `calls(key)` returns method/path/query/body), `problem(status, code, detail)`, `fixtures.ts` (`CATEGORIES`, `schedule()`),
   `seed.ts` (BE-like schedules), `viewport.ts` (`setViewportWidth`, `setResizeHeight` for ResizeObserver).
 - Time: `vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true })` + `vi.setSystemTime(...)` **before** `makeStore()`
