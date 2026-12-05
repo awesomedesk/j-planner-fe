@@ -16,6 +16,9 @@ const setup = (routes: Parameters<typeof mockApi>[0] = {}) => {
   return { api, onClose, ...view };
 };
 
+const newGroup = () => screen.getByRole('group', { name: '새 카테고리' });
+const newColors = () => within(newGroup()).getByRole('group', { name: '색상' });
+
 const rowOf = async (name: string) => {
   const list = await screen.findByRole('list', { name: '카테고리 목록' });
   const row = await within(list).findByText(name, { selector: 'span' });
@@ -46,8 +49,8 @@ describe('카테고리 관리 (US-04)', () => {
   it('색을 고르지 않고 추가하면 color: null로 보낸다 (D-037)', async () => {
     const { api, user } = setup({ 'POST /categories': (req) => json(201, { id: 20, ...(req.body as object) }) });
     await rowOf('공부');
-    await user.type(screen.getByRole('textbox', { name: '새 카테고리 이름' }), '독서');
-    await user.click(screen.getByRole('button', { name: '추가' }));
+    await user.type(within(newGroup()).getByRole('textbox', { name: '이름' }), '독서');
+    await user.click(within(newGroup()).getByRole('button', { name: '카테고리 추가' }));
     await waitFor(() => expect(api.calls('POST /categories')).toHaveLength(1));
     expect(api.calls('POST /categories')[0].body).toEqual({ name: '독서', color: null });
     await waitFor(() => expect(api.calls('GET /categories')).toHaveLength(2)); // 추가 뒤 다시 받기
@@ -56,21 +59,21 @@ describe('카테고리 관리 (US-04)', () => {
   it('고른 색을 다시 누르면 선택 해제 → 선택 없음(null) (D-039)', async () => {
     const { api, user } = setup({ 'POST /categories': (req) => json(201, { id: 20, ...(req.body as object) }) });
     await rowOf('공부');
-    const red = within(screen.getByRole('group', { name: /새 카테고리 색/ })).getByRole('button', { name: '색 #A6323F' });
+    const red = within(within(newGroup()).getByRole('group', { name: '색상' })).getByRole('button', { name: '빨강' });
     await user.click(red);
     expect(red).toHaveAttribute('aria-pressed', 'true');
     await user.click(red);
     expect(red).toHaveAttribute('aria-pressed', 'false');
-    await user.type(screen.getByRole('textbox', { name: '새 카테고리 이름' }), '독서');
-    await user.click(screen.getByRole('button', { name: '추가' }));
+    await user.type(within(newGroup()).getByRole('textbox', { name: '이름' }), '독서');
+    await user.click(within(newGroup()).getByRole('button', { name: '카테고리 추가' }));
     await waitFor(() => expect(api.calls('POST /categories')[0]?.body).toEqual({ name: '독서', color: null }));
   });
 
   it('같은 이름(대소문자·악센트·앞뒤 공백 무시)은 요청 없이 안내 (D-035)', async () => {
     const { api, user } = setup();
     await rowOf('Study');
-    await user.type(screen.getByRole('textbox', { name: '새 카테고리 이름' }), ' STUDY ');
-    await user.click(screen.getByRole('button', { name: '추가' }));
+    await user.type(within(newGroup()).getByRole('textbox', { name: '이름' }), ' STUDY ');
+    await user.click(within(newGroup()).getByRole('button', { name: '카테고리 추가' }));
     expect(screen.getByText('이미 있는 이름이에요 (같은 이름 추가·변경 불가)')).toBeInTheDocument();
     expect(api.calls('POST /categories')).toHaveLength(0);
   });
@@ -78,15 +81,15 @@ describe('카테고리 관리 (US-04)', () => {
   it('서버가 409 CATEGORY_NAME_DUPLICATED를 주면 같은 안내', async () => {
     const { user } = setup({ 'POST /categories': () => problem(409, 'CATEGORY_NAME_DUPLICATED', '같은 이름의 카테고리가 이미 있습니다: 독서') });
     await rowOf('공부');
-    await user.type(screen.getByRole('textbox', { name: '새 카테고리 이름' }), '독서');
-    await user.click(screen.getByRole('button', { name: '추가' }));
+    await user.type(within(newGroup()).getByRole('textbox', { name: '이름' }), '독서');
+    await user.click(within(newGroup()).getByRole('button', { name: '카테고리 추가' }));
     expect(await screen.findByText('이미 있는 이름이에요 (같은 이름 추가·변경 불가)')).toBeInTheDocument();
   });
 
   it('줄에서 바로 이름·색 수정 → 바뀐 것만 PATCH (D-037)', async () => {
     const { api, user } = setup({ 'PATCH /categories/:id': (req) => json(200, { ...CATEGORIES[2], ...(req.body as object) }) });
     await user.click(within(await rowOf('업무')).getByRole('button', { name: '수정' }));
-    const input = screen.getByRole('textbox', { name: '카테고리 이름' });
+    const input = within(screen.getByRole('group', { name: '업무 수정' })).getByRole('textbox', { name: '이름' });
     await user.clear(input);
     await user.type(input, '회사');
     await user.click(screen.getByRole('button', { name: '저장' }));
@@ -116,9 +119,95 @@ describe('카테고리 관리 (US-04)', () => {
   it('입력 중에 닫으면 "작성을 취소할까요?" (D-037)', async () => {
     const { onClose, user } = setup();
     await rowOf('공부');
-    await user.type(screen.getByRole('textbox', { name: '새 카테고리 이름' }), '독');
+    await user.type(within(newGroup()).getByRole('textbox', { name: '이름' }), '독');
     await user.click(screen.getAllByRole('button', { name: '닫기' })[0]);
     expect(screen.getByRole('alertdialog', { name: '작성을 취소할까요?' })).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+});
+
+describe("'새 카테고리' 입력 그룹 (#368 D-111 · 승인 ef2c8b7 규칙 v1.5)", () => {
+  it('한 그룹 안에서 이름 → 색상(6색) → 색 상태 → 미리보기 → [카테고리 추가] 순서, 이름 옆 추가 버튼은 없다', async () => {
+    setup();
+    await rowOf('공부');
+    const group = newGroup();
+    const controls = Array.from(group.querySelectorAll('input, button')).map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim() ?? (el as HTMLInputElement).name);
+    expect(controls).toEqual(['', '파랑', '빨강', '초록', '황토', '보라', '회색', '카테고리 추가']);
+    expect(within(group).getByRole('textbox', { name: '이름' })).toBeInTheDocument();
+    expect(within(group).getAllByRole('button')).toHaveLength(7); // 6색 + 추가 (이름 옆 추가 없음)
+    for (const swatch of within(newColors()).getAllByRole('button')) expect(swatch).toHaveAttribute('type', 'button');
+  });
+
+  it("색을 안 고르면 '선택 안 함 · 기본색(파랑)으로 저장돼요', 미리보기는 파랑 점 + 이름(비면 '새 카테고리')", async () => {
+    const { user } = setup();
+    await rowOf('공부');
+    expect(within(newGroup()).getByText('선택 안 함 · 기본색(파랑)으로 저장돼요')).toBeInTheDocument();
+    const preview = within(newGroup()).getByRole('img', { name: /미리보기/ });
+    expect(preview).toHaveAccessibleName('미리보기: 파랑 새 카테고리');
+    await user.type(within(newGroup()).getByRole('textbox', { name: '이름' }), '독서');
+    expect(within(newGroup()).getByRole('img', { name: /미리보기/ })).toHaveAccessibleName('미리보기: 파랑 독서');
+  });
+
+  it("색을 고르면 ✓·눌림 표시와 '선택: 보라 · 다시 누르면 선택 해제', 다시 누르면 기본색 안내로 (D-039)", async () => {
+    const { user } = setup();
+    await rowOf('공부');
+    const purple = within(newColors()).getByRole('button', { name: '보라' });
+    await user.click(purple);
+    expect(purple).toHaveAttribute('aria-pressed', 'true');
+    expect(purple).toHaveTextContent('✓');
+    expect(within(newGroup()).getByText('선택: 보라 · 다시 누르면 선택 해제')).toBeInTheDocument();
+    expect(within(newGroup()).getByRole('img', { name: /미리보기/ })).toHaveAccessibleName('미리보기: 보라 새 카테고리');
+    await user.click(purple);
+    expect(purple).toHaveAttribute('aria-pressed', 'false');
+    expect(within(newGroup()).getByText('선택 안 함 · 기본색(파랑)으로 저장돼요')).toBeInTheDocument();
+  });
+
+  it('추가에 성공하면 이름·색을 비우고 이름 칸에 초점', async () => {
+    const { api, user } = setup({ 'POST /categories': (req) => json(201, { id: 20, ...(req.body as object) }) });
+    await rowOf('공부');
+    await user.click(within(newColors()).getByRole('button', { name: '초록' }));
+    await user.type(within(newGroup()).getByRole('textbox', { name: '이름' }), '독서');
+    await user.click(within(newGroup()).getByRole('button', { name: '카테고리 추가' }));
+    await waitFor(() => expect(api.calls('POST /categories')).toHaveLength(1));
+    expect(api.calls('POST /categories')[0].body).toEqual({ name: '독서', color: '#2F7A4B' });
+    await waitFor(() => expect(within(newGroup()).getByRole('textbox', { name: '이름' })).toHaveValue(''));
+    expect(within(newGroup()).getByRole('textbox', { name: '이름' })).toHaveFocus();
+    expect(within(newColors()).getByRole('button', { name: '초록' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('추가를 두 번 빠르게 눌러도 1개만 보낸다 (전송 잠금)', async () => {
+    const { api, user } = setup({ 'POST /categories': (req) => new Promise((resolve) => setTimeout(() => resolve(json(201, { id: 20, ...(req.body as object) })), 30)) });
+    await rowOf('공부');
+    await user.type(within(newGroup()).getByRole('textbox', { name: '이름' }), '독서');
+    await user.dblClick(within(newGroup()).getByRole('button', { name: '카테고리 추가' }));
+    await waitFor(() => expect(api.calls('POST /categories').length).toBeGreaterThan(0));
+    expect(api.calls('POST /categories')).toHaveLength(1);
+  });
+
+  it('실패하면 입력·색을 그대로 두고, 오류는 이름 칸에 이어 붙는다', async () => {
+    const { user } = setup({ 'POST /categories': () => problem(409, 'CATEGORY_NAME_DUPLICATED', '중복') });
+    await rowOf('공부');
+    await user.click(within(newColors()).getByRole('button', { name: '보라' }));
+    await user.type(within(newGroup()).getByRole('textbox', { name: '이름' }), '독서');
+    await user.click(within(newGroup()).getByRole('button', { name: '카테고리 추가' }));
+    const input = within(newGroup()).getByRole('textbox', { name: '이름' });
+    await waitFor(() => expect(input).toHaveAccessibleDescription('이미 있는 이름이에요 (같은 이름 추가·변경 불가)'));
+    expect(input).toHaveValue('독서');
+    expect(within(newColors()).getByRole('button', { name: '보라' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('수정 행: "업무 수정" 그룹에 이름 → 색상 → 미리보기 → [취소][저장]이 마지막, 저장하면 그 줄 [수정]에 초점', async () => {
+    const { user } = setup({ 'PATCH /categories/:id': (req) => json(200, { ...CATEGORIES[2], ...(req.body as object) }) });
+    await user.click(within(await rowOf('업무')).getByRole('button', { name: '수정' }));
+    const group = screen.getByRole('group', { name: '업무 수정' });
+    const order = Array.from(group.querySelectorAll('input, button')).map((el) => el.getAttribute('aria-label') ?? el.textContent?.trim());
+    expect(order.slice(-2)).toEqual(['취소', '저장']);
+    expect(order.indexOf('파랑')).toBeLessThan(order.indexOf('취소'));
+    expect(within(group).getByRole('img', { name: /미리보기/ })).toBeInTheDocument();
+    await user.click(within(group).getByRole('button', { name: '보라' }));
+    await user.click(within(group).getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(screen.queryByRole('group', { name: '업무 수정' })).not.toBeInTheDocument());
+    expect(within(await rowOf('업무')).getByRole('button', { name: '수정' })).toHaveFocus();
   });
 });
