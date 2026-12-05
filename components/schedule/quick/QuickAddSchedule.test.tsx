@@ -281,7 +281,8 @@ describe('빠른 추가 시작·종료 날짜 (D-112·123, #369 · 6b94e9a v1.4)
     setTime(screen, '종료 시간', '14:00');
     expect(within(dialog()).getByRole('alert')).toHaveTextContent('종료가 시작과 같아요. 종료 시간을 바꿔 주세요.');
     expect(saveButton()).toBeDisabled();
-    expect(endDate()).toHaveAttribute('aria-invalid', 'true');
+    expect(endDate()).toHaveAccessibleDescription('종료가 시작과 같아요. 종료 시간을 바꿔 주세요.');
+    for (const box of within(screen.getByRole('group', { name: '종료 시간' })).getAllByRole('combobox')) expect(box).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('직접 고른 종료 날짜가 시작보다 이르면 오류 (날짜를 덮어쓰지 않음)', async () => {

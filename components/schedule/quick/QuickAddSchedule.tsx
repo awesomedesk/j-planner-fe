@@ -7,14 +7,16 @@ import type { Category, LocalDate, Schedule } from '@/types/api';
 import ThemeButton from '@components/button/ThemeButton';
 import DiscardConfirm from '@components/dialog/DiscardConfirm';
 import CategorySelect from '@components/form/CategorySelect';
+import DatePicker from '@components/form/DatePicker';
 import TimeSelect from '@components/form/TimeSelect';
 import { INPUT_CLASS } from '@components/form/formStyles';
 import Icon from '@components/icons/LineIcon';
 
-import { formatShortDay } from '@utils/date/dateUtils';
+import { formatDayTitle, toLocalDate } from '@utils/date/dateUtils';
 import { placePopover, type Rect } from '@utils/dom/placement';
 
 import { useScheduleForm } from '../hooks/useScheduleForm';
+import { changeEndTime, chooseEndDate, endDayOffsetLabel, moveStart, quickAddRangeError, type QuickAddRange } from '../utils/quickAddDates';
 import { TITLE_MAX_LENGTH, type ScheduleFormValues } from '../utils/scheduleFormUtils';
 
 /** 임시 블록에 보여 줄 값 (D-017) */
@@ -27,7 +29,7 @@ export interface QuickAddPreview {
 export interface QuickAddScheduleProps {
   /** PC·태블릿: 누른 시간 옆 팝업(PC-03) / 모바일: 아래 시트(MO-12) */
   variant: 'popover' | 'sheet';
-  /** 누른 날 (바꿀 수 없음. 날짜를 바꾸려면 '자세히 입력') */
+  /** 누른 날 (시작 날짜의 처음 값. 날짜 버튼으로 바꿀 수 있다, #369) */
   date: LocalDate;
   /** 누른 칸 시작 `HH:mm` (30분 단위, D-053) */
   startTime: string;
@@ -53,12 +55,16 @@ export const QUICK_ADD_SHEET_HEIGHT = 300;
 const POPOVER_HEIGHT_ESTIMATE = 300;
 /** 좁은 자리라 시계 아이콘은 숨긴다 (눌러서 바로 입력) */
 
-const usePopoverStyle = (variant: QuickAddScheduleProps['variant'], anchor: Rect | undefined) => {
+/** 보는 해와 다른 날짜는 연도를 붙인다 (v1.4): `9월 25일 (금)` / `2027년 1월 1일 (금)` */
+const dateLabel = (date: LocalDate, today: LocalDate) => (date.slice(0, 4) === today.slice(0, 4) ? '' : `${Number(date.slice(0, 4))}년 `) + formatDayTitle(date);
+
+const usePopoverStyle = (variant: QuickAddScheduleProps['variant'], anchor: Rect | undefined, layoutKey: unknown) => {
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(POPOVER_HEIGHT_ESTIMATE);
+  // 날짜 선택을 열고 닫으면 높이가 바뀐다 → 다시 재서 화면 안에 둔다 (v1.4)
   useLayoutEffect(() => {
     if (ref.current?.offsetHeight) setHeight(ref.current.offsetHeight);
-  }, []);
+  }, [layoutKey]);
 
   if (variant === 'sheet' || !anchor) return { ref, style: variant === 'sheet' ? { height: QUICK_ADD_SHEET_HEIGHT } : undefined };
   const bounds = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
@@ -69,7 +75,7 @@ const usePopoverStyle = (variant: QuickAddScheduleProps['variant'], anchor: Rect
 
 /**
  * QuickAddSchedule - 빈 시간을 눌러 일정 빠르게 추가 (US-10, D-017 · D-021)
- * - 제목·시간·카테고리만. 날짜는 누른 날로 고정, 나머지는 '자세히 입력'
+ * - 제목·시작/종료 날짜와 시각·카테고리만, 나머지는 '자세히 입력'. 날짜는 버튼 → 달력형 선택 (D-112·123, #369 v1.4)
  * - 저장 전까지 시간표에 점선 임시 블록 (onPreviewChange로 알려 준다)
  * - 바깥·Esc·닫기·취소: 입력한 것이 없으면 바로 닫고, 있으면 "작성을 취소할까요?" (D-037)
  * - Todo는 M2(US-13)에서 연결. 지금은 고르기만 막아 둔다
@@ -94,7 +100,24 @@ export default function QuickAddSchedule({
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
   const isSheet = variant === 'sheet';
-  const { ref: panelRef, style } = usePopoverStyle(variant, anchor);
+  /** 종료 날짜를 직접 골랐는가 (D-112: 고른 날짜는 덮어쓰지 않음) */
+  const [endDateManual, setEndDateManual] = useState(false);
+  /** 열린 날짜 선택 (시작/종료) */
+  const [picker, setPicker] = useState<'start' | 'end' | null>(null);
+  const { ref: panelRef, style } = usePopoverStyle(variant, anchor, picker);
+  const today = toLocalDate(new Date());
+  const range: QuickAddRange = { startDate: values.startDate, startTime: values.startTime, endDate: values.endDate, endTime: values.endTime, endDateManual };
+  const applyRange = (next: QuickAddRange) => {
+    setEndDateManual(next.endDateManual);
+    form.setTimes({ startDate: next.startDate, startTime: next.startTime, endDate: next.endDate, endTime: next.endTime });
+  };
+  const rangeError = quickAddRangeError(range);
+  const offset = endDayOffsetLabel(values.startDate, values.endDate);
+  const closePicker = useCallback(() => {
+    const which = picker;
+    setPicker(null);
+    if (which) panelRef.current?.querySelector<HTMLElement>(`[data-date-picker-trigger="${which}"]`)?.focus();
+  }, [picker, panelRef]);
 
   const requestClose = useCallback(() => {
     if (form.isDirty) setIsConfirmOpen(true);
@@ -119,6 +142,10 @@ export default function QuickAddSchedule({
    * 그 밖이면 닫기 요청
    */
   const handleBackdropClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (picker) {
+      closePicker();
+      return;
+    }
     const backdrop = event.currentTarget;
     backdrop.style.pointerEvents = 'none';
     const below = document.elementFromPoint?.(event.clientX, event.clientY) ?? null;
@@ -137,7 +164,7 @@ export default function QuickAddSchedule({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (isConfirmOpen) setIsConfirmOpen(false);
       else requestClose();
     };
@@ -166,8 +193,6 @@ export default function QuickAddSchedule({
         <div className="mb-3 flex items-center justify-between">
           <h2 className="flex items-baseline gap-2 text-[15px] font-bold">
             빠른 추가
-            {/* 모바일은 시간 줄이 좁아 날짜를 머리에 */}
-            {isSheet && <span className="text-[13px] font-semibold text-tp-muted">{formatShortDay(date)}</span>}
           </h2>
           <button type="button" onClick={requestClose} aria-label="닫기" className="inline-flex h-8 w-8 items-center justify-center rounded-md">
             <Icon name="close" size={18} />
@@ -207,26 +232,50 @@ export default function QuickAddSchedule({
             <FieldError message={errors.title} />
           </div>
 
-          <div className={isSheet ? 'flex items-center gap-2' : 'flex flex-col gap-3'}>
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-sm">
-              {!isSheet && <span className="shrink-0 font-semibold">{formatShortDay(date)}</span>}
-              <TimeSelect
-                label="시작 시간"
-                value={values.startTime}
-                onChange={(time) => form.setStart(values.startDate, time)}
-                invalid={Boolean(errors.startTime)}
+          {/* 시작·종료 두 줄: [날짜 ▾] [시각]. 종료 날짜가 다르면 '다음 날'/'n일 뒤' (D-112·123, v1.4) */}
+          <div role="group" aria-label="일시" className="flex flex-col gap-2 text-sm">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="w-8 shrink-0 font-semibold">시작</span>
+              <DateButton
+                which="start"
+                label={`시작 날짜 ${dateLabel(values.startDate, today)}`}
+                text={dateLabel(values.startDate, today)}
+                expanded={picker === 'start'}
+                onClick={() => setPicker(picker === 'start' ? null : 'start')}
               />
-              <span aria-hidden="true">–</span>
-              <TimeSelect label="종료 시간" value={values.endTime} onChange={(time) => form.setField('endTime', time)} invalid={Boolean(errors.endTime)} />
+              <TimeSelect label="시작 시간" value={values.startTime} onChange={(time) => applyRange(moveStart(range, values.startDate, time))} />
             </div>
-            <CategorySelect
-              ariaLabel="카테고리"
-              categories={categories}
-              value={values.categoryId}
-              onChange={(categoryId) => form.setField('categoryId', categoryId)}
-              className={isSheet ? 'w-[110px] shrink-0' : ''}
-            />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="w-8 shrink-0 font-semibold">종료</span>
+              <DateButton
+                which="end"
+                label={`종료 날짜 ${dateLabel(values.endDate, today)}${offset ? `, ${offset}` : ''}`}
+                text={dateLabel(values.endDate, today)}
+                badge={offset}
+                invalid={Boolean(rangeError)}
+                expanded={picker === 'end'}
+                onClick={() => setPicker(picker === 'end' ? null : 'end')}
+              />
+              <TimeSelect label="종료 시간" value={values.endTime} onChange={(time) => applyRange(changeEndTime(range, time))} invalid={Boolean(rangeError)} />
+            </div>
+            {picker && (
+              <DatePicker
+                label={picker === 'start' ? '시작 날짜 선택' : '종료 날짜 선택'}
+                value={picker === 'start' ? values.startDate : values.endDate}
+                onClose={closePicker}
+                onSelect={(picked) => {
+                  applyRange(picker === 'start' ? moveStart(range, picked, values.startTime) : chooseEndDate(range, picked));
+                  closePicker();
+                }}
+              />
+            )}
+            {rangeError && (
+              <p id="quick-add-range-error" role="alert" className="text-xs font-semibold text-danger">
+                {rangeError}
+              </p>
+            )}
           </div>
+          <CategorySelect ariaLabel="카테고리" categories={categories} value={values.categoryId} onChange={(categoryId) => form.setField('categoryId', categoryId)} />
           <FieldError message={errors.startTime ?? errors.endTime ?? errors.endDate} />
 
           {form.formError && (
@@ -245,7 +294,14 @@ export default function QuickAddSchedule({
                   취소
                 </ThemeButton>
               )}
-              <ThemeButton data-save-button size="md" variant="primary" type="submit" disabled={form.isSubmitting}>
+              <ThemeButton
+                data-save-button
+                size="md"
+                variant="primary"
+                type="submit"
+                disabled={form.isSubmitting || Boolean(rangeError)}
+                aria-describedby={rangeError ? 'quick-add-range-error' : undefined}
+              >
                 저장
               </ThemeButton>
             </div>
@@ -255,6 +311,38 @@ export default function QuickAddSchedule({
 
       {isConfirmOpen && <DiscardConfirm onKeepEditing={() => setIsConfirmOpen(false)} onDiscard={onClose} />}
     </>
+  );
+}
+
+interface DateButtonProps {
+  which: 'start' | 'end';
+  label: string;
+  text: string;
+  badge?: string | null;
+  invalid?: boolean;
+  expanded: boolean;
+  onClick: () => void;
+}
+
+/** 날짜 버튼: 날짜(+다음 날 표식) ▾ → 날짜 선택 (v1.4) */
+function DateButton({ which, label, text, badge = null, invalid = false, expanded, onClick }: DateButtonProps) {
+  return (
+    <button
+      type="button"
+      data-date-picker-trigger={which}
+      aria-label={label}
+      aria-haspopup="dialog"
+      aria-expanded={expanded}
+      // 버튼에는 aria-invalid를 쓸 수 없어 오류 문장을 설명으로 잇는다 (테두리는 data-invalid)
+      aria-describedby={invalid ? 'quick-add-range-error' : undefined}
+      data-invalid={invalid || undefined}
+      onClick={onClick}
+      className="inline-flex h-10 min-w-0 items-center gap-1 rounded-lg border border-tp-line bg-white px-2 text-sm text-ink data-[invalid]:border-danger"
+    >
+      <span className="truncate">{text}</span>
+      {badge && <span className="shrink-0 rounded bg-tp-secondary px-1 text-[11px] font-semibold text-tp-on-secondary">{badge}</span>}
+      <Icon name="chevronDown" size={14} className="shrink-0 text-tp-muted" />
+    </button>
   );
 }
 

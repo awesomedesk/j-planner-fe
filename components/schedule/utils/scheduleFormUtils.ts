@@ -63,14 +63,14 @@ export const splitDateTime = (value: string) => ({
 export const joinDateTime = (date: LocalDate, time: string) => `${date}T${time}:00`;
 
 /** `YYYY-MM-DD` + `HH:mm`을 분 단위 숫자로 (비교·길이 계산용, 시간대와 무관) */
-const toMinutes = (date: LocalDate, time: string) => {
+export const toMinutes = (date: LocalDate, time: string) => {
   const [y, m, d] = date.split('-').map(Number);
   const [hh, mm] = time.split(':').map(Number);
   return Date.UTC(y, m - 1, d, hh, mm) / 60000;
 };
 
 /** 분 단위 숫자 → { date, time } */
-const fromMinutes = (minutes: number) => {
+export const fromMinutes = (minutes: number) => {
   const d = new Date(minutes * 60000);
   return {
     date: `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`,
@@ -153,6 +153,12 @@ export const shiftEndWithStart = (
 
 // ---------------------------------------------------------------- 검사
 
+/** 종료 시각 오류 문장 — 빠른 추가와 일정 창이 같이 쓴다 (#369 DESIGN 확인, 6b94e9a v1.4) */
+export const RANGE_ERROR = {
+  same: '종료가 시작과 같아요. 종료 시간을 바꿔 주세요.',
+  earlier: '종료가 시작보다 빨라요. 종료 날짜나 시간을 확인해 주세요.',
+} as const;
+
 const isHttpUrl = (value: string) => /^https?:\/\/\S+$/i.test(value);
 
 /** 서버와 같은 규칙으로 먼저 검사한다 (08-api-design 4절). 서버 오류도 따로 받아서 보여준다 */
@@ -172,8 +178,10 @@ export const validateScheduleForm = (values: ScheduleFormValues): ScheduleFormEr
     } else if (!values.startTime || !values.endTime) {
       if (!values.startTime) errors.startTime = '시작 시간을 고르세요';
       if (!values.endTime) errors.endTime = '종료 시간을 고르세요';
-    } else if (toMinutes(values.endDate, values.endTime) <= toMinutes(values.startDate, values.startTime)) {
-      errors.endTime = '종료가 시작보다 늦어야 해요';
+    } else {
+      const gap = toMinutes(values.endDate, values.endTime) - toMinutes(values.startDate, values.startTime);
+      if (gap === 0) errors.endTime = RANGE_ERROR.same;
+      else if (gap < 0) errors.endTime = RANGE_ERROR.earlier;
     }
   }
 
