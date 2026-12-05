@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, todo } from '@/test/fixtures';
 import { json, mockApi } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
+import { setTime, timeValue } from '@/test/time';
 import { SEED_SCHEDULES } from '@/test/seed';
 import { resetViewport, setReducedMotion, setViewportWidth } from '@/test/viewport';
 import { setCategoryFilter, setViewMode } from '@store/slices/calendarSlice';
@@ -292,8 +293,8 @@ describe('빈 시간 눌러 빠른 추가 (US-10)', () => {
     const full = screen.getByRole('dialog', { name: '일정 추가' });
     expect(within(full).getByRole('textbox', { name: '제목' })).toHaveValue('치과 예약');
     expect(within(full).getByLabelText('시작 날짜')).toHaveValue('2026-09-25');
-    expect(within(full).getByLabelText('시작 시간')).toHaveValue('09:00');
-    expect(within(full).getByLabelText('종료 시간')).toHaveValue('10:00');
+    expect(timeValue(within(full), '시작 시간')).toBe('09:00');
+    expect(timeValue(within(full), '종료 시간')).toBe('10:00');
   });
 
   it('390px 일간: 아래 시트로 열린다 (MO-12, 취소 버튼 없음)', async () => {
@@ -361,7 +362,7 @@ describe('빠른 추가 조절·옮기기 (D-053)', () => {
     fireEvent.pointerDown(screen.getByTestId('draft-handle-end'), { clientY: 10 * 48 });
     fireEvent.pointerMove(window, { clientY: 11 * 48 + 30 });
     fireEvent.pointerUp(window, { clientY: 11 * 48 + 30 });
-    expect(screen.getByLabelText('종료 시간')).toHaveValue('11:30');
+    expect(timeValue(screen, '종료 시간')).toBe('11:30');
     expect(screen.getByTestId('draft-block')).toHaveTextContent('(제목 없음) · 09:00-11:30');
   });
 
@@ -369,7 +370,7 @@ describe('빠른 추가 조절·옮기기 (D-053)', () => {
     const { column } = await openDay();
     fireEvent.click(column, { clientY: 15 * 48 + 40 });
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('시작 시간')).toHaveValue('15:30');
+    expect(timeValue(screen, '시작 시간')).toBe('15:30');
     expect(screen.getByTestId('draft-block')).toHaveTextContent('(제목 없음) · 15:30-16:30');
   });
 
@@ -379,12 +380,12 @@ describe('빠른 추가 조절·옮기기 (D-053)', () => {
     fireEvent.click(column, { clientY: 15 * 48 + 5 });
     await user.click(screen.getByRole('button', { name: '계속 작성' }));
     expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue('독서');
-    expect(screen.getByLabelText('시작 시간')).toHaveValue('09:00');
+    expect(timeValue(screen, '시작 시간')).toBe('09:00');
 
     fireEvent.click(column, { clientY: 15 * 48 + 5 });
     await user.click(screen.getByRole('button', { name: '작성 취소' }));
     expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue('');
-    expect(screen.getByLabelText('시작 시간')).toHaveValue('15:00');
+    expect(timeValue(screen, '시작 시간')).toBe('15:00');
   });
 });
 

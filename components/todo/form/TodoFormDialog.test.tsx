@@ -5,6 +5,7 @@ import type { Todo } from '@/types/api';
 import { CATEGORIES } from '@/test/fixtures';
 import { json, mockApi, problem } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
+import { setTime, timeValue } from '@/test/time';
 
 import { applySettings } from '@store/slices/settingsSlice';
 import { makeStore } from '@store/store';
@@ -70,8 +71,8 @@ describe('Todo 추가 (US-12, OV-02 · MO-09)', () => {
     const { api, user, onSaved } = openCreate();
     await user.type(screen.getByRole('textbox', { name: '제목' }), '기획서 초안');
     await user.click(screen.getByRole('switch', { name: '시간 지정' }));
-    expect(screen.getByLabelText('시작 시간')).toHaveValue('15:00');
-    fireEvent.change(screen.getByLabelText('종료 시간'), { target: { value: '16:30' } });
+    expect(timeValue(screen, '시작 시간')).toBe('15:00');
+    setTime(screen, '종료 시간', '16:30');
     await user.selectOptions(screen.getByRole('combobox', { name: '카테고리' }), '업무');
     await user.click(screen.getByRole('button', { name: '색 #5B5F97' }));
     await user.click(saveButton());
@@ -163,8 +164,8 @@ describe('Todo 수정·삭제 (US-12)', () => {
     expect(screen.getByRole('dialog', { name: 'Todo 수정' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue('기획서 초안');
     expect(typeRadio('주간 목표')).toBeChecked();
-    expect(screen.getByLabelText('시작 시간')).toHaveValue('11:00');
-    expect(screen.getByLabelText('종료 시간')).toHaveValue('12:30');
+    expect(timeValue(screen, '시작 시간')).toBe('11:00');
+    expect(timeValue(screen, '종료 시간')).toBe('12:30');
     expect(screen.getByRole('combobox', { name: '카테고리' })).toHaveDisplayValue('업무');
   });
 
@@ -210,8 +211,8 @@ describe('시간 미지정 Todo에 시간 정하기 (US-18 Q4)', () => {
     openWithTime();
     expect(screen.getByRole('dialog', { name: 'Todo 수정' })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: '시간 지정' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByLabelText('시작 시간')).toHaveValue('15:00');
-    expect(screen.getByLabelText('종료 시간')).toHaveValue('16:00');
+    expect(timeValue(screen, '시작 시간')).toBe('15:00');
+    expect(timeValue(screen, '종료 시간')).toBe('16:00');
   });
 
   it('바로 저장하면 시간만 PATCH → 시간표 블록 (US-18 AC)', async () => {

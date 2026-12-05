@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '@/test/fixtures';
 import { json, mockApi } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
+import { setTime, timeValue } from '@/test/time';
 import { setViewportWidth } from '@/test/viewport';
 
 import QuickAddSchedule from './QuickAddSchedule';
@@ -34,8 +35,8 @@ describe('빠른 추가 팝업 (US-10, D-017, PC-03)', () => {
   it('누른 칸 시각부터 1시간, 날짜는 누른 날', () => {
     open();
     expect(within(dialog()).getByText('9/24 (목)')).toBeInTheDocument();
-    expect(screen.getByLabelText('시작 시간')).toHaveValue('14:00');
-    expect(screen.getByLabelText('종료 시간')).toHaveValue('15:00');
+    expect(timeValue(screen, '시작 시간')).toBe('14:00');
+    expect(timeValue(screen, '종료 시간')).toBe('15:00');
     expect(titleInput()).toHaveFocus();
   });
 
@@ -63,8 +64,8 @@ describe('빠른 추가 팝업 (US-10, D-017, PC-03)', () => {
   it('시작 시간을 바꾸면 종료도 같은 길이만큼 옮겨진다', async () => {
     open();
     // time 칸은 브라우저가 한 번에 값을 바꾼다 (글자 단위 입력이 아님)
-    fireEvent.change(screen.getByLabelText('시작 시간'), { target: { value: '16:30' } });
-    expect(screen.getByLabelText('종료 시간')).toHaveValue('17:30');
+    setTime(screen, '시작 시간', '16:30');
+    expect(timeValue(screen, '종료 시간')).toBe('17:30');
   });
 
   it('저장 → 08-api-design 모양으로 POST 하고 onSaved', async () => {
@@ -101,7 +102,7 @@ describe('빠른 추가 팝업 (US-10, D-017, PC-03)', () => {
 
   it('23:00을 누르면 종료는 다음 날 00:00 (자정까지)', async () => {
     const { api, user, onSaved } = open({ startTime: '23:00' });
-    expect(screen.getByLabelText('종료 시간')).toHaveValue('00:00');
+    expect(timeValue(screen, '종료 시간')).toBe('00:00');
     await user.type(titleInput(), '야간 작업{Enter}');
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(api.calls('POST /schedules')[0].body).toMatchObject({ start: '2026-09-24T23:00:00', end: '2026-09-25T00:00:00' });
@@ -164,8 +165,8 @@ describe('모바일 빠른 추가 바텀 시트 (US-10, MO-12)', () => {
 describe('빠른 추가 시간 조절 (D-053)', () => {
   it('끌어서 만든 길이로 시작 (09:00부터 2시간), 아직 입력한 것은 없음', async () => {
     const { user, onClose } = open({ startTime: '09:00', durationMinutes: 120 });
-    expect(screen.getByLabelText('시작 시간')).toHaveValue('09:00');
-    expect(screen.getByLabelText('종료 시간')).toHaveValue('11:00');
+    expect(timeValue(screen, '시작 시간')).toBe('09:00');
+    expect(timeValue(screen, '종료 시간')).toBe('11:00');
     await user.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalled(); // 확인 없이 닫힘
   });
@@ -186,16 +187,16 @@ describe('빠른 추가 시간 조절 (D-053)', () => {
         times={{ startDate: '2026-09-24', startTime: '14:30', endDate: '2026-09-24', endTime: '16:00' }}
       />
     );
-    expect(screen.getByLabelText('시작 시간')).toHaveValue('14:30');
-    expect(screen.getByLabelText('종료 시간')).toHaveValue('16:00');
+    expect(timeValue(screen, '시작 시간')).toBe('14:30');
+    expect(timeValue(screen, '종료 시간')).toBe('16:00');
     expect(view.onPreviewChange).toHaveBeenLastCalledWith({ title: '', startTime: '14:30', endTime: '16:00' });
   });
 
   it('시간 칸에서는 분을 자유롭게 (14:10)', () => {
     open();
-    fireEvent.change(screen.getByLabelText('시작 시간'), { target: { value: '14:10' } });
-    expect(screen.getByLabelText('시작 시간')).toHaveValue('14:10');
-    expect(screen.getByLabelText('종료 시간')).toHaveValue('15:10');
+    setTime(screen, '시작 시간', '14:10');
+    expect(timeValue(screen, '시작 시간')).toBe('14:10');
+    expect(timeValue(screen, '종료 시간')).toBe('15:10');
   });
 
   it('입력했는지를 바깥(AppShell)에 알린다 — 다른 빈 시간을 누를 때 확인용 (Q7)', async () => {

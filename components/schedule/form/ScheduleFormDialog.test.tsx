@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, schedule } from '@/test/fixtures';
 import { json, mockApi, problem } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
+import { setTime, timeValue } from '@/test/time';
 
 import ScheduleFormDialog from './ScheduleFormDialog';
 
@@ -37,8 +38,8 @@ const saveButton = () => screen.getAllByRole('button', { name: '저장' })[0];
 describe('일정 추가 (US-05)', () => {
   it('기본 시각: 지금(14:17) 이후 가장 가까운 정각부터 1시간 (D-037)', () => {
     openCreate();
-    expect(screen.getByLabelText('시작 시간')).toHaveValue('15:00');
-    expect(screen.getByLabelText('종료 시간')).toHaveValue('16:00');
+    expect(timeValue(screen, '시작 시간')).toBe('15:00');
+    expect(timeValue(screen, '종료 시간')).toBe('16:00');
   });
 
   it('카테고리 기본값은 미지정 (D-014)', () => {
@@ -146,8 +147,8 @@ describe('빠른 추가에서 자세히 입력 (US-10)', () => {
     );
     expect(screen.getByRole('textbox', { name: '제목' })).toHaveValue('팀 미팅');
     expect(screen.getByLabelText('시작 날짜')).toHaveValue('2026-09-24');
-    expect(screen.getByLabelText('시작 시간')).toHaveValue('14:00');
-    expect(screen.getByLabelText('종료 시간')).toHaveValue('15:30');
+    expect(timeValue(screen, '시작 시간')).toBe('14:00');
+    expect(timeValue(screen, '종료 시간')).toBe('15:30');
     expect(screen.getByRole('combobox', { name: '카테고리' })).toHaveDisplayValue('업무');
     await user.keyboard('{Escape}');
     expect(screen.getByRole('alertdialog', { name: '작성을 취소할까요?' })).toBeInTheDocument();

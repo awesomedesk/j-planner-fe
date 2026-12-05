@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '@/test/fixtures';
 import { json, mockApi } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
+import { setTime, timeValue } from '@/test/time';
 import { setViewportWidth } from '@/test/viewport';
 import { fetchCategories } from '@store/slices/categorySlice';
 import { makeStore } from '@store/store';
@@ -41,8 +42,8 @@ describe('월간 빈 칸 더블클릭 빠른 추가 연결 (D-110, #367)', () =>
     expect(popovers).toHaveLength(1);
     expect(store.getState().calendar.viewMode).toBe('MONTH');
     expect(within(popovers[0]).getByRole('textbox', { name: '제목' })).toHaveFocus();
-    expect(within(popovers[0]).getByLabelText('시작 시간')).toHaveValue('11:00');
-    expect(within(popovers[0]).getByLabelText('종료 시간')).toHaveValue('12:00');
+    expect(timeValue(within(popovers[0]), '시작 시간')).toBe('11:00');
+    expect(timeValue(within(popovers[0]), '종료 시간')).toBe('12:00');
 
     await user.type(within(popovers[0]).getByRole('textbox', { name: '제목' }), '기획 회의');
     expect(within(cellOf('9월 23일 (수)')).getByTestId('month-quick-add-draft')).toHaveTextContent('기획 회의 · 11:00-12:00');
@@ -58,8 +59,8 @@ describe('월간 빈 칸 더블클릭 빠른 추가 연결 (D-110, #367)', () =>
     const { user, api } = await setup(1440, new Date(2026, 8, 25, 23, 15));
     await user.dblClick(cellOf('9월 25일 (금)'));
     const popover = screen.getByRole('dialog', { name: '빠른 추가' });
-    expect(within(popover).getByLabelText('시작 시간')).toHaveValue('23:00');
-    expect(within(popover).getByLabelText('종료 시간')).toHaveValue('23:59');
+    expect(timeValue(within(popover), '시작 시간')).toBe('23:00');
+    expect(timeValue(within(popover), '종료 시간')).toBe('23:59');
     await user.type(within(popover).getByRole('textbox', { name: '제목' }), '정리');
     await user.click(within(popover).getByRole('button', { name: '저장' }));
     await waitFor(() => expect(api.calls('POST /schedules')).toHaveLength(1));
