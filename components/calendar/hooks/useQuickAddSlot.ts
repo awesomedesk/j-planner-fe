@@ -7,7 +7,7 @@ import type { LocalDate } from '@/types/api';
 
 import { revealScrollDelta, type Rect } from '@utils/dom/placement';
 
-import { clockToMinutes, minutesToClock, slotStartTime, type MinuteRange, type TimetableDraft } from '../utils/timetableUtils';
+import { draftPieceOn, clockToMinutes, minutesToClock, slotStartTime, type MinuteRange, type TimetableDraft } from '../utils/timetableUtils';
 
 import { useDraftDrag, useDragCreate } from './useTimetableDrag';
 
@@ -88,7 +88,11 @@ export function useTimetableQuickAdd({ hourHeight, enableDragCreate, onAddAt, dr
       const { range } = create.creating;
       return { draft: { date, startTime: minutesToClock(range.start), endTime: minutesToClock(range.end), title: '' }, isAdjustable: false };
     }
-    return draft?.date === date ? { draft, isAdjustable: Boolean(onDraftChange) } : null;
+    // 여러 날이면 날짜별 조각. 끌어서 바꾸기는 하루짜리 임시 블록만 (#369)
+    const piece = draft ? draftPieceOn(draft, date) : null;
+    if (!piece || !draft) return null;
+    const isSingleDay = !draft.endDate || draft.endDate === draft.date;
+    return { draft: piece, isAdjustable: Boolean(onDraftChange) && isSingleDay };
   };
 
   return { columnProps, draftFor, startDrag };

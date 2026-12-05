@@ -55,7 +55,9 @@ export function useQuickAddState() {
     isDirty.current = dirty;
   }, []);
 
-  const draft: TimetableDraft | null = slot && preview ? { date: slot.date, ...preview } : null;
+  // 임시 표식은 고른 시작~종료 날짜에 (#369). 시작 날짜를 옮기면 원래 칸에는 남지 않는다
+  const draft: TimetableDraft | null =
+    slot && preview ? { date: preview.startDate, endDate: preview.endDate, startTime: preview.startTime, endTime: preview.endTime, title: preview.title } : null;
 
   return {
     slot,

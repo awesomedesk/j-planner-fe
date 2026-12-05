@@ -22,7 +22,9 @@ import { TITLE_MAX_LENGTH, type ScheduleFormValues } from '../utils/scheduleForm
 /** 임시 블록에 보여 줄 값 (D-017) */
 export interface QuickAddPreview {
   title: string;
+  startDate: LocalDate;
   startTime: string;
+  endDate: LocalDate;
   endTime: string;
 }
 
@@ -159,8 +161,8 @@ export default function QuickAddSchedule({
   };
 
   useEffect(() => {
-    onPreviewChange({ title: values.title, startTime: values.startTime, endTime: values.endTime });
-  }, [onPreviewChange, values.title, values.startTime, values.endTime]);
+    onPreviewChange({ title: values.title, startDate: values.startDate, startTime: values.startTime, endDate: values.endDate, endTime: values.endTime });
+  }, [onPreviewChange, values.title, values.startDate, values.startTime, values.endDate, values.endTime]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

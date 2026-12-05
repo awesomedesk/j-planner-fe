@@ -325,7 +325,10 @@ export const draftBlockLabel = (title: string, startTime: string, endTime: strin
 
 /** 빠른 추가 중인 임시 블록 (US-10). 날짜는 누른 날, 시간·제목은 입력 중인 값 */
 export interface TimetableDraft {
+  /** 시작 날짜 */
   date: LocalDate;
+  /** 종료 날짜 (빠른 추가에서 고른 값, #369). 없으면 하루짜리 — 끝이 시작보다 이르면 다음 날까지로 본다 */
+  endDate?: LocalDate;
   startTime: string;
   endTime: string;
   title: string;
@@ -383,4 +386,18 @@ export const dragCreateRange = (fromMinutes: number, toMinutes: number): MinuteR
   const start = clampMinutes(snap(Math.min(fromMinutes, toMinutes), Math.floor), 0, MINUTES_PER_DAY - QUICK_ADD_SNAP_MINUTES);
   const end = clampMinutes(snap(Math.max(fromMinutes, toMinutes), Math.ceil), start + QUICK_ADD_SNAP_MINUTES, MINUTES_PER_DAY);
   return { start, end };
+};
+
+/**
+ * 여러 날 임시 블록의 그날 조각 (#369, 일정 블록 D-045와 같게)
+ * 시작 날 = 시작~자정, 가운데 날 = 하루 종일, 끝 날 = 0시~종료(00:00에 끝나면 그리지 않음), 그 밖의 날 = null.
+ * 종료 날짜가 없거나 시작과 같으면 그날만 그대로
+ */
+export const draftPieceOn = (draft: TimetableDraft, date: LocalDate): TimetableDraft | null => {
+  const endDate = draft.endDate ?? draft.date;
+  if (endDate <= draft.date) return date === draft.date ? draft : null;
+  if (date < draft.date || date > endDate) return null;
+  if (date === draft.date) return { ...draft, endTime: '00:00' };
+  if (date === endDate) return draft.endTime === '00:00' ? null : { ...draft, date, startTime: '00:00' };
+  return { ...draft, date, startTime: '00:00', endTime: '00:00' };
 };

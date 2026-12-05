@@ -164,7 +164,7 @@ export default function CalendarMonthly({ variant, onOpenSchedule, onTapDate, on
                   onSelect={handleSelect}
                   onAddAt={onAddAt}
                   quickAddDate={quickAddDate}
-                  draft={draft?.date === day.date ? draft : null}
+                  draft={draft && draft.date <= day.date && day.date <= (draft.endDate ?? draft.date) ? draft : null}
                   onOpenSchedule={onOpenSchedule}
                   onOpenDday={onOpenDday}
                   onOpenMore={setMoreDate}
@@ -306,7 +306,7 @@ function BarCell({ day, schedules, ddayChips, hasDiary, onOpenDiary, categoriesB
           data-testid="month-quick-add-draft"
           className="h-[18px] shrink-0 truncate rounded border-2 border-dashed border-tp-primary bg-white px-1 text-[11px] font-semibold leading-[14px] text-ink"
         >
-          {monthDraftLabel(draft.title, draft.startTime, draft.endTime, clock)}
+          {monthDraftLabel(draft.title, draft.startTime, draft.endTime, clock, draft.endDate ? { startDate: draft.date, endDate: draft.endDate } : undefined)}
         </div>
       )}
       {hiddenCount > 0 && (

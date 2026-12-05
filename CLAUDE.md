@@ -121,6 +121,8 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   - Quick add dates (#369 D-112·123, 6b94e9a v1.4): two rows 시작/종료 [날짜 ▾][TimeSelect]; `components/form/DatePicker` (arrows, PageUp/Down,
     Enter, Esc closes only the picker); sync rules in `schedule/utils/quickAddDates` (`moveStart` keeps length, `changeEndTime` auto next day
     unless `endDateManual`, `quickAddRangeError` blocks save); shared `RANGE_ERROR` sentences in `scheduleFormUtils` (detail form too).
+    Preview carries start/end dates → `TimetableDraft.endDate`; month marker in every cell start~end, week/day pieces via `draftPieceOn`
+    (drag-adjust only for one-day drafts).
   - `hooks/useScheduleRange(range)` — fetch the visible range + error notice + `isLoaded` / `loadedSchedules`. Pass a memoized range.
   - `hooks/useTimetableScroll` — D-046 initial position and keeping the viewed time between week↔day (minutes in the store).
   - `hooks/useQuickAddSlot` (`useTimetableQuickAdd`) — empty-slot click (30-min snap) / PC drag-create → `onAddAt(slot)`, draft handle·body drag
