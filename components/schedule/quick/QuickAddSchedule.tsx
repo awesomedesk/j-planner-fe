@@ -53,7 +53,8 @@ export interface QuickAddScheduleProps {
 
 /** 크기 (화면기획서 PC-03 · MO-12) */
 export const QUICK_ADD_POPOVER_WIDTH = 340;
-export const QUICK_ADD_SHEET_HEIGHT = 300;
+/** 모바일 시트가 가리는 높이 (임시 블록을 그 위로 올릴 때 쓰는 값). 시트는 내용만큼 크고 최대 85dvh에서 본문이 스크롤 (#369) */
+export const QUICK_ADD_SHEET_HEIGHT = 360;
 const POPOVER_HEIGHT_ESTIMATE = 300;
 /** 좁은 자리라 시계 아이콘은 숨긴다 (눌러서 바로 입력) */
 
@@ -68,7 +69,7 @@ const usePopoverStyle = (variant: QuickAddScheduleProps['variant'], anchor: Rect
     if (ref.current?.offsetHeight) setHeight(ref.current.offsetHeight);
   }, [layoutKey]);
 
-  if (variant === 'sheet' || !anchor) return { ref, style: variant === 'sheet' ? { height: QUICK_ADD_SHEET_HEIGHT } : undefined };
+  if (variant === 'sheet' || !anchor) return { ref, style: variant === 'sheet' ? { maxHeight: '85dvh' } : undefined };
   const bounds = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
   const { left, top } = placePopover(anchor, bounds, { width: QUICK_ADD_POPOVER_WIDTH, height });
   const style: CSSProperties = { left: `${left}px`, top: `${top}px`, width: QUICK_ADD_POPOVER_WIDTH };
@@ -286,7 +287,8 @@ export default function QuickAddSchedule({
             </p>
           )}
 
-          <div className="mt-1 flex items-center justify-between gap-2">
+          {/* 모바일 시트: 저장 줄은 아래에 붙어 늘 보인다 (#369, 작은 높이·키보드에서도) */}
+          <div className={`mt-1 flex items-center justify-between gap-2 ${isSheet ? 'sticky bottom-0 -mx-4 border-t border-tp-line bg-white px-4 pt-2' : ''}`}>
             <button type="button" onClick={() => onOpenDetail(values)} className="text-[13px] font-semibold text-tp-primary underline-offset-2 hover:underline">
               자세히 입력
             </button>
