@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { Id } from '@/types/api';
 import Icon from '@components/icons/LineIcon';
@@ -8,6 +8,8 @@ import Icon from '@components/icons/LineIcon';
 import { useMemos } from './hooks/useMemos';
 import EmptyMemoMessage from './EmptyMemoMessage';
 import MemoDialog, { type MemoDialogStart } from './MemoDialog';
+import { revealInScrollParent } from '@utils/dom/placement';
+
 import MemoInlineEditor, { type MemoInlineEditorHandle } from './MemoInlineEditor';
 import { getMemoHeading, pickEarliestCreatedMemos } from './utils/memoUtils';
 
@@ -28,6 +30,15 @@ export default function MemoSection({ header }: MemoSectionProps) {
   const [dialogStart, setDialogStart] = useState<MemoDialogStart | null>(null);
   const [expandedId, setExpandedId] = useState<Id | null>(null);
   const editorRef = useRef<MemoInlineEditorHandle>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  // 메모를 펼친 직후 한 번만: 내용이 가려져 있으면 사이드바를 필요한 만큼 내린다.
+  // 펼친 메모가 바뀔 때만 돌아서 입력·자동 저장 중에는 스크롤을 다시 빼앗지 않는다 (#446 D-129)
+  useEffect(() => {
+    if (expandedId === null) return;
+    const item = listRef.current?.querySelector<HTMLElement>(`[data-memo-id="${expandedId}"]`);
+    if (item) revealInScrollParent(item);
+  }, [expandedId]);
 
   /** 펼친 메모를 저장(비었으면 삭제)하고 접는다. 실패하면 펼친 채 false (D-058) */
   const collapseExpanded = async () => {
@@ -78,11 +89,11 @@ export default function MemoSection({ header }: MemoSectionProps) {
     <div className="flex flex-col gap-2">
       {header ? header(headerActions) : <div className="flex items-center justify-end gap-1">{headerActions}</div>}
 
-      <ul aria-label="사이드바 메모" className="flex flex-col gap-1.5">
+      <ul ref={listRef} aria-label="사이드바 메모" className="flex flex-col gap-1.5">
         {sidebarMemos.map((memo) => {
           const isExpanded = expandedId === memo.id;
           return (
-            <li key={memo.id} className="rounded-lg border border-tp-line bg-tp-bg">
+            <li key={memo.id} data-memo-id={memo.id} className="rounded-lg border border-tp-line bg-tp-bg">
               <button
                 type="button"
                 aria-expanded={isExpanded}

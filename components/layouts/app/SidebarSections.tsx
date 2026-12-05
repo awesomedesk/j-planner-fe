@@ -9,6 +9,8 @@ import MiniCalendar from '@components/sidebar/MiniCalendar';
 import { SIDEBAR_SECTIONS } from '@components/sidebar/sidebarItems';
 import { selectSidebarItems } from '@store/slices/settingsSlice';
 
+import { revealInScrollParent } from '@utils/dom/placement';
+
 import { SIDEBAR_SECTION_SLOTS, type SidebarSectionSlot } from './sidebarSectionSlots';
 
 /** 막대의 섹션 버튼 → 그 섹션을 펼치고 제목에 초점 (v1.2). key가 바뀔 때마다 한 번 */
@@ -39,7 +41,7 @@ export default function SidebarSections({ content = SIDEBAR_SECTION_SLOTS, focus
   // 막대에서 섹션을 눌러 열면 처음부터 그 섹션은 펼친 채
   const [folded, setFolded] = useState<ReadonlySet<SidebarItemType>>(() => new Set(INITIALLY_FOLDED.filter((type) => type !== focusRequest?.type)));
   /** 접기·펼치기 뒤 같은 제목 버튼에 초점 (머리를 다시 그려도) */
-  const [toggled, setToggled] = useState<{ type: SidebarItemType; key: number } | null>(null);
+  const [toggled, setToggled] = useState<{ type: SidebarItemType; key: number; opened: boolean } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // 막대에서 연 섹션은 펼친다 (받은 요청이 바뀐 그 렌더에서)
@@ -56,7 +58,13 @@ export default function SidebarSections({ content = SIDEBAR_SECTION_SLOTS, focus
   }, [focusRequest]);
 
   useEffect(() => {
-    if (toggled) containerRef.current?.querySelector<HTMLElement>(`[data-section-toggle="${toggled.type}"]`)?.focus();
+    if (!toggled) return;
+    containerRef.current?.querySelector<HTMLElement>(`[data-section-toggle="${toggled.type}"]`)?.focus();
+    // 펼쳤을 때만 한 번: 내용이 아래에 가려지면 사이드바를 필요한 만큼 내린다 (#446 D-129)
+    if (toggled.opened) {
+      const section = containerRef.current?.querySelector<HTMLElement>(`section[data-section="${toggled.type}"]`);
+      if (section) revealInScrollParent(section);
+    }
   }, [toggled]);
 
   const toggle = (type: SidebarItemType) => {
@@ -66,7 +74,7 @@ export default function SidebarSections({ content = SIDEBAR_SECTION_SLOTS, focus
       else next.add(type);
       return next;
     });
-    setToggled((prev) => ({ type, key: (prev?.key ?? 0) + 1 }));
+    setToggled((prev) => ({ type, key: (prev?.key ?? 0) + 1, opened: folded.has(type) }));
   };
 
   return (
@@ -136,7 +144,7 @@ function SectionFrame({ title, type, icon, folded = false, onToggle, children }:
     </div>
   );
   return (
-    <section aria-label={title} className="flex flex-col gap-2 rounded-xl border border-tp-line bg-tp-panel p-3">
+    <section aria-label={title} data-section={type} className="flex flex-col gap-2 rounded-xl border border-tp-line bg-tp-panel p-3">
       {folded ? (
         header()
       ) : children ? (

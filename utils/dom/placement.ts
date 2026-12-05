@@ -33,3 +33,35 @@ export const revealScrollDelta = (target: Pick<Rect, 'top' | 'bottom'>, visible:
   if (target.top < visible.top) return target.top - visible.top - REVEAL_MARGIN;
   return 0;
 };
+
+/**
+ * 펼친 내용을 보이게 할 스크롤 양 (#446 D-129). revealScrollDelta와 같지만 내용이 보이는 영역보다 길면
+ * 시작 부분이 위에 오는 데까지만 내린다 — 나머지는 사용자가 직접. 이미 다 보이면 0
+ */
+export const revealStartDelta = (target: Pick<Rect, 'top' | 'bottom'>, visible: Pick<Rect, 'top' | 'bottom'>) => {
+  if (target.bottom > visible.bottom) {
+    return Math.min(target.bottom - visible.bottom + REVEAL_MARGIN, target.top - visible.top - REVEAL_MARGIN);
+  }
+  if (target.top < visible.top) return target.top - visible.top - REVEAL_MARGIN;
+  return 0;
+};
+
+/** 세로로 스크롤하는 가장 가까운 조상 (overflow-y auto/scroll) */
+const scrollParentOf = (el: HTMLElement): HTMLElement | null => {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const overflowY = window.getComputedStyle(node).overflowY;
+    if (overflowY === 'auto' || overflowY === 'scroll') return node;
+  }
+  return null;
+};
+
+/**
+ * 펼친 직후 한 번 부른다: 가까운 스크롤 영역(사이드바 등)을 필요한 만큼만 움직여 el이 보이게 (#446 D-129).
+ * 이미 보이면 움직이지 않는다. 스크롤 영역이 없으면 아무것도 하지 않는다
+ */
+export const revealInScrollParent = (el: HTMLElement) => {
+  const scroller = scrollParentOf(el);
+  if (!scroller) return;
+  const delta = revealStartDelta(el.getBoundingClientRect(), scroller.getBoundingClientRect());
+  if (delta) scroller.scrollTop += delta;
+};
