@@ -10,6 +10,7 @@ import {
   toCreateRequest,
   toUpdateRequest,
   validateScheduleForm,
+  RANGE_ERROR,
 } from './scheduleFormUtils';
 
 const at = (h: number, m: number, s = 0) => new Date(2026, 8, 24, h, m, s);
@@ -50,6 +51,14 @@ describe('입력 검사 (US-05)', () => {
   const base = { ...createEmptyFormValues('2026-09-24', '10:00'), title: '팀 미팅' };
   it('제목 필수', () => expect(validateScheduleForm({ ...base, title: '  ' }).title).toBe('제목을 입력하세요'));
   it('종료가 시작보다 늦어야 함', () => expect(validateScheduleForm({ ...base, endTime: '10:00' }).endTime).toBeDefined());
+  it('종료 오류 문장은 빠른 추가와 같다 — 같으면 / 빠르면 (#369 DESIGN 확인, 6b94e9a v1.4)', () => {
+    expect(validateScheduleForm({ ...base, endDate: base.startDate, endTime: base.startTime }).endTime).toBe(RANGE_ERROR.same);
+    expect(validateScheduleForm({ ...base, endDate: base.startDate, endTime: '00:00' }).endTime).toBe(RANGE_ERROR.earlier);
+    expect(RANGE_ERROR).toEqual({
+      same: '종료가 시작과 같아요. 종료 시간을 바꿔 주세요.',
+      earlier: '종료가 시작보다 빨라요. 종료 날짜나 시간을 확인해 주세요.',
+    });
+  });
   it('종일이면 날짜만 비교 (같은 날 가능)', () => expect(validateScheduleForm({ ...base, allDay: true })).toEqual({}));
   it('URL은 http:// 또는 https:// (SCH-13)', () => {
     expect(validateScheduleForm({ ...base, url: 'meet.com' }).url).toBeDefined();

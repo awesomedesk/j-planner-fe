@@ -34,7 +34,8 @@ const titleInput = () => screen.getByRole('textbox', { name: '제목' });
 describe('빠른 추가 팝업 (US-10, D-017, PC-03)', () => {
   it('누른 칸 시각부터 1시간, 날짜는 누른 날', () => {
     open();
-    expect(within(dialog()).getByText('9/24 (목)')).toBeInTheDocument();
+    expect(within(dialog()).getByRole('button', { name: '시작 날짜 9월 24일 (목)' })).toBeInTheDocument();
+    expect(within(dialog()).getByRole('button', { name: '종료 날짜 9월 24일 (목)' })).toBeInTheDocument();
     expect(timeValue(screen, '시작 시간')).toBe('14:00');
     expect(timeValue(screen, '종료 시간')).toBe('15:00');
     expect(titleInput()).toHaveFocus();
@@ -226,5 +227,91 @@ describe('빠른 추가 시간 조절 (D-053)', () => {
     expect(onClose).toHaveBeenCalled();
     column.remove();
     Reflect.deleteProperty(document, 'elementFromPoint');
+  });
+});
+
+describe('빠른 추가 시작·종료 날짜 (D-112·123, #369 · 6b94e9a v1.4)', () => {
+  const endDate = () => within(dialog()).getByRole('button', { name: /^종료 날짜/ });
+  const saveButton = () => within(dialog()).getByRole('button', { name: '저장' });
+
+  it("두 줄: 시작 [날짜][시각] · 종료 [날짜][시각]. 23:00 시작에서 종료를 00:30으로 → 종료 날짜 '다음 날', 다시 23:30이면 같은 날", () => {
+    open({ startTime: '23:00', durationMinutes: 59 });
+    setTime(screen, '종료 시간', '00:30');
+    expect(endDate()).toHaveAccessibleName('종료 날짜 9월 25일 (금), 다음 날');
+    expect(within(endDate()).getByText('다음 날')).toBeInTheDocument();
+    setTime(screen, '종료 시간', '23:30');
+    expect(endDate()).toHaveAccessibleName('종료 날짜 9월 24일 (목)');
+  });
+
+  it('종료 날짜 ▾ → 날짜 선택(달력), 화살표로 하루 뒤 → Enter → 고르고 버튼으로 초점. 그 뒤 종료 시각을 바꿔도 직접 고른 날짜는 그대로', async () => {
+    const { user } = open({ startTime: '23:00', durationMinutes: 59 });
+    await user.click(endDate());
+    const picker = within(dialog()).getByRole('dialog', { name: '종료 날짜 선택' });
+    expect(within(picker).getByRole('button', { name: '9월 24일 (목)' })).toHaveFocus();
+    await user.keyboard('{ArrowRight}{Enter}');
+    expect(within(dialog()).queryByRole('dialog', { name: '종료 날짜 선택' })).not.toBeInTheDocument();
+    expect(endDate()).toHaveFocus();
+    expect(endDate()).toHaveAccessibleName('종료 날짜 9월 25일 (금), 다음 날');
+    setTime(screen, '종료 시간', '23:30');
+    expect(endDate()).toHaveAccessibleName('종료 날짜 9월 25일 (금), 다음 날');
+  });
+
+  it('날짜 선택: PageDown은 다음 달, Esc는 선택만 닫고 버튼으로 초점(빠른 추가는 그대로)', async () => {
+    const { user, onClose } = open();
+    await user.click(within(dialog()).getByRole('button', { name: /^시작 날짜/ }));
+    await user.keyboard('{PageDown}');
+    expect(within(dialog()).getByRole('button', { name: '10월 24일 (토)' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(within(dialog()).queryByRole('dialog', { name: '시작 날짜 선택' })).not.toBeInTheDocument();
+    expect(within(dialog()).getByRole('button', { name: /^시작 날짜/ })).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('시작 날짜를 바꾸면 길이를 유지하며 종료도 따라간다', async () => {
+    const { user } = open();
+    await user.click(within(dialog()).getByRole('button', { name: /^시작 날짜/ }));
+    await user.keyboard('{ArrowDown}{Enter}'); // 일주일 뒤
+    expect(within(dialog()).getByRole('button', { name: /^시작 날짜/ })).toHaveAccessibleName('시작 날짜 10월 1일 (목)');
+    expect(endDate()).toHaveAccessibleName('종료 날짜 10월 1일 (목)');
+    expect(timeValue(screen, '종료 시간')).toBe('15:00');
+  });
+
+  it('종료가 시작보다 빠르면 문장 오류 + 저장 막힘, 같으면 \'종료가 시작과 같아요\'', () => {
+    open();
+    setTime(screen, '종료 시간', '14:00');
+    expect(within(dialog()).getByRole('alert')).toHaveTextContent('종료가 시작과 같아요. 종료 시간을 바꿔 주세요.');
+    expect(saveButton()).toBeDisabled();
+    expect(endDate()).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('직접 고른 종료 날짜가 시작보다 이르면 오류 (날짜를 덮어쓰지 않음)', async () => {
+    const { user } = open();
+    await user.click(endDate());
+    await user.keyboard('{ArrowLeft}{Enter}');
+    expect(endDate()).toHaveAccessibleName('종료 날짜 9월 23일 (수)');
+    expect(within(dialog()).getByRole('alert')).toHaveTextContent('종료가 시작보다 빨라요. 종료 날짜나 시간을 확인해 주세요.');
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it('저장하면 고른 날짜로 POST', async () => {
+    const { user, api } = open({ startTime: '23:00', durationMinutes: 59 });
+    await user.type(titleInput(), '야간 배포');
+    setTime(screen, '종료 시간', '00:30');
+    await user.click(saveButton());
+    await waitFor(() => expect(api.calls('POST /schedules')).toHaveLength(1));
+    expect(api.calls('POST /schedules')[0].body).toMatchObject({ start: '2026-09-24T23:00:00', end: '2026-09-25T00:30:00' });
+  });
+
+  it('자세히 입력에도 같은 시작·종료 날짜를 넘긴다', async () => {
+    const { user, onOpenDetail } = open({ startTime: '23:00', durationMinutes: 59 });
+    setTime(screen, '종료 시간', '00:30');
+    await user.click(within(dialog()).getByRole('button', { name: '자세히 입력' }));
+    expect(onOpenDetail).toHaveBeenCalledWith(expect.objectContaining({ startDate: '2026-09-24', startTime: '23:00', endDate: '2026-09-25', endTime: '00:30' }));
+  });
+
+  it('보는 해와 다른 날짜는 연도를 붙인다 (12월 31일 23:10 → 2027년 1월 1일)', () => {
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 10));
+    open({ date: '2026-12-31', startTime: '23:10', durationMinutes: 60 });
+    expect(endDate()).toHaveAccessibleName('종료 날짜 2027년 1월 1일 (금), 다음 날');
   });
 });
