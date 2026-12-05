@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithStore } from '@/test/render';
 
@@ -22,3 +22,27 @@ describe('사이드바 섹션 내용 자리 (US-25 연결 지점)', () => {
     expect(within(heading.parentElement as HTMLElement).getByRole('button', { name: '새 메모' })).toBeInTheDocument();
   });
 });
+
+describe('접힌 섹션을 펼치면 내용이 보이게 한 번 내린다 (#446 D-129)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('아래에 가려진 메모 섹션을 펼치면 사이드바 스크롤을 내리고, 접을 때는 움직이지 않는다', async () => {
+    const { user } = renderWithStore(
+      <div data-testid="scroller" style={{ overflowY: 'auto' }}>
+        <SidebarSections content={{ MEMO: ({ header }) => <>{header()}<p>메모 내용</p></> }} />
+      </div>
+    );
+    const scroller = screen.getByTestId('scroller');
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this === scroller) return { top: 0, bottom: 400 } as DOMRect;
+      if (this.matches('section[aria-label="메모"]')) return { top: 380, bottom: 520 } as DOMRect;
+      return { top: 0, bottom: 0 } as DOMRect;
+    });
+    await user.click(screen.getByRole('button', { name: '메모' }));
+    expect(scroller.scrollTop).toBe(132);
+    scroller.scrollTop = 10;
+    await user.click(screen.getByRole('button', { name: '메모' })); // 접기
+    expect(scroller.scrollTop).toBe(10);
+  });
+});
+

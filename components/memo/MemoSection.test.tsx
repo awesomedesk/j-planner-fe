@@ -396,3 +396,61 @@ describe('사이드바 섹션 머리 연결 (US-25, D-055)', () => {
     expect(screen.getByRole('heading', { name: '메모' })).toBeInTheDocument();
   });
 });
+
+describe('펼친 메모가 보이게 사이드바를 한 번 내린다 (#446 D-129)', () => {
+  /** 사이드바처럼 세로 스크롤 영역 안에 그리고, 펼친 메모 줄은 그 아래쪽(250~450px)에 있다고 둔다 */
+  const mountInScroller = () => {
+    mockApi({ 'GET /memos': () => json(200, MEMOS), 'PATCH /memos/:id': (req) => json(200, { ...MEMOS[0], ...(req.body as object) }) });
+    const view = renderWithStore(
+      <div data-testid="scroller" style={{ overflowY: 'auto' }}>
+        <MemoSection />
+      </div>
+    );
+    const scroller = screen.getByTestId('scroller');
+    scroller.getBoundingClientRect = () => ({ top: 0, bottom: 300 }) as DOMRect;
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.matches('li') && this.querySelector('[aria-expanded="true"]')) return { top: 250, bottom: 450 } as DOMRect;
+      return original.call(this);
+    });
+    return { ...view, scroller };
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('아래에 가려진 메모를 펼치면 끝이 보일 만큼 한 번 내린다', async () => {
+    const { user, scroller } = mountInScroller();
+    await user.click(await within(sectionList()).findByRole('button', { name: '여행 준비물' }));
+    await waitFor(() => expect(scroller.scrollTop).toBe(162));
+  });
+
+  it('펼친 뒤 읽기·입력·자동 저장 중에는 다시 내리지 않는다 (사용자 스크롤 유지)', async () => {
+    const { user, scroller } = mountInScroller();
+    await user.click(await within(sectionList()).findByRole('button', { name: '여행 준비물' }));
+    await waitFor(() => expect(scroller.scrollTop).toBe(162));
+    scroller.scrollTop = 40; // 사용자가 위로 올려 읽는 중
+    const content = within(sectionList()).getByRole('textbox', { name: '메모 내용' });
+    await user.type(content, ', 우산');
+    await new Promise((resolve) => setTimeout(resolve, 1200)); // 자동 저장(1초) 지나도
+    expect(scroller.scrollTop).toBe(40);
+    expect(content).toHaveFocus();
+  });
+
+  it('이미 보이는 메모는 움직이지 않는다', async () => {
+    mockApi({ 'GET /memos': () => json(200, MEMOS) });
+    const { user } = renderWithStore(
+      <div data-testid="scroller" style={{ overflowY: 'auto' }}>
+        <MemoSection />
+      </div>
+    );
+    const scroller = screen.getByTestId('scroller');
+    scroller.getBoundingClientRect = () => ({ top: 0, bottom: 600 }) as DOMRect;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this === scroller) return { top: 0, bottom: 600 } as DOMRect;
+      return { top: 100, bottom: 300 } as DOMRect;
+    });
+    await user.click(await within(sectionList()).findByRole('button', { name: '여행 준비물' }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(scroller.scrollTop).toBe(0);
+  });
+});
+
