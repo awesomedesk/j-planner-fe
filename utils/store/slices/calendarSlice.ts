@@ -28,8 +28,14 @@ interface CalendarState {
   mobileDayTab: MobileDayTabKey;
 }
 
-/** 보기별 날짜 이동 단위 (US-09, D-025): 3일은 하루씩, 목록은 한 주씩 (US-29) */
-const STEP_UNIT: Record<CalendarViewMode, DateStepUnit> = { MONTH: 'month', WEEK: 'week', THREE_DAY: 'day', DAY: 'day', LIST: 'week' };
+/** 보기별 한 번 넘김 폭 (US-09, D-025): 3일은 3일씩(D-128, 보이는 3일을 한 묶음으로), 목록은 한 주씩 (US-29) */
+const STEP: Record<CalendarViewMode, { unit: DateStepUnit; size: number }> = {
+  MONTH: { unit: 'month', size: 1 },
+  WEEK: { unit: 'week', size: 1 },
+  THREE_DAY: { unit: 'day', size: 3 },
+  DAY: { unit: 'day', size: 1 },
+  LIST: { unit: 'week', size: 1 },
+};
 
 /** 시간표가 없는 보기 — 들르면 보던 시간을 잊는다 (D-046) */
 const isTimetableless = (mode: CalendarViewMode) => mode === 'MONTH' || mode === 'LIST';
@@ -71,14 +77,14 @@ const calendarSlice = createSlice({
       state.viewMode = 'DAY';
     },
     /**
-     * ‹ › · 스와이프: 보기 단위만큼 옮긴다 (월간 한 달, 주간·목록 한 주, 3일·일간 하루)
+     * ‹ › · 스와이프: 보기 단위만큼 옮긴다 (월간 한 달, 주간·목록 한 주, 3일은 3일, 일간 하루)
      * 고른 날짜도 같이 옮겨서 사이드바가 따라가고, 다음 보기 전환이 옛 날짜로 돌아가지 않게 한다.
      * 시간표에서 보던 시간은 그대로 (D-046 ②)
      */
     moveView(state, action: PayloadAction<number>) {
-      const unit = STEP_UNIT[state.viewMode];
-      state.viewDate = shiftDate(state.viewDate, unit, action.payload);
-      state.selectedDate = shiftDate(state.selectedDate, unit, action.payload);
+      const { unit, size } = STEP[state.viewMode];
+      state.viewDate = shiftDate(state.viewDate, unit, action.payload * size);
+      state.selectedDate = shiftDate(state.selectedDate, unit, action.payload * size);
     },
     /** '오늘': 오늘로 돌아오고, 시간표는 처음 위치 규칙으로 다시 (현재 시각 가운데) */
     goToday(state, action: PayloadAction<LocalDate>) {

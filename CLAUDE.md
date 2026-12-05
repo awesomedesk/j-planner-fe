@@ -112,7 +112,7 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   "Now" comes from `useNow()` (`utils/hooks`, refreshes every minute) so today/current-time line follow midnight. View-mode type: `types/calendar.ts`.
 - **Calendar** (`components/calendar/`): monthly (US-06), weekly (US-07), daily (US-08), mobile 3-day + list (US-29).
   - View modes (`types/calendar.ts`): `MONTH | WEEK | THREE_DAY | DAY | LIST`; PC buttons only `PcViewMode` (월·주·일). 3일·목록 are mobile
-    views — at tablet+ AppShell shows them as WEEK (`displayedViewMode`, store keeps the mode). Swipe: 3일 one day, 목록 one week.
+    views — at tablet+ AppShell shows them as WEEK (`displayedViewMode`, store keeps the mode). Swipe: 3일 three days (D-128), 목록 one week.
     3일 = `CalendarWeekly span="threeDays"` (view date is the left column, `getThreeDayRange`); 목록 = `list/CalendarList` (week by
     weekday, `common/AgendaRows` shared with the day Todo tab list, D-Day chips, day header → that day's 일간).
   - Month empty-cell double click (PC·tablet bars only, D-110 #367): `CalendarMonthly` `onAddAt` → same quick-add popover; default time
