@@ -77,17 +77,30 @@ describe('모바일 3일 보기 (US-29, D-025 · MO-20)', () => {
     await waitFor(() => expect(api.calls('GET /schedules').at(-1)?.query.toString()).toBe('from=2026-09-25&to=2026-09-27'));
   });
 
-  it('왼쪽으로 밀면 하루 뒤, 오른쪽으로 밀면 하루 앞 (24~26 ↔ 25~27), 오늘로 돌아오기', async () => {
+  it('왼쪽으로 밀면 3일 뒤, 오른쪽으로 밀면 3일 앞 (D-128: 25~27 → 28~30 / 22~24), 오늘로 돌아오기', async () => {
     const { user } = await setup();
     await pickView(user, '3일');
     swipe(-120);
-    expect(mobileTitle()).toBe('9월 26일 – 28일');
+    expect(mobileTitle()).toBe('9월 28일 – 30일');
     swipe(120);
     swipe(120);
-    expect(mobileTitle()).toBe('9월 24일 – 26일');
+    expect(mobileTitle()).toBe('9월 22일 – 24일');
     const today = within(mobileHeader()).getByRole('button', { name: '오늘' });
     await user.click(today);
     expect(mobileTitle()).toBe('9월 25일 – 27일');
+  });
+
+  it('달이 바뀌는 넘김: 28~30 → 10월 1일 – 3일', async () => {
+    const { user } = await setup();
+    await pickView(user, '3일');
+    swipe(-120);
+    swipe(-120);
+    expect(mobileTitle()).toBe('10월 1일 – 3일');
+    const columns = within(screen.getByLabelText('3일 시간표'))
+      .getAllByRole('group')
+      .map((g) => g.getAttribute('aria-label'))
+      .filter((name) => name?.endsWith('시간표'));
+    expect(columns).toEqual(['10월 1일 (목) 시간표', '10월 2일 (금) 시간표', '10월 3일 (토) 시간표']);
   });
 
   it('날짜 머리글을 두 번 누르면 그날 일간 (주간과 같게, D-015)', async () => {

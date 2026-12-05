@@ -170,13 +170,50 @@ describe('모바일 3일·목록 보기 (US-29, D-025 · MO-19·20)', () => {
     expect(store.getState().calendar).toMatchObject({ viewMode: 'THREE_DAY', viewDate: '2026-09-25', selectedDate: '2026-09-25' });
   });
 
-  it('3일은 스와이프 한 번에 하루씩 (24~26 → 25~27, D-025)', () => {
+  it('3일은 넘길 때 3일씩 (D-128: 12/5~7 → 다음 12/8~10, 이전 12/2~4)', () => {
+    vi.setSystemTime(new Date(2026, 11, 5, 10, 0));
     const store = makeStore();
     store.dispatch(setViewMode('THREE_DAY'));
     store.dispatch(moveView(1));
-    expect(store.getState().calendar).toMatchObject({ viewDate: '2026-09-26', selectedDate: '2026-09-26' });
-    store.dispatch(moveView(-2));
-    expect(store.getState().calendar).toMatchObject({ viewDate: '2026-09-24', selectedDate: '2026-09-24' });
+    expect(store.getState().calendar).toMatchObject({ viewDate: '2026-12-08', selectedDate: '2026-12-08' });
+    store.dispatch(moveView(-1));
+    store.dispatch(moveView(-1));
+    expect(store.getState().calendar).toMatchObject({ viewDate: '2026-12-02', selectedDate: '2026-12-02' });
+  });
+
+  it('3일 넘김은 월말·연말을 날짜로 넘는다 (11/29~12/1 → 12/2~4, 12/30~1/1 → 2027-01-02~04, 거꾸로도)', () => {
+    vi.setSystemTime(new Date(2026, 10, 29, 10, 0));
+    const store = makeStore();
+    store.dispatch(setViewMode('THREE_DAY'));
+    store.dispatch(moveView(1));
+    expect(store.getState().calendar.viewDate).toBe('2026-12-02');
+    store.dispatch(moveView(-1));
+    store.dispatch(moveView(-1));
+    expect(store.getState().calendar.viewDate).toBe('2026-11-26');
+    vi.setSystemTime(new Date(2026, 11, 30, 10, 0));
+    const yearEnd = makeStore();
+    yearEnd.dispatch(setViewMode('THREE_DAY'));
+    yearEnd.dispatch(moveView(1));
+    expect(yearEnd.getState().calendar.viewDate).toBe('2027-01-02');
+    yearEnd.dispatch(moveView(-1));
+    yearEnd.dispatch(moveView(-1));
+    expect(yearEnd.getState().calendar.viewDate).toBe('2026-12-27');
+  });
+
+  it("3일에서 [오늘]은 오늘을 맨 왼쪽으로 (D-128)", () => {
+    vi.setSystemTime(new Date(2026, 11, 5, 10, 0));
+    const store = makeStore();
+    store.dispatch(setViewMode('THREE_DAY'));
+    store.dispatch(moveView(2));
+    store.dispatch(goToday('2026-12-05'));
+    expect(store.getState().calendar).toMatchObject({ viewMode: 'THREE_DAY', viewDate: '2026-12-05', selectedDate: '2026-12-05' });
+  });
+
+  it('일간은 그대로 하루씩, 주간·목록은 한 주씩 (3일만 바뀜)', () => {
+    const store = makeStore();
+    store.dispatch(setViewMode('DAY'));
+    store.dispatch(moveView(1));
+    expect(store.getState().calendar.viewDate).toBe('2026-09-26');
   });
 
   it('목록은 한 주씩', () => {
