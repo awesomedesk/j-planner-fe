@@ -12,3 +12,15 @@ export const ITEM_COLOR_OPTIONS: readonly HexColor[] = [
   '#5B5F97',
   '#3F3F3F',
 ];
+
+/** 색 이름 (화면 읽기·색 상태 문장, #368 v1.5). 색만으로 선택을 알리지 않게 이름을 함께 쓴다 */
+export const ITEM_COLOR_NAMES: Readonly<Record<string, string>> = {
+  '#2F62A8': '파랑',
+  '#A6323F': '빨강',
+  '#2F7A4B': '초록',
+  '#8A5A00': '황토',
+  '#5B5F97': '보라',
+  '#3F3F3F': '회색',
+};
+
+export const itemColorName = (color: HexColor) => ITEM_COLOR_NAMES[color.toUpperCase()] ?? color;

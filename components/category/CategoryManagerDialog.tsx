@@ -1,10 +1,12 @@
 "use client";
 
-import type { Category, HexColor } from '@/types/api';
+import { useEffect, useId, useRef } from 'react';
+
+import type { Category, HexColor, Id } from '@/types/api';
 import ThemeButton from '@components/button/ThemeButton';
 import DialogFrame, { useDialogRequestClose } from '@components/dialog/DialogFrame';
 import Icon from '@components/icons/LineIcon';
-import { ITEM_COLOR_OPTIONS } from '@components/theme/itemColorOptions';
+import { ITEM_COLOR_OPTIONS, itemColorName } from '@components/theme/itemColorOptions';
 
 import { useCategoryManager } from './hooks/useCategoryManager';
 import { CATEGORY_NAME_MAX_LENGTH, DEFAULT_CATEGORY_COLOR, getCategoryListColor, getMoveAfterId } from './utils/categoryUtils';
@@ -22,6 +24,17 @@ interface CategoryManagerDialogProps {
 export default function CategoryManagerDialog({ onClose }: CategoryManagerDialogProps) {
   const manager = useCategoryManager();
   const { categories } = manager;
+  const newNameRef = useRef<HTMLInputElement>(null);
+  const newNameId = useId();
+  /** 수정 저장 뒤 그 줄의 [수정]에 초점 (#368 v1.5) */
+  const focusEditId = useRef<Id | null>(null);
+  useEffect(() => {
+    if (focusEditId.current === null) return;
+    const button = document.querySelector<HTMLElement>(`[data-category-edit="${focusEditId.current}"]`);
+    // 저장 중에는 버튼이 잠겨 초점이 안 간다 → 실제로 갔을 때만 끝낸다
+    button?.focus();
+    if (button && document.activeElement === button) focusEditId.current = null;
+  }, [categories, manager.editingId, manager.busyId]);
 
   return (
     <DialogFrame title="카테고리 관리" onClose={onClose} isDirty={manager.isDirty} footer={<ManagerFooter />}>
@@ -35,7 +48,7 @@ export default function CategoryManagerDialog({ onClose }: CategoryManagerDialog
             {category.isDefault ? (
               <DefaultCategoryRow category={category} />
             ) : manager.editingId === category.id ? (
-              <EditingRow category={category} manager={manager} />
+              <EditingRow category={category} manager={manager} onSaving={(id) => (focusEditId.current = id)} />
             ) : (
               <CategoryRow category={category} manager={manager} />
             )}
@@ -46,43 +59,57 @@ export default function CategoryManagerDialog({ onClose }: CategoryManagerDialog
         <p className="hidden text-right text-xs text-tp-muted fold:block">▲▼로 순서 변경. 이 순서가 필터 드롭다운·입력 창 목록 순서</p>
       )}
 
+      {/* '새 카테고리' 한 그룹: 이름 → 색상 → 색 상태 → 미리보기 → [카테고리 추가] (#368 D-111, ef2c8b7 v1.5) */}
       <form
-        className="flex flex-col gap-2 max-fold:rounded-xl max-fold:border max-fold:border-tp-line max-fold:bg-tp-panel max-fold:p-2.5"
-        onSubmit={(event) => {
+        noValidate
+        onSubmit={async (event) => {
           event.preventDefault();
-          void manager.addCategory();
+          if (await manager.addCategory()) newNameRef.current?.focus();
         }}
       >
-        <div className="flex items-center gap-2">
+        <fieldset className={GROUP_CLASS}>
+          <legend className="px-1 text-sm font-bold">새 카테고리</legend>
+          <label htmlFor={newNameId} className={LABEL_CLASS}>
+            이름
+          </label>
           <input
+            ref={newNameRef}
+            id={newNameId}
             type="text"
             value={manager.newName}
             onChange={(e) => manager.changeNewName(e.target.value)}
-            placeholder="새 카테고리 이름"
-            aria-label="새 카테고리 이름"
             maxLength={CATEGORY_NAME_MAX_LENGTH}
+            autoComplete="off"
             aria-invalid={Boolean(manager.addError)}
             aria-describedby={manager.addError ? 'category-add-error' : undefined}
-            className="min-w-0 flex-1 rounded-lg border border-tp-line bg-white px-3 py-2.5 text-sm text-ink outline-none focus:ring-2 focus:ring-tp-theme2"
+            className={NAME_INPUT_CLASS}
           />
-          <ThemeButton type="submit" variant="primary" size="md" disabled={manager.busyId === 'new'}>
-            <Icon name="plus" className="hidden fold:block" />
-            <span>추가</span>
-          </ThemeButton>
-        </div>
-        {/* 고른 색을 다시 누르면 선택 해제 → 선택 없음(기본색) (D-039) */}
-        <ColorPicker label="새 카테고리 색 (고르지 않으면 기본색)" value={manager.newColor} onChange={manager.setNewColor} allowDeselect />
-        {manager.addError && (
-          <p id="category-add-error" className="text-xs text-danger">
-            {manager.addError}
+          {manager.addError && (
+            <p id="category-add-error" className="text-xs text-danger">
+              {manager.addError}
+            </p>
+          )}
+          {/* 고른 색을 다시 누르면 선택 해제 → 기본색 (D-039) */}
+          <ColorPicker value={manager.newColor} onChange={manager.setNewColor} allowDeselect stateId="category-new-color-state" />
+          <p id="category-new-color-state" className="text-xs text-tp-muted">
+            {manager.newColor ? `선택: ${itemColorName(manager.newColor)} · 다시 누르면 선택 해제` : `선택 안 함 · 기본색(${itemColorName(DEFAULT_CATEGORY_COLOR)})으로 저장돼요`}
           </p>
-        )}
+          <Preview color={manager.newColor ?? DEFAULT_CATEGORY_COLOR} name={manager.newName.trim() || '새 카테고리'} />
+          <ThemeButton type="submit" variant="primary" size="md" disabled={manager.busyId === 'new'} className="max-fold:w-full fold:self-end">
+            카테고리 추가
+          </ThemeButton>
+        </fieldset>
       </form>
     </DialogFrame>
   );
 }
 
 type Manager = ReturnType<typeof useCategoryManager>;
+
+const GROUP_CLASS = 'flex min-w-0 flex-col gap-2 rounded-xl border border-tp-line bg-tp-panel p-3';
+const LABEL_CLASS = 'text-[13px] font-semibold';
+const NAME_INPUT_CLASS =
+  'w-full min-w-0 rounded-lg border border-tp-line bg-white px-3 py-2.5 text-sm text-ink outline-none focus:ring-2 focus:ring-tp-theme2 aria-[invalid=true]:border-danger';
 
 const ROW_CLASS = 'flex min-h-[46px] items-center gap-2 rounded-[10px] border border-tp-line px-2.5 py-2 fold:gap-2.5 fold:px-3';
 
@@ -154,7 +181,7 @@ function CategoryRow({ category, manager }: { category: Category; manager: Manag
     <div className={`${ROW_CLASS} bg-tp-bg`}>
       <ColorDot color={getCategoryListColor(category)} />
       <NameAndCount category={category} />
-      <ThemeButton onClick={() => manager.startEdit(category)} disabled={isBusy}>
+      <ThemeButton data-category-edit={category.id} onClick={() => manager.startEdit(category)} disabled={isBusy}>
         수정
       </ThemeButton>
       <ThemeButton
@@ -189,76 +216,111 @@ function CategoryRow({ category, manager }: { category: Category; manager: Manag
   );
 }
 
-function EditingRow({ category, manager }: { category: Category; manager: Manager }) {
+function EditingRow({ category, manager, onSaving }: { category: Category; manager: Manager; onSaving: (id: Id | null) => void }) {
   const isBusy = manager.busyId === category.id;
+  const nameId = useId();
   return (
     <form
-      className={`${ROW_CLASS} flex-col items-stretch bg-tp-bg`}
-      onSubmit={(event) => {
+      noValidate
+      onSubmit={async (event) => {
         event.preventDefault();
-        void manager.saveEdit();
+        // 저장하면 목록을 다시 받으며 이 행이 닫힌다 → 그 전에 초점 갈 곳을 알려 두고, 실패하면 지운다
+        onSaving(category.id);
+        const savedId = await manager.saveEdit();
+        if (savedId === undefined) onSaving(null);
       }}
     >
-      <div className="flex items-center gap-2">
-        <ColorDot color={manager.editColor ?? DEFAULT_CATEGORY_COLOR} />
+      {/* 이름과 색을 같은 편집 그룹에, 저장·취소는 색 아래 마지막 행동 (#368 v1.5) */}
+      <fieldset className={GROUP_CLASS}>
+        <legend className="px-1 text-sm font-bold">{category.name} 수정</legend>
+        <label htmlFor={nameId} className={LABEL_CLASS}>
+          이름
+        </label>
         <input
+          id={nameId}
           type="text"
           value={manager.editName}
           onChange={(e) => manager.changeEditName(e.target.value)}
-          aria-label="카테고리 이름"
           maxLength={CATEGORY_NAME_MAX_LENGTH}
           autoFocus
           aria-invalid={Boolean(manager.editError)}
-          className="min-w-0 flex-1 rounded-lg border border-tp-line bg-white px-3 py-2 text-sm text-ink outline-none focus:ring-2 focus:ring-tp-theme2"
+          aria-describedby={manager.editError ? `${nameId}-error` : undefined}
+          className={NAME_INPUT_CLASS}
         />
-        <ThemeButton type="submit" variant="primary" disabled={isBusy}>
-          저장
-        </ThemeButton>
-        <ThemeButton onClick={manager.cancelEdit}>취소</ThemeButton>
-      </div>
-      <ColorPicker label="카테고리 색" value={manager.editColor} onChange={manager.setEditColor} />
-      {manager.editError && <p className="text-xs text-danger">{manager.editError}</p>}
-      {/* 모바일: 줄에 삭제 버튼이 없어서 수정 안에서 지운다 (MO-21) */}
-      <ThemeButton
-        variant="danger"
-        className="self-start px-0 fold:hidden"
-        onClick={() => void manager.deleteCategory(category)}
-        disabled={isBusy}
-      >
-        카테고리 삭제
-      </ThemeButton>
+        {manager.editError && (
+          <p id={`${nameId}-error`} className="text-xs text-danger">
+            {manager.editError}
+          </p>
+        )}
+        <ColorPicker value={manager.editColor} onChange={manager.setEditColor} />
+        <Preview color={manager.editColor ?? DEFAULT_CATEGORY_COLOR} name={manager.editName.trim() || category.name} />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {/* 모바일: 줄에 삭제 버튼이 없어서 수정 안에서 지운다 (MO-21) */}
+          <ThemeButton variant="danger" className="mr-auto px-0 fold:hidden" onClick={() => void manager.deleteCategory(category)} disabled={isBusy}>
+            카테고리 삭제
+          </ThemeButton>
+          <ThemeButton onClick={manager.cancelEdit}>취소</ThemeButton>
+          <ThemeButton type="submit" variant="primary" disabled={isBusy}>
+            저장
+          </ThemeButton>
+        </div>
+      </fieldset>
     </form>
   );
 }
 
 interface ColorPickerProps {
-  label: string;
-  /** null = 아무것도 고르지 않음 */
+  /** null = 아무것도 고르지 않음 (기본색으로 저장·표시) */
   value: HexColor | null;
   onChange: (color: HexColor | null) => void;
-  /** 고른 색을 다시 누르면 선택 해제(null) */
+  /** 고른 색을 다시 누르면 선택 해제(null) (D-039, 새 카테고리) */
   allowDeselect?: boolean;
+  /** 색 상태 문장 id (화면 읽기 설명) */
+  stateId?: string;
 }
 
-function ColorPicker({ label, value, onChange, allowDeselect = false }: ColorPickerProps) {
+/** 색상 6색 (#368 v1.5): 이름 붙은 버튼, 고르면 ✓와 눌림 — 색만으로 선택을 알리지 않는다. type=button이라 눌러도 전송 없음 */
+function ColorPicker({ value, onChange, allowDeselect = false, stateId }: ColorPickerProps) {
+  const labelId = useId();
   return (
-    <div role={allowDeselect ? 'group' : 'radiogroup'} aria-label={label} className="flex flex-wrap items-center gap-2.5 py-1">
-      {ITEM_COLOR_OPTIONS.map((color) => {
-        const isSelected = value !== null && color.toUpperCase() === value.toUpperCase();
-        return (
-          <button
-            key={color}
-            type="button"
-            role={allowDeselect ? undefined : 'radio'}
-            aria-checked={allowDeselect ? undefined : isSelected}
-            aria-pressed={allowDeselect ? isSelected : undefined}
-            aria-label={`색 ${color}`}
-            onClick={() => onChange(isSelected && allowDeselect ? null : color)}
-            className="h-[26px] w-[26px] rounded-full fold:h-6 fold:w-6"
-            style={{ backgroundColor: color, boxShadow: isSelected ? `0 0 0 2px #FFFFFF, 0 0 0 4px ${color}` : undefined }}
-          />
-        );
-      })}
+    <>
+      <span id={labelId} className={LABEL_CLASS}>
+        색상
+      </span>
+      <div role="group" aria-labelledby={labelId} aria-describedby={stateId} className="flex flex-wrap items-center gap-2">
+        {ITEM_COLOR_OPTIONS.map((color) => {
+          const isSelected = value !== null && color.toUpperCase() === value.toUpperCase();
+          return (
+            <button
+              key={color}
+              type="button"
+              aria-pressed={isSelected}
+              aria-label={itemColorName(color)}
+              title={itemColorName(color)}
+              onClick={() => onChange(isSelected ? (allowDeselect ? null : color) : color)}
+              className="flex h-10 w-10 items-center justify-center rounded-full text-base font-bold text-white"
+              style={{ backgroundColor: color, boxShadow: isSelected ? `0 0 0 2px #FFFFFF, 0 0 0 4px ${color}` : undefined }}
+            >
+              {isSelected ? '✓' : ''}
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** 미리보기: 색점 + 이름 (빈 이름은 '새 카테고리') */
+function Preview({ color, name }: { color: HexColor; name: string }) {
+  return (
+    <div role="img" aria-label={`미리보기: ${itemColorName(color)} ${name}`} className="flex min-w-0 items-center gap-2 rounded-lg bg-white px-3 py-2">
+      <span className="shrink-0 text-xs text-tp-muted" aria-hidden="true">
+        미리보기
+      </span>
+      <span className="h-4 w-4 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+      <b className="min-w-0 truncate text-sm text-ink" aria-hidden="true">
+        {name}
+      </b>
     </div>
   );
 }

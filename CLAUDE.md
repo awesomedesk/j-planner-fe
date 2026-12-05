@@ -189,7 +189,8 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   `[data-category-filter-button]`) → `reveal` prop → `useFilterReveal` (auto open, marked row, 0.4s guard, auto close).
 - **Shared form parts**: `components/form/` — `CategorySelect`, `FormParts` (`Field`, `FieldError`, `ColorPicker`, `LaterFeature`),
   `formStyles` (`INPUT_CLASS`), `serverErrors` (`toFormErrors`: VALIDATION_FAILED → per-field errors). Used by schedule and todo forms.
-- **Features**: `components/category/` (US-04), `components/todo/` (US-12 form: `TodoFormDialog`, `useTodoForm`, `todoFormUtils`; US-13 box: `box/TodoBox` +
+- **Features**: `components/category/` (US-04; #368 D-111 ef2c8b7: '새 카테고리' fieldset 이름 → 색상(`itemColorName` 6색, ✓·aria-pressed) →
+  색 상태 문장 → 미리보기(role=img) → [카테고리 추가]; edit row is a '○○ 수정' fieldset with [취소][저장] last, focus back to [수정]), `components/todo/` (US-12 form: `TodoFormDialog`, `useTodoForm`, `todoFormUtils`; US-13 box: `box/TodoBox` +
   `useDayTodos` + store `todo` slice, edit opens via `TodoActionsContext` provided by AppShell; US-14 drag reorder: `utils/hooks/useDragReorder`
   + `utils/list/reorder` (`afterId` for `PUT …/position`) + `moveTodo` thunk; D-067 PC sidebar·fold panel show 5 open + '더 보기 n개' (`TodoSection` passes `collapseAfter`, `pickVisibleTodos`/`todoShowTier` pick by priority, shown in server order; collapses again on date change; mobile tab shows all); US-16 지난 미완료: `isOverdueWarning` (server `overdue` and not completed) → red ! + endDate 'n/n 지남' + `danger-line` border, order unchanged), `components/memo/` (US-25, D-055·057·058: `MemoDialog` (PC 메모 창), `MemoTab` + `mobile/MemoEditor` (모바일 메모 탭, 밀어서 삭제
   `SwipeDeleteItem`), `MemoSection` (사이드바 3개, 펼친 자리 `MemoInlineEditor` 자동 저장 `useMemoAutosave` 1초), rules in `utils/memoUtils`;

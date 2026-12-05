@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useRef, useEffect, useMemo, useState } from 'react';
 
 import type { Category, HexColor, Id } from '@/types/api';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
@@ -64,12 +64,17 @@ export const useCategoryManager = () => {
     setAddError(null);
   }, []);
 
-  const addCategory = useCallback(async () => {
+  /** 두 번 빠르게 눌러도 한 번만 보낸다 (버튼이 잠기기 전 두 번째 누름, #368) */
+  const addingRef = useRef(false);
+  /** @returns 추가했으면 true (화면이 이름 칸에 초점을 돌린다) */
+  const addCategory = useCallback(async (): Promise<boolean> => {
+    if (addingRef.current) return false;
     const message = validateCategoryName(newName, categories);
     if (message) {
       setAddError(message);
-      return;
+      return false;
     }
+    addingRef.current = true;
     setBusyId('new');
     try {
       await categoryApi.create({ name: newName.trim(), color: newColor });
@@ -77,9 +82,12 @@ export const useCategoryManager = () => {
       setNewColor(null);
       setAddError(null);
       await reload();
+      return true;
     } catch (error) {
       handleMutationError(error, setAddError);
+      return false;
     } finally {
+      addingRef.current = false;
       setBusyId(null);
     }
   }, [categories, handleMutationError, newColor, newName, reload]);
@@ -116,13 +124,14 @@ export const useCategoryManager = () => {
     };
     if (Object.keys(patch).length === 0) {
       cancelEdit();
-      return;
+      return original.id;
     }
     setBusyId(original.id);
     try {
       await categoryApi.update(original.id, patch);
       cancelEdit();
       await reload();
+      return original.id;
     } catch (error) {
       handleMutationError(error, setEditError);
     } finally {
