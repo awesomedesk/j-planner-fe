@@ -104,3 +104,27 @@ describe('월간 빈 칸 더블클릭 빠른 추가 연결 (D-110, #367)', () =>
     expect(mobile.store.getState().calendar.viewMode).toBe('MONTH');
   });
 });
+
+describe('여러 날 임시 표식 (#369 D-112·123, v1.4)', () => {
+  it("23:00 시작에서 종료를 00:30으로 → 시작~종료 날짜 칸 모두 점선 표식, 글자에 '다음 날'", async () => {
+    const { user } = await setup(1440, new Date(2026, 8, 25, 23, 15));
+    await user.dblClick(cellOf('9월 25일 (금)'));
+    const popover = screen.getByRole('dialog', { name: '빠른 추가' });
+    await user.type(within(popover).getByRole('textbox', { name: '제목' }), '야간 배포');
+    setTime(within(popover), '종료 시간', '00:30');
+    expect(within(cellOf('9월 25일 (금)')).getByTestId('month-quick-add-draft')).toHaveTextContent('야간 배포 · 23:00-다음 날 00:30');
+    expect(within(cellOf('9월 26일 (토)')).getByTestId('month-quick-add-draft')).toBeInTheDocument();
+    expect(within(cellOf('9월 24일 (목)')).queryByTestId('month-quick-add-draft')).not.toBeInTheDocument();
+  });
+
+  it('시작 날짜를 다른 날로 바꾸면 원래 칸의 표식은 사라지고 새 날짜 칸에 생긴다', async () => {
+    const { user } = await setup(1440, new Date(2026, 8, 25, 10, 20));
+    await user.dblClick(cellOf('9월 23일 (수)'));
+    const popover = screen.getByRole('dialog', { name: '빠른 추가' });
+    await user.type(within(popover).getByRole('textbox', { name: '제목' }), '기획 회의');
+    await user.click(within(popover).getByRole('button', { name: /^시작 날짜/ }));
+    await user.keyboard('{ArrowRight}{ArrowRight}{Enter}');
+    expect(within(cellOf('9월 23일 (수)')).queryByTestId('month-quick-add-draft')).not.toBeInTheDocument();
+    expect(within(cellOf('9월 25일 (금)')).getByTestId('month-quick-add-draft')).toHaveTextContent('기획 회의 · 11:00-12:00');
+  });
+});

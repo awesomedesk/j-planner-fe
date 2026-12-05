@@ -57,9 +57,9 @@ describe('빠른 추가 팝업 (US-10, D-017, PC-03)', () => {
 
   it('제목·시간을 바꾸면 임시 블록 미리보기도 바뀐다', async () => {
     const { user, onPreviewChange } = open();
-    expect(onPreviewChange).toHaveBeenLastCalledWith({ title: '', startTime: '14:00', endTime: '15:00' });
+    expect(onPreviewChange).toHaveBeenLastCalledWith({ title: '', startDate: '2026-09-24', startTime: '14:00', endDate: '2026-09-24', endTime: '15:00' });
     await user.type(titleInput(), '팀 미팅');
-    expect(onPreviewChange).toHaveBeenLastCalledWith({ title: '팀 미팅', startTime: '14:00', endTime: '15:00' });
+    expect(onPreviewChange).toHaveBeenLastCalledWith({ title: '팀 미팅', startDate: '2026-09-24', startTime: '14:00', endDate: '2026-09-24', endTime: '15:00' });
   });
 
   it('시작 시간을 바꾸면 종료도 같은 길이만큼 옮겨진다', async () => {
@@ -190,7 +190,7 @@ describe('빠른 추가 시간 조절 (D-053)', () => {
     );
     expect(timeValue(screen, '시작 시간')).toBe('14:30');
     expect(timeValue(screen, '종료 시간')).toBe('16:00');
-    expect(view.onPreviewChange).toHaveBeenLastCalledWith({ title: '', startTime: '14:30', endTime: '16:00' });
+    expect(view.onPreviewChange).toHaveBeenLastCalledWith({ title: '', startDate: '2026-09-24', startTime: '14:30', endDate: '2026-09-24', endTime: '16:00' });
   });
 
   it('시간 칸에서는 분을 자유롭게 (14:10)', () => {

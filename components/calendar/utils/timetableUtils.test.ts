@@ -25,6 +25,7 @@ import {
   rangeToTimes,
   resizeDraftRange,
   slotStartTime,
+  draftPieceOn,
 } from './timetableUtils';
 
 const HOURS = DEFAULT_TIMETABLE_HOURS; // 항상 00:00 ~ 24:00 (D-046)
@@ -385,5 +386,28 @@ describe('시간표의 Todo 블록 배치 (US-15, D-007 · D-027)', () => {
     const blocks = layoutDayBlocks([s], '2026-09-25', HOURS, [t]);
     expect(blocks.find((b) => b.schedule)).toMatchObject({ column: 0, columns: 2 });
     expect(blocks.find((b) => b.todo)).toMatchObject({ column: 1, columns: 2 });
+  });
+});
+
+describe('여러 날 임시 블록 나누기 (#369, D-045 일정 블록과 같게)', () => {
+  const draft = { date: '2026-09-25', endDate: '2026-09-27', startTime: '23:00', endTime: '00:30', title: '출장' };
+
+  it('시작 날은 시작~자정, 가운데 날은 하루 종일, 끝 날은 0시~종료, 그 밖의 날은 없음', () => {
+    expect(draftPieceOn(draft, '2026-09-25')).toMatchObject({ date: '2026-09-25', startTime: '23:00', endTime: '00:00' });
+    expect(draftPieceOn(draft, '2026-09-26')).toMatchObject({ date: '2026-09-26', startTime: '00:00', endTime: '00:00' });
+    expect(draftPieceOn(draft, '2026-09-27')).toMatchObject({ date: '2026-09-27', startTime: '00:00', endTime: '00:30' });
+    expect(draftPieceOn(draft, '2026-09-24')).toBeNull();
+    expect(draftPieceOn(draft, '2026-09-28')).toBeNull();
+  });
+
+  it('하루짜리(종료 날짜 없음·같은 날)는 그날만 그대로', () => {
+    const one = { date: '2026-09-25', startTime: '10:00', endTime: '11:00', title: '' };
+    expect(draftPieceOn(one, '2026-09-25')).toEqual(one);
+    expect(draftPieceOn({ ...one, endDate: '2026-09-25' }, '2026-09-25')).toMatchObject({ startTime: '10:00', endTime: '11:00' });
+    expect(draftPieceOn(one, '2026-09-26')).toBeNull();
+  });
+
+  it('끝 날 조각이 0시에 끝나면(종료 00:00) 그날은 그리지 않는다', () => {
+    expect(draftPieceOn({ date: '2026-09-25', endDate: '2026-09-26', startTime: '23:00', endTime: '00:00', title: '' }, '2026-09-26')).toBeNull();
   });
 });
