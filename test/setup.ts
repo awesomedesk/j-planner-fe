@@ -3,7 +3,7 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
 import { installCsrfCookie, resetCsrfCookie } from './csrfCookie';
-import { resetViewport, resizeHeight } from './viewport';
+import { resetViewport, resizeHeight, resizeListeners, resizeWidth } from './viewport';
 
 afterEach(() => {
   cleanup();
@@ -22,12 +22,21 @@ class ResizeObserverStub {
     this.callback = callback;
     ResizeObserverStub.instances.push(this);
   }
+  private readonly notifiers: (() => void)[] = [];
   observe(target: Element) {
-    const height = resizeHeight.current;
-    this.callback([{ target, contentRect: { height, width: 800 } } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver);
+    const notify = () =>
+      this.callback(
+        [{ target, contentRect: { height: resizeHeight.current, width: resizeWidth.current } } as unknown as ResizeObserverEntry],
+        this as unknown as ResizeObserver
+      );
+    this.notifiers.push(notify);
+    resizeListeners.add(notify);
+    notify();
   }
   unobserve() {}
-  disconnect() {}
+  disconnect() {
+    this.notifiers.forEach((notify) => resizeListeners.delete(notify));
+  }
   static instances: ResizeObserverStub[] = [];
 }
 globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;

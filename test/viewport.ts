@@ -42,10 +42,21 @@ export const setResizeHeight = (height: number) => {
   resizeHeight.current = height;
 };
 
+/** ResizeObserver가 알려 줄 폭 (PC 일간 목록 자동 접기 계산용, D-135) */
+export const resizeWidth = { current: 800 };
+/** 지금 지켜보는 요소들에 새 크기를 알린다 (사이드바 열기·창 크기 바꿈 흉내) */
+export const resizeListeners = new Set<() => void>();
+export const setResizeWidth = (width: number) => {
+  resizeWidth.current = width;
+  resizeListeners.forEach((notify) => notify());
+};
+
 export const resetViewport = () => {
   reducedMotion = false;
   setViewportWidth(1440);
   resizeHeight.current = 900;
+  resizeWidth.current = 800;
+  resizeListeners.clear();
 };
 
 install();
