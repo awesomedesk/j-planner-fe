@@ -216,11 +216,18 @@ function Choices<T extends string>({ legend, legendNote, name, value, options, v
         {legendNote && ' '}
         {legendNote && <small className="text-xs font-medium text-tp-muted">{legendNote}</small>}
       </legend>
-      <div className={vertical ? 'flex flex-col gap-1' : 'grid auto-cols-fr grid-flow-col gap-1.5'}>
+      {/*
+        좁은 패널(330px·태블릿 겹침·모바일)에서도 이름이 글자 단위로 끊기지 않게 (#443 PO·대표님 2026-12-05):
+        이름·보조 글자는 각자 줄바꿈 없음, 나란한 선택지는 자리가 모자라면 칸 단위로 다음 줄로 (auto-fit)
+      */}
+      <div
+        data-choices={vertical ? 'list' : 'wrap'}
+        className={vertical ? 'flex flex-col gap-1' : 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-1.5'}
+      >
         {options.map((option) => (
           <label
             key={option.value}
-            className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${
+            className={`flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm ${
               option.value === value ? 'border-tp-primary bg-tp-panel font-bold' : 'border-tp-line font-medium'
             }`}
           >
@@ -230,12 +237,14 @@ function Choices<T extends string>({ legend, legendNote, name, value, options, v
               value={option.value}
               checked={option.value === value}
               onChange={() => onChange(option.value)}
-              className="accent-tp-primary"
+              className="shrink-0 accent-tp-primary"
             />
-            {option.swatch && <Swatch colors={option.swatch} />}
-            {option.label}
-            {option.note && ' '}
-            {option.note && <small className="text-xs font-normal text-tp-muted">{option.note}</small>}
+            <span className={`flex min-w-0 leading-tight ${option.swatch || (option.note && !vertical) ? 'flex-col items-start gap-0.5' : 'items-baseline gap-1.5'}`}>
+              {option.swatch && <Swatch colors={option.swatch} />}
+              <span className="whitespace-nowrap">{option.label}</span>
+              {option.note && ' '}
+              {option.note && <small className="whitespace-nowrap text-xs font-normal text-tp-muted">{option.note}</small>}
+            </span>
           </label>
         ))}
       </div>
@@ -246,7 +255,7 @@ function Choices<T extends string>({ legend, legendNote, name, value, options, v
 function Swatch({ colors }: { colors: [string, string] }): ReactNode {
   // 테마 미리보기 색 (데이터 색이라 인라인, CLAUDE.md 테마 규칙)
   return (
-    <span aria-hidden="true" className="inline-flex h-4 w-6 overflow-hidden rounded">
+    <span aria-hidden="true" className="inline-flex h-3.5 w-7 shrink-0 overflow-hidden rounded">
       <span className="flex-1" style={{ backgroundColor: colors[0] }} />
       <span className="flex-1" style={{ backgroundColor: colors[1] }} />
     </span>
