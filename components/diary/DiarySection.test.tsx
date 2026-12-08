@@ -86,3 +86,25 @@ describe('모바일 일간 일기 탭 (US-24, MO-11 · D-049)', () => {
     expect(within(screen.getByRole('region', { name: '9월 24일 (목) 일기' })).getByRole('button', { name: '삭제' })).toBeInTheDocument();
   });
 });
+
+describe('작성된 일기 읽기 카드 (D-129, #447 승인 000467b diary-card.html)', () => {
+  beforeEach(() => setViewportWidth(1440));
+
+  it('미리보기는 Todo·D-Day 행처럼 흰 카드(선·둥근 모서리)에 어두운 글자로, 긴 낱말은 카드 안에서 줄바꿈', async () => {
+    setup(<DiarySection />);
+    const preview = await screen.findByTestId('diary-preview');
+    const card = preview.closest('[data-diary-card]');
+    expect(card).not.toBeNull();
+    for (const name of ['bg-white', 'text-ink', 'border', 'border-tp-line', 'rounded-lg']) expect(card).toHaveClass(name);
+    expect(preview).not.toHaveClass('text-tp-text');
+    expect(preview).toHaveClass('whitespace-pre-line', 'break-words');
+    // [고치기]는 카드 밖 섹션 동작 그대로
+    expect(card).not.toContainElement(screen.getByRole('button', { name: '9월 25일 (금) 일기 고치기' }));
+  });
+
+  it('일기가 없을 때 안내 문장은 카드로 감싸지 않는다', async () => {
+    setup(<DiarySection />, { 'GET /diaries/2026-09-25': () => problem(404, 'NOT_FOUND', '없음') });
+    const empty = await screen.findByText('이날 쓴 일기가 없어요.');
+    expect(empty.closest('[data-diary-card]')).toBeNull();
+  });
+});
