@@ -371,8 +371,9 @@ describe('일간 시간표의 Todo 블록 (US-15, PC-03 · MO-03)', () => {
     await store.dispatch(fetchCategories());
     store.dispatch(setViewMode('DAY'));
     renderWithStore(<CalendarDaily variant="pc" onOpenSchedule={vi.fn()} onOpenTodo={vi.fn()} />, { store });
-    expect(await screen.findByRole('checkbox', { name: '기획서 초안 완료' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '기획서 초안 Todo, 11:00~12:30' })).toBeInTheDocument();
+    // 오른쪽 날짜별 목록(D-131)에도 같은 Todo가 있어 시간표 안에서 찾는다
+    expect(await within(timetable()).findByRole('checkbox', { name: '기획서 초안 완료' })).toBeInTheDocument();
+    expect(within(timetable()).getByRole('button', { name: '기획서 초안 Todo, 11:00~12:30' })).toBeInTheDocument();
     expect(api.calls('GET /todos')[0].query.toString()).toBe('from=2026-09-25&to=2026-09-25&scheduled=true');
   });
 });

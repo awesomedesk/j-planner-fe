@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 
 import type { Id, Schedule, Todo } from '@/types/api';
 import type { MobileDayTabKey, SidebarItemType } from '@/types/calendar';
@@ -10,6 +10,8 @@ import { selectSidebarItems } from '@store/slices/settingsSlice';
 import { useLeaveGuard } from '@components/dialog/LeaveGuard';
 import { selectMobileDayTab, selectViewDate, setMobileDayTab } from '@store/slices/calendarSlice';
 import { selectCategoriesById } from '@store/slices/categorySlice';
+import { refreshSchedules } from '@store/slices/scheduleSlice';
+import { refreshTodos, selectScheduledTodoStatus } from '@store/slices/todoSlice';
 
 import { formatDayTitle, fromLocalDate, toLocalDate } from '@utils/date/dateUtils';
 import { useNow } from '@utils/hooks/useNow';
@@ -22,12 +24,16 @@ import HourLabels from '../common/HourLabels';
 import NowLine from '../common/NowLine';
 import TimetableBlock from '../common/TimetableBlock';
 import TimetableTodoBlock from '../common/TimetableTodoBlock';
+
+import DayListPanel from './DayListPanel';
 import { useRevealDraft, useTimetableQuickAdd, type TimetableSlot } from '../hooks/useQuickAddSlot';
+import { useDayListOpen } from '../hooks/useDayListOpen';
 import { useDdayMarks } from '../hooks/useDdayMarks';
 import { useScheduleRange } from '../hooks/useScheduleRange';
 import { useTimetableTodos } from '../hooks/useTimetableTodos';
 import { useTimetableScroll } from '../hooks/useTimetableScroll';
 import type { CalendarDay } from '../utils/calendarUtils';
+import { dayAgendaItems } from '../utils/dayAgendaUtils';
 import {
   DEFAULT_TIMETABLE_HOURS,
   getHourLabels,
@@ -102,8 +108,28 @@ export default function CalendarDaily({ variant, onOpenSchedule, onOpenTodo = NO
   const days = useMemo(() => [day], [day]);
   const range = useMemo(() => ({ from: viewDate, to: viewDate }), [viewDate]);
 
-  const { schedules, isLoaded, loadedSchedules } = useScheduleRange(range);
+  const { schedules, isLoaded, isFailed: schedulesFailed, loadedSchedules } = useScheduleRange(range);
   const todos = useTimetableTodos(range);
+  const todoStatus = useAppSelector(selectScheduledTodoStatus);
+
+  // PC 오른쪽 날짜별 목록 (D-131·132·135): 시간표가 받은 일정·Todo 그대로, 접기 상태는 저장하지 않음
+  const rowRef = useRef<HTMLDivElement>(null);
+  const dayList = useDayListOpen(rowRef, !isMobile);
+  const showDayList = !isMobile && dayList.isOpen;
+  const dayListItems = useMemo(() => dayAgendaItems(schedules, todos, viewDate), [schedules, todos, viewDate]);
+  const collapseRef = useRef<HTMLButtonElement>(null);
+  const expandRef = useRef<HTMLButtonElement>(null);
+  /** 접기·펼치기를 누른 뒤 초점을 옮길 곳 (자동으로 접힐 때는 옮기지 않음) */
+  const focusAfterToggle = useRef<'collapse' | 'expand' | null>(null);
+  useEffect(() => {
+    const target = focusAfterToggle.current === 'expand' ? expandRef.current : focusAfterToggle.current === 'collapse' ? collapseRef.current : null;
+    focusAfterToggle.current = null;
+    target?.focus();
+  }, [showDayList]);
+  const retryDayList = () => {
+    void dispatch(refreshSchedules());
+    void dispatch(refreshTodos());
+  };
   const ddayChips = useDdayMarks(range);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -136,7 +162,8 @@ export default function CalendarDaily({ variant, onOpenSchedule, onOpenTodo = NO
   const gridColumns = { gridTemplateColumns: `${size.timeColumn}px minmax(0, 1fr)` };
 
   return (
-    <div className={`flex min-h-0 flex-1 flex-col ${isMobile ? 'px-3' : 'px-4 pt-4'}`} aria-label="일간 시간표">
+    <div ref={rowRef} className={`flex min-h-0 flex-1 ${isMobile ? 'flex-col px-3' : 'gap-4 px-4 pt-4'}`} aria-label="일간 시간표">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {isMobile ? (
         <div
           role="tablist"
@@ -161,7 +188,23 @@ export default function CalendarDaily({ variant, onOpenSchedule, onOpenTodo = NO
           ))}
         </div>
       ) : (
-        <h2 className="mb-2 text-[15px] font-bold">시간표</h2>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="text-[15px] font-bold">시간표</h2>
+          {!showDayList && (
+            <button
+              ref={expandRef}
+              type="button"
+              aria-expanded="false"
+              onClick={() => {
+                focusAfterToggle.current = 'collapse';
+                dayList.open();
+              }}
+              className="min-h-9 shrink-0 rounded-lg border border-tp-line bg-tp-panel px-2.5 text-[13px] font-semibold text-tp-text"
+            >
+              일정 목록 펼치기
+            </button>
+          )}
+        </div>
       )}
 
       {activeTab !== 'TIMETABLE' && (
@@ -245,6 +288,23 @@ export default function CalendarDaily({ variant, onOpenSchedule, onOpenTodo = NO
         {timetableNotice}
         </div>
       </div>
+      </div>
+      {showDayList && (
+        <DayListPanel
+          ref={collapseRef}
+          date={viewDate}
+          items={dayListItems}
+          isLoaded={isLoaded}
+          isFailed={schedulesFailed || todoStatus === 'failed'}
+          onRetry={retryDayList}
+          onCollapse={() => {
+            focusAfterToggle.current = 'expand';
+            dayList.close();
+          }}
+          onOpenSchedule={onOpenSchedule}
+          onOpenTodo={onOpenTodo}
+        />
+      )}
     </div>
   );
 }

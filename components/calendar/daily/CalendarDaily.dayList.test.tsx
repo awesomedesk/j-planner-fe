@@ -46,7 +46,7 @@ const setup = async ({
   const onOpenSchedule = vi.fn();
   const onOpenTodo = vi.fn();
   const view = renderWithStore(<CalendarDaily variant={variant} onOpenSchedule={onOpenSchedule} onOpenTodo={onOpenTodo} />, { store });
-  return { api, store, onOpenSchedule, onOpenTodo, ...view };
+  return { api, onOpenSchedule, onOpenTodo, ...view };
 };
 
 const list = () => screen.getByRole('complementary', { name: '9월 25일 (금) 일정' });
@@ -54,12 +54,12 @@ const queryList = () => screen.queryByRole('complementary', { name: '9월 25일 
 const rows = () => within(list()).getAllByRole('listitem');
 
 describe('PC 일간 날짜별 일정 목록 (D-131·132)', () => {
-  it('시간표 오른쪽에 그날 일정·시간 지정 Todo를 순서대로: 종일·이어진 일정 → 시작 시각', async () => {
+  it('시간표 오른쪽에 그날 일정·시간 지정 Todo를 순서대로: 종일·이어진 일정(먼저 시작한 것부터) → 시작 시각', async () => {
     await setup();
     await waitFor(() => expect(rows()).toHaveLength(4));
     expect(rows().map((row) => row.textContent)).toEqual([
-      expect.stringContaining('연차'),
       expect.stringContaining('밤샘 배포'),
+      expect.stringContaining('연차'),
       expect.stringContaining('팀 미팅'),
       expect.stringContaining('자료 정리'),
     ]);
@@ -68,7 +68,7 @@ describe('PC 일간 날짜별 일정 목록 (D-131·132)', () => {
   it('일정은 제목·시간(종일은 "종일")·카테고리 이름, 여러 날은 AgendaRows 표기 그대로 (D-132·135)', async () => {
     await setup();
     await waitFor(() => expect(rows()).toHaveLength(4));
-    const [allDay, carried, meeting] = rows();
+    const [carried, allDay, meeting] = rows();
     expect(within(allDay).getByText('종일')).toBeInTheDocument();
     expect(within(allDay).getByText('업무')).toBeInTheDocument();
     expect(within(carried).getByText('계속–01:00')).toBeInTheDocument();

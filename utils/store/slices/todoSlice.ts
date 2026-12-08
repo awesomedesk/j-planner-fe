@@ -186,6 +186,7 @@ export const selectDayTodos = (state: { todo: TodoState }) => state.todo.items;
 export const selectDayTodoQuery = (state: { todo: TodoState }) => state.todo.query;
 export const selectScheduledTodos = (state: { todo: TodoState }) => state.todo.scheduled.items;
 export const selectScheduledTodoQuery = (state: { todo: TodoState }) => state.todo.scheduled.query;
+export const selectScheduledTodoStatus = (state: { todo: TodoState }) => state.todo.scheduled.status;
 export const selectDayTodoStatus = (state: { todo: TodoState }) => state.todo.status;
 
 export default todoSlice.reducer;
