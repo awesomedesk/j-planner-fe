@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS: Settings = {
   startView: 'MONTH',
   timeFormat: '24H',
   slotMinutes: 60,
+  showWeekNumbers: true,
   darkMode: false,
   colorTheme: 'GREEN',
   sidebarOpen: true,
@@ -119,6 +120,8 @@ export const { applySettings } = settingsSlice.actions;
 export const selectSettings = (state: { settings: SettingsState }) => state.settings.value;
 /** 주 시작 요일 (SET-01): 월간·주간·목록·미니 달력·주간 목표 Todo가 따른다 */
 export const selectWeekStartDay = (state: { settings: SettingsState }) => state.settings.value.weekStartDay;
+/** 월간·PC 주간 주차 표시 (D-130). 예전 서버가 안 보내도 fetchSettings가 기본값(true)으로 채운다 (D-136) */
+export const selectShowWeekNumbers = (state: { settings: SettingsState }) => state.settings.value.showWeekNumbers;
 export const selectSidebarItems = (state: { settings: SettingsState }) => state.settings.value.sidebarItems;
 export const selectSidebarOpenSetting = (state: { settings: SettingsState }) => state.settings.value.sidebarOpen;
 

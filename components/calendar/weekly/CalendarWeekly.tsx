@@ -7,7 +7,7 @@ import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { openDayView, selectDate, selectSelectedDate, selectViewDate } from '@store/slices/calendarSlice';
 import { selectCategoriesById } from '@store/slices/categorySlice';
 
-import { selectWeekStartDay } from '@store/slices/settingsSlice';
+import { selectShowWeekNumbers, selectWeekStartDay } from '@store/slices/settingsSlice';
 import { formatDayTitle, toLocalDate } from '@utils/date/dateUtils';
 import { useNow } from '@utils/hooks/useNow';
 import { useTimetableDisplay } from '@utils/hooks/useTimeFormat';
@@ -24,7 +24,7 @@ import { useDdayMarks } from '../hooks/useDdayMarks';
 import { useScheduleRange } from '../hooks/useScheduleRange';
 import { useTimetableTodos } from '../hooks/useTimetableTodos';
 import { useTimetableScroll } from '../hooks/useTimetableScroll';
-import { weekdayTextClass, type CalendarDay } from '../utils/calendarUtils';
+import { rowWeekNumber, weekdayTextClass, type CalendarDay } from '../utils/calendarUtils';
 import {
   DEFAULT_TIMETABLE_HOURS,
   buildThreeDays,
@@ -98,6 +98,8 @@ export default function CalendarWeekly({ variant, span = 'week', onOpenSchedule,
     [isThreeDays, viewDate, weekStart, today]
   );
   const dates = useMemo(() => days.map((day) => day.date), [days]);
+  const showWeekNumber = useAppSelector(selectShowWeekNumbers) && !isMobile && !isThreeDays;
+  const weekNumber = rowWeekNumber(days[0].date);
   const range = useMemo(() => (isThreeDays ? getThreeDayRange(viewDate) : getWeekRange(viewDate, weekStart)), [isThreeDays, viewDate, weekStart]);
 
   const { schedules, isLoaded, loadedSchedules } = useScheduleRange(range);
@@ -146,7 +148,17 @@ export default function CalendarWeekly({ variant, span = 'week', onOpenSchedule,
     <div className={`flex min-h-0 flex-1 flex-col ${isMobile ? 'px-2' : ''}`} aria-label={isThreeDays ? '3일 시간표' : '주간 시간표'}>
       {/* 요일·날짜 머리글 */}
       <div className="grid border-b border-tp-line" style={headerStyle}>
-        <div />
+        {/* PC 주간 주차: 시간 눈금 위, 월간 주차 칸과 같은 모양 (D-130·136, #458 v1.8). 모바일 주간·3일은 범위 밖 */}
+        {showWeekNumber ? (
+          <div
+            aria-label={`${weekNumber}주차`}
+            className="m-1 flex items-center justify-center rounded-md bg-tp-theme2 text-[11px] font-bold text-ink"
+          >
+            {weekNumber}주
+          </div>
+        ) : (
+          <div />
+        )}
         {days.map((day) => {
           const isSelected = day.date === selectedDate && !day.isToday;
           return (

@@ -25,6 +25,7 @@ const DEMO_SETTINGS: Settings = {
   startView: 'MONTH',
   timeFormat: '24H',
   slotMinutes: 60,
+  showWeekNumbers: true,
   darkMode: false,
   colorTheme: 'GREEN',
   sidebarOpen: true,

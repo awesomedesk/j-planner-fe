@@ -1079,6 +1079,8 @@ export interface components {
             timeFormat: "24H" | "12H";
             /** @enum {integer} */
             slotMinutes: 30 | 60;
+            /** @description 월간·PC 주간의 ISO 주차 표시 (D-130). 기본 true */
+            showWeekNumbers: boolean;
             darkMode: boolean;
             /** @enum {string} */
             colorTheme: "GREEN" | "BROWN" | "GRAY";
@@ -1098,6 +1100,8 @@ export interface components {
             timeFormat?: "24H" | "12H";
             /** @enum {integer} */
             slotMinutes?: 30 | 60;
+            /** @description 월간·PC 주간의 ISO 주차 표시 (D-130). 기본 true */
+            showWeekNumbers?: boolean;
             darkMode?: boolean;
             /** @enum {string} */
             colorTheme?: "GREEN" | "BROWN" | "GRAY";

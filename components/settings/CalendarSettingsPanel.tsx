@@ -31,7 +31,7 @@ const COLOR_THEME_LABEL: Record<ColorThemeCode, string> = { GREEN: '녹색', BRO
 /**
  * CalendarSettingsPanel - 달력 설정 (US-26·27, #396 승인 3dbb81f · 규칙 v1.3·1.3.1)
  * 머리 ‹ 설정 및 계정으로 · 제목(열면 초점) · × 닫기(PC·태블릿만) → 안내 '바꾸면 바로 저장되고 달력에 적용돼요.' + 결과 줄
- * 항목: 주 시작 요일 · 처음 화면 · 시간 표시 · 시간표 칸(눈금선) · 다크 모드 · 색 테마 · 사이드바 섹션(섹션 편집과 같은 행) · 카테고리 관리 ›
+ * 항목: 주 시작 요일 · 주차 표시 · 처음 화면 · 시간 표시 · 시간표 칸(눈금선) · 다크 모드 · 색 테마 · 사이드바 섹션(섹션 편집과 같은 행) · 카테고리 관리 ›
  * 바꾸면 그 항목만 바로 저장(SET-05), 실패하면 값이 되돌아가고 결과 줄에 알린다. 둘러보기는 가입 안내(allowWrite)만
  */
 export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpenCategories }: CalendarSettingsPanelProps) {
@@ -100,6 +100,17 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
           { value: 'MON', label: '월요일' },
         ]}
         onChange={(weekStartDay) => void save({ weekStartDay })}
+      />
+      {/* 주차 표시: 월간 주차 열과 PC 주간 머리에 함께 (D-130·136, #458 v1.8) */}
+      <Choices
+        legend="주차 표시"
+        name={`${name}-week-numbers`}
+        value={settings.showWeekNumbers ? 'SHOW' : 'HIDE'}
+        options={[
+          { value: 'SHOW', label: '표시' },
+          { value: 'HIDE', label: '숨김' },
+        ]}
+        onChange={(choice) => void save({ showWeekNumbers: choice === 'SHOW' })}
       />
       <Choices
         legend="처음 화면"

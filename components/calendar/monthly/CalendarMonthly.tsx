@@ -7,7 +7,7 @@ import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { selectDate, selectSelectedDate, selectViewDate } from '@store/slices/calendarSlice';
 import { selectCategoriesById } from '@store/slices/categorySlice';
 
-import { selectWeekStartDay } from '@store/slices/settingsSlice';
+import { selectShowWeekNumbers, selectWeekStartDay } from '@store/slices/settingsSlice';
 import { useClockText } from '@utils/hooks/useTimeFormat';
 import { formatDayTitle, toLocalDate } from '@utils/date/dateUtils';
 import { useNow } from '@utils/hooks/useNow';
@@ -78,6 +78,8 @@ export default function CalendarMonthly({ variant, onOpenSchedule, onTapDate, on
 
   const today = toLocalDate(useNow());
   const weekStart = useAppSelector(selectWeekStartDay);
+  /** 주차 열 표시 (D-130). 숨기면 열을 빼서 날짜 칸이 넓어진다 */
+  const showWeekNumbers = useAppSelector(selectShowWeekNumbers);
   const weeks = useMemo(() => buildMonthGrid(viewDate, weekStart, today), [viewDate, weekStart, today]);
   const range = useMemo(() => getGridRange(weeks), [weeks]);
   const categoriesById = useAppSelector(selectCategoriesById);
@@ -109,12 +111,16 @@ export default function CalendarMonthly({ variant, onOpenSchedule, onTapDate, on
   };
 
   const isDots = variant === 'dots';
-  const gridColumns = isDots ? 'grid-cols-[22px_repeat(7,minmax(0,1fr))]' : 'grid-cols-[40px_repeat(7,minmax(0,1fr))]';
+  const gridColumns = !showWeekNumbers
+    ? 'grid-cols-[repeat(7,minmax(0,1fr))]'
+    : isDots
+      ? 'grid-cols-[22px_repeat(7,minmax(0,1fr))]'
+      : 'grid-cols-[40px_repeat(7,minmax(0,1fr))]';
 
   return (
     <div className={`flex min-h-0 flex-1 flex-col ${isDots ? 'px-1.5' : ''}`} aria-label="월간 달력">
       <div className={`grid ${gridColumns} ${isDots ? '' : 'border-b border-tp-line'}`}>
-        <div className={`text-center text-tp-muted ${isDots ? 'py-1 text-[10px]' : 'py-2 text-[11px]'}`}>{isDots ? '' : '주차'}</div>
+        {showWeekNumbers && <div className={`text-center text-tp-muted ${isDots ? 'py-1 text-[10px]' : 'py-2 text-[11px]'}`}>{isDots ? '' : '주차'}</div>}
         {getWeekdayLabels(weekStart).map(({ label, weekday }) => (
           <div
             key={weekday}
@@ -129,12 +135,14 @@ export default function CalendarMonthly({ variant, onOpenSchedule, onTapDate, on
       <div ref={bodyRef} className={`flex min-h-0 flex-1 flex-col ${isDots ? 'overflow-y-auto' : ''}`}>
         {weeks.map((week) => (
           <div key={week.weekNumber + week.days[0].date} className={`grid ${gridColumns} ${isDots ? '' : 'min-h-0 flex-1 border-b border-dashed border-tp-line'}`}>
-            <div
-              className={`flex justify-center bg-tp-theme2 font-bold text-ink ${isDots ? 'pt-[5px] text-[10px]' : 'pt-2 text-[11px]'}`}
-              aria-label={`${week.weekNumber}주차`}
-            >
-              {week.weekNumber}
-            </div>
+            {showWeekNumbers && (
+              <div
+                className={`flex justify-center bg-tp-theme2 font-bold text-ink ${isDots ? 'pt-[5px] text-[10px]' : 'pt-2 text-[11px]'}`}
+                aria-label={`${week.weekNumber}주차`}
+              >
+                {week.weekNumber}
+              </div>
+            )}
             {week.days.map((day) => {
               const daySchedules = schedulesOn(schedules, day.date);
               const dayChips = ddayChips.get(day.date) ?? NO_CHIPS;

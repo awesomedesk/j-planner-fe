@@ -28,6 +28,16 @@ export interface CalendarWeek {
 }
 
 /**
+ * 달력 한 줄(주)의 주차 — 월간 주차 열과 PC 주간 머리가 같이 쓴다 (CAL-05, D-041·130)
+ * 국제 표준(ISO 8601) 주차, 주 시작이 일요일이어도 그 줄 월요일 기준 (일요일 시작이면 둘째 칸)
+ * @param rowStart 그 줄의 첫 날짜 (설정한 주 시작 요일)
+ */
+export const rowWeekNumber = (rowStart: LocalDate | Date): number => {
+  const start = typeof rowStart === 'string' ? fromLocalDate(rowStart) : rowStart;
+  return getISOWeek(addDays(start, (8 - start.getDay()) % 7));
+};
+
+/**
  * 월간 달력 칸 (첫 칸 ~ 마지막 칸, 4~6주)
  * @param anchor 보고 있는 달의 아무 날짜
  */
@@ -45,9 +55,7 @@ export const buildMonthGrid = (anchor: LocalDate, weekStart: WeekStartDay, today
       const date = toLocalDate(day);
       return { date, dayOfMonth: day.getDate(), weekday: day.getDay(), inMonth: day.getMonth() === month, isToday: date === today };
     });
-    // 주 시작이 일요일이어도 그 줄 월요일의 ISO 주차를 쓴다 (D-041)
-    const monday = addDays(cursor, (8 - cursor.getDay()) % 7);
-    weeks.push({ weekNumber: getISOWeek(monday), days });
+    weeks.push({ weekNumber: rowWeekNumber(cursor), days });
   }
   return weeks;
 };

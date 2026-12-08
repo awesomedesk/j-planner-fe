@@ -24,12 +24,13 @@ const SERVER: Settings = {
 };
 
 describe('설정 store (08 §9 /settings, US-21·26)', () => {
-  it('처음엔 기본값 (D-024: 일요일 시작·월간·24시간·1시간 칸·라이트·녹색·사이드바 열림·네 섹션 모두 표시)', () => {
+  it('처음엔 기본값 (D-024: 일요일 시작·월간·24시간·1시간 칸·주차 표시(D-130)·라이트·녹색·사이드바 열림·네 섹션 모두 표시)', () => {
     expect(selectSettings(makeStore().getState())).toEqual({
       weekStartDay: 'SUN',
       startView: 'MONTH',
       timeFormat: '24H',
       slotMinutes: 60,
+      showWeekNumbers: true,
       darkMode: false,
       colorTheme: 'GREEN',
       sidebarOpen: true,
