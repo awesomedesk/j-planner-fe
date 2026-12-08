@@ -66,12 +66,13 @@ describe('달력 설정 패널 — PC (US-26, #396 3dbb81f · v1.3.1)', () => {
     expect(within(panel).getByText('바꾸면 바로 저장되고 달력에 적용돼요.')).toBeInTheDocument();
   });
 
-  it('항목 순서: 주 시작 요일 · 처음 화면 · 시간 표시 · 시간표 칸 · 다크 모드 · 색 테마 · 사이드바 섹션 · 카테고리 관리, 지금 값이 골라져 있다', async () => {
+  it('항목 순서: 주 시작 요일 · 주차 표시(D-130 v1.8) · 처음 화면 · 시간 표시 · 시간표 칸 · 다크 모드 · 색 테마 · 사이드바 섹션 · 카테고리 관리, 지금 값이 골라져 있다', async () => {
     const { user } = await setup();
     const panel = await openFromPcMenu(user);
     const groups = within(panel).getAllByRole('group').map((group) => group.getAttribute('aria-label') ?? group.querySelector('legend')?.textContent?.trim());
-    expect(groups).toEqual(['주 시작 요일', '처음 화면', '시간 표시', '시간표 칸 주·일간 눈금선 간격', '색 테마']);
+    expect(groups).toEqual(['주 시작 요일', '주차 표시', '처음 화면', '시간 표시', '시간표 칸 주·일간 눈금선 간격', '색 테마']);
     expect(within(panel).getByRole('radio', { name: '일요일' })).toBeChecked();
+    expect(within(panel).getByRole('radio', { name: '표시' })).toBeChecked();
     expect(within(panel).getByRole('radio', { name: '월간' })).toBeChecked();
     expect(within(panel).getByRole('radio', { name: /24시간/ })).toBeChecked();
     expect(within(panel).getByRole('radio', { name: '1시간' })).toBeChecked();
@@ -281,5 +282,60 @@ describe('좁은 패널에서도 선택지 이름이 글자 단위로 끊기지 
     }
     // 이름과 보조 글자는 화면 읽기에서 띄어 읽힌다
     expect(within(panel).getByRole('radio', { name: /12시간/ })).toHaveAccessibleName('12시간 오후 1:00');
+  });
+});
+
+describe('주차 표시 (D-130·136, #458 승인 b29d91e week-numbers.html · v1.8 · #453 계약)', () => {
+  const HIDDEN = { ...DEFAULT_SETTINGS, showWeekNumbers: false };
+  const weekly = async (user: User) => {
+    await user.click(within(screen.getByRole('banner', { name: '달력 도구' })).getByRole('button', { name: '주' }));
+    return screen.getByLabelText('주간 시간표');
+  };
+
+  it("기본(표시): 월간 주차 열과 PC 주간 시간 눈금 위 'n주'(화면 읽기 'n주차')가 함께 보인다", async () => {
+    const { user } = await setup();
+    expect(screen.getByLabelText('39주차')).toBeInTheDocument(); // 월간 9/21 줄
+    const week = await weekly(user);
+    const label = within(week).getByLabelText('39주차');
+    expect(label).toHaveTextContent('39주');
+  });
+
+  it('숨김이면 월간 주차 열·PC 주간 주차가 모두 없다', async () => {
+    const { user } = await setup({ settings: HIDDEN });
+    const monthly = screen.getByLabelText('월간 달력');
+    expect(within(monthly).queryByText('주차')).not.toBeInTheDocument();
+    expect(within(monthly).queryByLabelText(/주차$/)).not.toBeInTheDocument();
+    expect(within(await weekly(user)).queryByLabelText(/주차$/)).not.toBeInTheDocument();
+  });
+
+  it("예전 서버가 showWeekNumbers를 보내지 않으면 표시로 본다 (D-136)", async () => {
+    const { showWeekNumbers: _omit, ...legacy } = DEFAULT_SETTINGS;
+    await setup({ settings: legacy as Settings });
+    expect(screen.getByLabelText('39주차')).toBeInTheDocument();
+  });
+
+  it("패널 '주 시작 요일' 아래 [표시][숨김] → 숨김을 고르면 이 항목만 PATCH하고 월간에서 바로 사라진다", async () => {
+    const { user, api } = await setup();
+    const panel = await openFromPcMenu(user);
+    await user.click(within(panel).getByRole('radio', { name: '숨김' }));
+    expect(screen.queryByLabelText('39주차')).not.toBeInTheDocument();
+    await waitFor(() => expect(lastPatch(api)).toEqual({ showWeekNumbers: false }));
+    expect(await within(panel).findByText('저장했어요.')).toBeInTheDocument();
+  });
+
+  it('저장에 실패하면 표시로 되돌리고 안내한다', async () => {
+    const { user } = await setup({ patch: () => problem(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.') });
+    const panel = await openFromPcMenu(user);
+    await user.click(within(panel).getByRole('radio', { name: '숨김' }));
+    expect(await within(panel).findByText('저장하지 못해 이전 값으로 되돌렸어요. 다시 바꿔 주세요.')).toBeInTheDocument();
+    expect(within(panel).getByRole('radio', { name: '표시' })).toBeChecked();
+    expect(screen.getByLabelText('39주차')).toBeInTheDocument();
+  });
+
+  it('모바일 3일·주간 보기에는 주차를 더하지 않는다 (v1.8 범위 밖)', async () => {
+    const { user } = await setup({ width: 390 });
+    await user.click(within(screen.getByRole('banner', { name: '모바일 머리' })).getByRole('button', { name: '화면 선택' }));
+    await user.click(within(screen.getByRole('listbox', { name: '화면 선택' })).getByRole('option', { name: '3일' }));
+    expect(within(screen.getByLabelText('3일 시간표')).queryByLabelText(/주차$/)).not.toBeInTheDocument();
   });
 });

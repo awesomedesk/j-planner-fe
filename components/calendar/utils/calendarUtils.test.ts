@@ -8,6 +8,7 @@ import {
   barTimeLabel,
   buildMonthGrid,
   multiDayProgress,
+  rowWeekNumber,
   getGridRange,
   getWeekdayLabels,
   listTimeLabel,
@@ -134,5 +135,20 @@ describe('여러 날 일정의 몇째 날 (D-052 보완)', () => {
   it('달을 넘겨도 날짜로 센다 (9/30~10/2 → 10/1은 2/3일)', () => {
     const s = schedule({ id: 3, allDay: true, start: '2026-09-30T00:00:00', end: '2026-10-02T23:59:59' });
     expect(multiDayProgress(s, '2026-10-01')).toEqual({ nth: 2, total: 3 });
+  });
+});
+
+describe('줄의 ISO 주차 — 월간·주간 공통 (D-041·130, #453 경계값)', () => {
+  it.each([
+    ['2026-12-27', 53], // 일요일 시작 줄
+    ['2026-12-28', 53], // 월요일 시작 줄
+    ['2027-01-03', 1],
+    ['2027-01-04', 1],
+    ['2025-12-28', 1],
+    ['2025-12-29', 1],
+    ['2020-12-27', 53],
+    ['2021-01-03', 1],
+  ])('%s로 시작하는 줄 → %i주', (rowStart, week) => {
+    expect(rowWeekNumber(rowStart)).toBe(week);
   });
 });
