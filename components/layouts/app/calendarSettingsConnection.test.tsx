@@ -266,3 +266,20 @@ describe('12시간 표시 · 시간표 칸 30분 (US-26 SET-03·04, #396 v1.3.1)
     expect(screen.getByLabelText('주간 시간표').querySelectorAll('[data-half-hour-line]')).toHaveLength(0);
   });
 });
+
+describe('좁은 패널에서도 선택지 이름이 글자 단위로 끊기지 않게 (#443 PO·대표님 2026-12-05)', () => {
+  it("'12시간'·'녹색'·'갈색'·'무채색' 같은 이름과 보조 글자는 각자 줄바꿈 없는 칸에 있고, 나란한 선택지는 칸 단위로만 다음 줄로 넘어간다", async () => {
+    const { user } = await setup({ width: 820 });
+    const panel = await openFromPcMenu(user);
+    for (const name of ['12시간', '24시간', '녹색', '갈색', '무채색', '일요일', '월요일', '30분', '1시간']) {
+      expect(within(panel).getByText(name)).toHaveClass('whitespace-nowrap');
+    }
+    expect(within(panel).getByText('오후 1:00')).toHaveClass('whitespace-nowrap');
+    for (const group of ['시간 표시', '색 테마', '주 시작 요일']) {
+      const options = within(panel).getByRole('group', { name: new RegExp(`^${group}`) }).querySelector('[data-choices]');
+      expect(options).toHaveAttribute('data-choices', 'wrap');
+    }
+    // 이름과 보조 글자는 화면 읽기에서 띄어 읽힌다
+    expect(within(panel).getByRole('radio', { name: /12시간/ })).toHaveAccessibleName('12시간 오후 1:00');
+  });
+});
