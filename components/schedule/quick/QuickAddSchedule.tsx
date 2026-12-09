@@ -61,13 +61,20 @@ const POPOVER_HEIGHT_ESTIMATE = 300;
 /** 보는 해와 다른 날짜는 연도를 붙인다 (v1.4): `9월 25일 (금)` / `2027년 1월 1일 (금)` */
 const dateLabel = (date: LocalDate, today: LocalDate) => (date.slice(0, 4) === today.slice(0, 4) ? '' : `${Number(date.slice(0, 4))}년 `) + formatDayTitle(date);
 
-const usePopoverStyle = (variant: QuickAddScheduleProps['variant'], anchor: Rect | undefined, layoutKey: unknown) => {
+const usePopoverStyle = (variant: QuickAddScheduleProps['variant'], anchor: Rect | undefined) => {
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(POPOVER_HEIGHT_ESTIMATE);
-  // 날짜 선택을 열고 닫으면 높이가 바뀐다 → 다시 재서 화면 안에 둔다 (v1.4)
+  // 날짜 선택 열고 닫기(v1.4)·시간 오류·저장 실패 안내로 높이가 바뀐다 → 바뀔 때마다 다시 재서 저장 줄까지 화면 안에 둔다 (#444)
   useLayoutEffect(() => {
-    if (ref.current?.offsetHeight) setHeight(ref.current.offsetHeight);
-  }, [layoutKey]);
+    const element = ref.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const measured = element.offsetHeight || entry?.contentRect.height;
+      if (measured) setHeight(measured);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   if (variant === 'sheet' || !anchor) return { ref, style: variant === 'sheet' ? { maxHeight: '85dvh' } : undefined };
   const bounds = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
@@ -107,7 +114,7 @@ export default function QuickAddSchedule({
   const [endDateManual, setEndDateManual] = useState(false);
   /** 열린 날짜 선택 (시작/종료) */
   const [picker, setPicker] = useState<'start' | 'end' | null>(null);
-  const { ref: panelRef, style } = usePopoverStyle(variant, anchor, picker);
+  const { ref: panelRef, style } = usePopoverStyle(variant, anchor);
   const today = toLocalDate(new Date());
   const range: QuickAddRange = { startDate: values.startDate, startTime: values.startTime, endDate: values.endDate, endTime: values.endTime, endDateManual };
   const applyRange = (next: QuickAddRange) => {
