@@ -1,12 +1,12 @@
 import type { ComponentProps } from 'react';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CATEGORIES } from '@/test/fixtures';
 import { json, mockApi } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
 import { setTime, timeValue } from '@/test/time';
-import { setViewportWidth } from '@/test/viewport';
+import { setResizeHeight, setViewportWidth } from '@/test/viewport';
 
 import QuickAddSchedule from './QuickAddSchedule';
 
@@ -148,8 +148,17 @@ describe('빠른 추가 팝업 (US-10, D-017, PC-03)', () => {
   });
 
   it('PC 팝업은 누른 시간 옆에 (가리지 않게)', () => {
+    setResizeHeight(300);
     open();
     expect(dialog()).toHaveStyle({ left: `${ANCHOR.right + 8}px`, top: `${ANCHOR.top}px` });
+  });
+
+  it('안내 문장(저장 실패·시간 오류)으로 팝업이 길어지면 다시 재서 저장 줄까지 화면 안에 둔다 (#444 820 검수)', () => {
+    setResizeHeight(300);
+    open();
+    expect(dialog()).toHaveStyle({ top: `${ANCHOR.top}px` });
+    act(() => setResizeHeight(600)); // 창 높이 768 - 600 = 168
+    expect(dialog()).toHaveStyle({ top: '168px' });
   });
 });
 

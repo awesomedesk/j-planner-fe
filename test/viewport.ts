@@ -40,6 +40,7 @@ export const setReducedMotion = (reduce: boolean) => {
 export const resizeHeight = { current: 900 };
 export const setResizeHeight = (height: number) => {
   resizeHeight.current = height;
+  resizeListeners.forEach((notify) => notify());
 };
 
 /** ResizeObserver가 알려 줄 폭 (PC 일간 목록 자동 접기 계산용, D-135) */
