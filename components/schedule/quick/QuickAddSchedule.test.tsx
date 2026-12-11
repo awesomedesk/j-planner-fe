@@ -169,6 +169,27 @@ describe('빠른 추가 팝업 (US-10, D-017, PC-03)', () => {
     expect(dialog()).toHaveStyle({ top: '0px', maxHeight: '768px', overflowY: 'auto' });
   });
 
+  it('날짜 선택이 열린 채 [저장]을 누르면 떼는 순간까지 달력을 그대로 둬서(눌렀을 때 저장 버튼이 움직이지 않게) 한 번에 저장된다 (#444 PO 재검수 7618661633)', async () => {
+    const { user, api } = open();
+    await user.type(titleInput(), '달력 연 채 저장');
+    await user.click(screen.getByRole('button', { name: /^종료 날짜/ }));
+    const save = within(dialog()).getByRole('button', { name: '저장' });
+    fireEvent.pointerDown(save);
+    expect(screen.getByRole('dialog', { name: '종료 날짜 선택' })).toBeInTheDocument(); // 누른 순간에는 모양이 바뀌지 않는다
+    fireEvent.pointerUp(save);
+    expect(screen.queryByRole('dialog', { name: '종료 날짜 선택' })).not.toBeInTheDocument();
+    fireEvent.click(save);
+    await waitFor(() => expect(api.calls('POST /schedules')).toHaveLength(1));
+  });
+
+  it('날짜 선택 바깥을 눌렀다가 다른 곳에서 떼도(끌기·취소) 달력은 닫힌다', () => {
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /^종료 날짜/ }));
+    fireEvent.pointerDown(titleInput());
+    fireEvent.pointerCancel(document.body);
+    expect(screen.queryByRole('dialog', { name: '종료 날짜 선택' })).not.toBeInTheDocument();
+  });
+
   it('날짜 선택을 열면 팝업 안에서 달력이 보이게 스크롤한다 (#444 820×600 검수)', async () => {
     const original = Element.prototype.scrollIntoView;
     const scrollIntoView = vi.fn();
