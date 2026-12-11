@@ -97,3 +97,36 @@ describe('모바일 날짜 시트 (MO-01 ③, US-06)', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe('빈 날짜 시트 + 추가 안내 (US-30, MO-17, #427 ①)', () => {
+  const renderSheet = (schedules = SEED_SCHEDULES, date = '2026-09-23') => {
+    const onAdd = vi.fn();
+    renderWithStore(
+      <DateSheet
+        date={date}
+        schedules={schedules}
+        categoriesById={new Map(CATEGORIES.map((c) => [c.id, c]))}
+        onOpenSchedule={vi.fn()}
+        onOpenDayPlan={vi.fn()}
+        onClose={vi.fn()}
+        onAddSchedule={onAdd}
+      />
+    );
+    return { onAdd };
+  };
+
+  it("일정이 없는 날: '이날 일정이 없어요' + [일정 추가] → 그 날짜로 일정 추가", () => {
+    const { onAdd } = renderSheet();
+    const sheet = screen.getByRole('region', { name: '9월 23일 (수) 날짜 시트' });
+    expect(within(sheet).getByText('이날 일정이 없어요')).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: '9월 23일 (수) 일정 추가' }));
+    expect(onAdd).toHaveBeenCalledWith('2026-09-23');
+  });
+
+  it('일정이 있는 날에는 빈 안내와 [일정 추가]가 없다', () => {
+    renderSheet(SEED_SCHEDULES, '2026-09-25');
+    expect(screen.queryByText('이날 일정이 없어요')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /일정 추가/ })).not.toBeInTheDocument();
+  });
+});
+

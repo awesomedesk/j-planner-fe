@@ -64,6 +64,33 @@ describe('화면 틀 (US-01, D-018)', () => {
   });
 });
 
+describe('빈 날짜 + 추가 안내 (US-30, MO-17·FOLD-01, #427 ①)', () => {
+  it('390px: 일정 없는 날을 누르면 빈 시트 안내 + [일정 추가] → 그 날짜로 일정 추가 창, 저장도 그 날짜로', async () => {
+    const { user, api } = await setup(390);
+    await screen.findByRole('button', { name: '9월 25일 (금), 일정 4개' });
+    await user.click(screen.getByRole('button', { name: '9월 23일 (수)' }));
+    const sheet = screen.getByRole('region', { name: '9월 23일 (수) 날짜 시트' });
+    expect(within(sheet).getByText('이날 일정이 없어요')).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: '9월 23일 (수) 일정 추가' }));
+    const dialog = screen.getByRole('dialog', { name: '일정 추가' });
+    expect(within(dialog).getByLabelText('시작 날짜')).toHaveValue('2026-09-23');
+    await user.type(within(dialog).getByLabelText('제목'), '빈 날 일정');
+    await user.click(within(dialog).getAllByRole('button', { name: '저장' })[0]);
+    await waitFor(() => expect(api.calls('POST /schedules')).toHaveLength(1));
+    expect((api.calls('POST /schedules')[0].body as { start: string }).start).toMatch(/^2026-09-23T/);
+  });
+
+  it('700px 폴드: 오른쪽 날짜 패널도 빈 날이면 안내 + [일정 추가] → 그 날짜로 일정 추가 창', async () => {
+    const { user } = await setup(700);
+    await screen.findAllByRole('button', { name: /9월 25일 \(금\)/ });
+    await user.click(screen.getAllByRole('button', { name: /^9월 23일 \(수\)/ })[0]);
+    const panel = screen.getByRole('complementary', { name: '날짜 패널' });
+    expect(within(panel).getByText('이날 일정이 없어요')).toBeInTheDocument();
+    await user.click(within(panel).getByRole('button', { name: '9월 23일 (수) 일정 추가' }));
+    expect(within(screen.getByRole('dialog', { name: '일정 추가' })).getByLabelText('시작 날짜')).toHaveValue('2026-09-23');
+  });
+});
+
 describe('추가 → 일정 입력 (US-05, D-015)', () => {
   it('고른 날짜를 기준으로 일정 추가 창이 열린다', async () => {
     const { user } = await setup(1440);
