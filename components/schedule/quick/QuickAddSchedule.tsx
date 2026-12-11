@@ -78,8 +78,10 @@ const usePopoverStyle = (variant: QuickAddScheduleProps['variant'], anchor: Rect
 
   if (variant === 'sheet' || !anchor) return { ref, style: variant === 'sheet' ? { maxHeight: '85dvh' } : undefined };
   const bounds = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
-  const { left, top } = placePopover(anchor, bounds, { width: QUICK_ADD_POPOVER_WIDTH, height });
-  const style: CSSProperties = { left: `${left}px`, top: `${top}px`, width: QUICK_ADD_POPOVER_WIDTH };
+  // 낮은 화면에서 안내 + 날짜 선택으로 화면보다 길어지면 화면 높이까지만 두고 팝업 안에서 스크롤한다 (#444 820×600)
+  const maxHeight = bounds.bottom - bounds.top;
+  const { left, top } = placePopover(anchor, bounds, { width: QUICK_ADD_POPOVER_WIDTH, height: Math.min(height, maxHeight) });
+  const style: CSSProperties = { left: `${left}px`, top: `${top}px`, width: QUICK_ADD_POPOVER_WIDTH, maxHeight: `${maxHeight}px`, overflowY: 'auto' };
   return { ref, style };
 };
 
@@ -167,6 +169,12 @@ export default function QuickAddSchedule({
     }
     requestClose();
   };
+
+  // 날짜 선택을 열면 (팝업이 화면 높이로 잘려 스크롤될 때도) 달력 전체가 보이게 (#444 820×600)
+  useEffect(() => {
+    if (!picker) return;
+    panelRef.current?.querySelector<HTMLElement>('[role=dialog]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [picker, panelRef]);
 
   useEffect(() => {
     onPreviewChange({ title: values.title, startDate: values.startDate, startTime: values.startTime, endDate: values.endDate, endTime: values.endTime });
