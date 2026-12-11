@@ -13,6 +13,8 @@ interface DateSheetProps {
   categoriesById: Map<Id, Category>;
   onOpenSchedule: (schedule: Schedule) => void;
   onOpenDayPlan: (date: LocalDate) => void;
+  /** 빈 날의 [일정 추가] → 그 날짜로 일정 추가 창 (US-30 MO-17) */
+  onAddSchedule?: (date: LocalDate) => void;
   onClose: () => void;
   /** 그날 일정 아래 사이드바 섹션 (설정 순서·표시, US-19·21). AppShell이 SidebarSections를 넘긴다 */
   sections?: ReactNode;
@@ -29,12 +31,12 @@ const DRAG_SLOP = 5;
 
 /**
  * DateSheet - 모바일 월간에서 날짜를 누르면 아래에서 올라오는 시트 (MO-01 ③)
- * 그날 일정 목록 + '하루 계획 보기'(일간, US-08) 아래에 사이드바와 같은 섹션(설정 순서·표시, #394 v1.2.1).
+ * 그날 일정 목록(빈 날은 안내 + [일정 추가], MO-17) + '하루 계획 보기'(일간, US-08) 아래에 사이드바와 같은 섹션(설정 순서·표시, #394 v1.2.1).
  * [크게 보기]/[작게 보기] 또는 손잡이를 위로 끌면 끝까지 올린다(MO-18). [섹션 편집] 중에도 끝까지 올린 채.
  * 손잡이를 누르거나 아래로 끌면 닫힌다. 끄는 동안 시트가 손가락을 따라 내려오고,
  * 포인터를 붙잡아(setPointerCapture) 손잡이 밖에서 떼도 받는다 (US-06 검수).
  */
-export default function DateSheet({ date, schedules, categoriesById, onOpenSchedule, onOpenDayPlan, onClose, sections, editor }: DateSheetProps) {
+export default function DateSheet({ date, schedules, categoriesById, onOpenSchedule, onOpenDayPlan, onAddSchedule, onClose, sections, editor }: DateSheetProps) {
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const isFull = expanded || editing;
@@ -119,7 +121,7 @@ export default function DateSheet({ date, schedules, categoriesById, onOpenSched
           editor
         ) : (
           <>
-            <DayScheduleList date={date} schedules={schedules} categoriesById={categoriesById} onOpen={onOpenSchedule} />
+            <DayScheduleList date={date} schedules={schedules} categoriesById={categoriesById} onOpen={onOpenSchedule} onAdd={onAddSchedule} />
             {sections}
           </>
         )}

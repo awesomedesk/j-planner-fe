@@ -5,6 +5,7 @@ import Icon from '@components/icons/LineIcon';
 
 import { listTimeLabel, schedulesOn, stripeColorOf } from '../utils/calendarUtils';
 import { useClockText } from '@utils/hooks/useTimeFormat';
+import { formatDayTitle } from '@utils/date/dateUtils';
 import { safeHttpUrl } from '@utils/url/safeHttpUrl';
 
 interface DayScheduleListProps {
@@ -12,18 +13,35 @@ interface DayScheduleListProps {
   schedules: Schedule[];
   categoriesById: Map<Id, Category>;
   onOpen: (schedule: Schedule) => void;
+  /** 빈 날에 보이는 [일정 추가] → 그 날짜로 일정 추가 창 (US-30 MO-17, #427 ①). 없으면 안내만 */
+  onAdd?: (date: LocalDate) => void;
 }
 
 /**
  * DayScheduleList - 그날 일정 목록 (모바일 날짜 시트 MO-01 ③, 폴드 오른쪽 패널 FOLD-01)
  * 띠(카테고리 색) · 시각 · 제목. 누르면 일정 수정 창, URL이 있으면 링크 아이콘.
+ * 빈 날: '이날 일정이 없어요' + [일정 추가] (MO-17)
  */
-export default function DayScheduleList({ date, schedules, categoriesById, onOpen }: DayScheduleListProps) {
+export default function DayScheduleList({ date, schedules, categoriesById, onOpen, onAdd }: DayScheduleListProps) {
   const clock = useClockText();
   const items = schedulesOn(schedules, date);
 
   if (items.length === 0) {
-    return <p className="py-2 text-[13px] text-tp-muted">이날 일정이 없어요</p>;
+    return (
+      <div className="flex flex-col items-start gap-2 py-2">
+        <p className="text-[13px] text-tp-muted">이날 일정이 없어요</p>
+        {onAdd && (
+          <button
+            type="button"
+            aria-label={`${formatDayTitle(date)} 일정 추가`}
+            onClick={() => onAdd(date)}
+            className="min-h-9 rounded-lg bg-tp-primary px-3 text-[13px] font-semibold text-tp-on-primary"
+          >
+            일정 추가
+          </button>
+        )}
+      </div>
+    );
   }
 
   return (

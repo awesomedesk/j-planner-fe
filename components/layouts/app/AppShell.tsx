@@ -223,6 +223,8 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
     if (target === 'DDAY') setDdayFormTarget({ mode: 'create', baseDate: selectedDate });
   };
   const openSchedule = (schedule: Schedule) => setScheduleFormTarget({ mode: 'edit', schedule });
+  /** 빈 날 시트·폴드 패널의 [일정 추가] → 그 날짜로 일정 추가 창 (US-30 MO-17, #427 ①) */
+  const addScheduleOn = (date: LocalDate) => setScheduleFormTarget({ mode: 'create', baseDate: date });
   const closeScheduleForm = (changed: boolean) => {
     setScheduleFormTarget(null);
     if (changed) void dispatch(refreshSchedules());
@@ -474,7 +476,7 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
               하루 계획 보기
             </button>
           </div>
-          <DayScheduleList date={selectedDate} schedules={schedules} categoriesById={categoriesById} onOpen={openSchedule} />
+          <DayScheduleList date={selectedDate} schedules={schedules} categoriesById={categoriesById} onOpen={openSchedule} onAdd={addScheduleOn} />
           <SidebarSections />
         </aside>
 
@@ -513,6 +515,7 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
           categoriesById={categoriesById}
           onOpenSchedule={openSchedule}
           onOpenDayPlan={openDayPlan}
+          onAddSchedule={addScheduleOn}
           onClose={() => setSheetDate(null)}
           sections={<SidebarSections showMiniCalendar={false} />}
           editor={<SidebarItemsEditor items={sidebarItems} onChange={(next) => void dispatch(saveSettings({ sidebarItems: next }))} />}
