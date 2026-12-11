@@ -160,6 +160,29 @@ describe('빠른 추가 팝업 (US-10, D-017, PC-03)', () => {
     act(() => setResizeHeight(600)); // 창 높이 768 - 600 = 168
     expect(dialog()).toHaveStyle({ top: '168px' });
   });
+
+  it('화면보다 길어지면(낮은 화면에서 저장 실패 안내 + 날짜 선택) 화면 높이까지만 두고 안에서 스크롤한다 (#444 820×600 검수)', () => {
+    setResizeHeight(300);
+    open();
+    expect(dialog()).toHaveStyle({ maxHeight: '768px' });
+    act(() => setResizeHeight(900)); // 창 높이 768보다 길다
+    expect(dialog()).toHaveStyle({ top: '0px', maxHeight: '768px', overflowY: 'auto' });
+  });
+
+  it('날짜 선택을 열면 팝업 안에서 달력이 보이게 스크롤한다 (#444 820×600 검수)', async () => {
+    const original = Element.prototype.scrollIntoView;
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView; // jsdom에는 없다
+    try {
+      const { user } = open();
+      await user.click(screen.getByRole('button', { name: /^종료 날짜/ }));
+      const picker = screen.getByRole('dialog', { name: '종료 날짜 선택' });
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+      expect(scrollIntoView.mock.contexts).toContain(picker);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
 });
 
 describe('모바일 빠른 추가 바텀 시트 (US-10, MO-12)', () => {
