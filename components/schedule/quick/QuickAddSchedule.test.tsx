@@ -182,6 +182,14 @@ describe('빠른 추가 팝업 (US-10, D-017, PC-03)', () => {
     await waitFor(() => expect(api.calls('POST /schedules')).toHaveLength(1));
   });
 
+  it('날짜 선택이 열린 채 제목 칸을 누르면 달력은 닫히고 초점은 누른 제목 칸에 남는다 (날짜 버튼으로 빼앗지 않음)', async () => {
+    const { user } = open();
+    await user.click(screen.getByRole('button', { name: /^종료 날짜/ }));
+    await user.click(titleInput());
+    expect(screen.queryByRole('dialog', { name: '종료 날짜 선택' })).not.toBeInTheDocument();
+    expect(titleInput()).toHaveFocus();
+  });
+
   it('날짜 선택 바깥을 눌렀다가 다른 곳에서 떼도(끌기·취소) 달력은 닫힌다', () => {
     open();
     fireEvent.click(screen.getByRole('button', { name: /^종료 날짜/ }));
