@@ -128,7 +128,12 @@ export default function QuickAddSchedule({
   const closePicker = useCallback(() => {
     const which = picker;
     setPicker(null);
-    if (which) panelRef.current?.querySelector<HTMLElement>(`[data-date-picker-trigger="${which}"]`)?.focus();
+    // 초점이 달력 안(Esc·날짜 고르기)이거나 갈 곳이 없을 때만 날짜 버튼으로 돌린다. 바깥 칸·버튼을 눌러 닫았으면 그 자리에 둔다 (#444)
+    const active = document.activeElement;
+    const inPicker = !!active?.closest('[role=dialog][aria-label$="날짜 선택"]');
+    if (which && (inPicker || !active || active === document.body)) {
+      panelRef.current?.querySelector<HTMLElement>(`[data-date-picker-trigger="${which}"]`)?.focus();
+    }
   }, [picker, panelRef]);
 
   const requestClose = useCallback(() => {

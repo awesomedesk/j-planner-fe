@@ -35,15 +35,28 @@ export default function DatePicker({ label, value, onSelect, onClose }: DatePick
     gridRef.current?.querySelector<HTMLElement>(`[data-date="${focusDate}"]`)?.focus();
   }, [focusDate]);
 
-  // 바깥(빠른 추가의 다른 곳 포함)을 누르면 선택만 닫는다
+  // 바깥(빠른 추가의 다른 곳 포함)을 누르면 선택만 닫는다.
+  // 누르는 순간이 아니라 떼는 순간(또는 취소)에 닫는다: 누르자마자 달력이 닫히면 창이 줄어 누른 버튼(예: 덜 보이던 [저장])이
+  // 손가락·포인터 아래에서 움직이고, 뗄 때 다른 곳이 되어 클릭이 사라진다 (#444 PO 재검수 7618661633)
   useEffect(() => {
+    let pressedOutside = false;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element | null;
-      if (rootRef.current?.contains(target) || target?.closest?.('[data-date-picker-trigger]')) return;
+      pressedOutside = !(rootRef.current?.contains(target) || target?.closest?.('[data-date-picker-trigger]'));
+    };
+    const onPointerEnd = () => {
+      if (!pressedOutside) return;
+      pressedOutside = false;
       onClose();
     };
     document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
+    document.addEventListener('pointerup', onPointerEnd);
+    document.addEventListener('pointercancel', onPointerEnd);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('pointerup', onPointerEnd);
+      document.removeEventListener('pointercancel', onPointerEnd);
+    };
   }, [onClose]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
