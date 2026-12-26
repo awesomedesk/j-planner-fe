@@ -22,7 +22,7 @@ import { useDiaryForm } from './hooks/useDiaryForm';
 export default function DiaryTab({ date }: { date: LocalDate }) {
   const { diary, isLoaded } = useDiaryEntry(date);
   return (
-    <section aria-label={`${formatDayTitle(date)} 일기`} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pb-24">
+    <section aria-label={`${formatDayTitle(date)} 일기`} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto scroll-pb-24 p-3 pb-24">
       {isLoaded ? (
         <LoadedDiaryTab key={date} date={date} diary={diary} />
       ) : (

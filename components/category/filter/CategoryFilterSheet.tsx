@@ -12,14 +12,20 @@ import type { CategoryFilterProps } from './CategoryFilterDropdown';
 import CategoryFilterList from './CategoryFilterList';
 import { useFilterReveal } from './useFilterReveal';
 
+interface CategoryFilterSheetProps extends CategoryFilterProps {
+  /** 종이비행기가 나는 중 (D-056). 이때만 버튼을 비행기 위로 올린다 */
+  isPlaneFlying?: boolean;
+}
+
 /**
  * CategoryFilterSheet - 모바일 카테고리 필터 (US-11, MO-06)
  * - 화면 선택 줄 오른쪽 버튼 '전체 ▾' / '2개 ▾'. 누르면 아래에서 시트가 올라온다
  * - 시트 안에서 고른 것은 '적용'을 눌러야 반영. 바깥·Esc로 닫으면 버린다
  * - '관리' → 카테고리 관리 (MO-21)
  * - 필터에서 빠진 카테고리로 저장하면 저절로 펼쳐 그 줄을 보여 주고 잠시 뒤 닫힌다 (D-056)
+ * - 버튼은 비행기(z-46)가 날고 펼쳐지는 동안만 z-47. 늘 올려 두면 날짜 시트(z-10)의 '하루 계획 보기'를 가린다 (#443)
  */
-export default function CategoryFilterSheet({ categories, filter, onChange, onOpenManager, reveal, onRevealDone }: CategoryFilterProps) {
+export default function CategoryFilterSheet({ categories, filter, onChange, onOpenManager, reveal, onRevealDone, isPlaneFlying = false }: CategoryFilterSheetProps) {
   /** 시트에서 고르는 중인 값 (null = 닫힘) */
   const [draft, setDraft] = useState<Id[] | null>(null);
   const isOpen = draft !== null;
@@ -49,7 +55,7 @@ export default function CategoryFilterSheet({ categories, filter, onChange, onOp
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label={`카테고리 필터: ${label}`}
-        className={`relative z-[47] text-xs ${revealed.pulse ? 'animate-reveal-pulse' : ''}`}
+        className={`relative text-xs ${isPlaneFlying || revealed.pulse ? 'z-[47]' : ''} ${revealed.pulse ? 'animate-reveal-pulse' : ''}`}
         onClick={() => setDraft(selectedCategoryIds(filter, categories))}
       >
         <Icon name="filter" size={14} />

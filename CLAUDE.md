@@ -176,7 +176,8 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   (`focusCalendarSettings`) with focus on that row. Each change → `saveSettingsQuietly` (result 'saved'|'failed'|'blocked', panel status line,
   no notice). `themeSlice` follows settings darkMode/colorTheme. Start view: `AppDataLoader` → `resolveStartView`; LAST = `utils/storage/
   lastViewStorage` (the only localStorage user, static-ban exception), AppShell saves each view change. Week start = `selectWeekStartDay`
-  (month grid + headers, week, list, mini calendar, header title, weekly Todo range). 12H: `formatTimeOfDay`/`formatHourLabel` +
+  (month grid + headers, week, list, mini calendar, header title, weekly Todo range). Narrow rows (#443): titles keep `basis-[5em]` and the tail (tag/time/place) wraps below; 12H time stays on one line below 768 (`max-tablet:`).
+  12H: `formatTimeOfDay`/`formatHourLabel` +
   `useClockText()` at every time display (bars, blocks, lists, drafts, now line); 30-min = `HourLabels halfHourLines` dotted lines (height same,
   quick-add snap unchanged D-053). Time inputs = `components/form/TimeSelect` (D-040·127: native selects, 12H [오전/오후][시][분] /
   24H [시][분], minutes 00~59, value `HH:mm`; group `data-time-value`). Tests use `test/time.ts` `timeValue`/`setTime`.
@@ -188,6 +189,7 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   `categoryId` (server-side filter); `[]` skips the request. UI: `components/category/filter/` (PC dropdown applies at once, mobile sheet on '적용').
   Saving into a filtered-out category (D-056): `layouts/app/useHiddenSaveNotice` → `PaperPlane` (save button `[data-save-button]` →
   `[data-category-filter-button]`) → `reveal` prop → `useFilterReveal` (auto open, marked row, 0.4s guard, auto close).
+  The mobile filter button is z-47 only while the plane flies / pulse (`isPlaneFlying`), otherwise it would cover the date sheet (z-10, #443).
 - **Shared form parts**: `components/form/` — `CategorySelect`, `FormParts` (`Field`, `FieldError`, `ColorPicker`, `LaterFeature`),
   `formStyles` (`INPUT_CLASS`), `serverErrors` (`toFormErrors`: VALIDATION_FAILED → per-field errors). Used by schedule and todo forms.
 - **Features**: `components/category/` (US-04; #368 D-111 ef2c8b7: '새 카테고리' fieldset 이름 → 색상(`itemColorName` 6색, ✓·aria-pressed) →

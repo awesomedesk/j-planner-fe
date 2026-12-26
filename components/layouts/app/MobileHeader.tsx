@@ -72,8 +72,9 @@ export default function MobileHeader({
         </button>
       </div>
 
-      <div className="flex items-center justify-between px-3 py-1.5">
-        <div className="flex items-center gap-1.5">
+      {/* 확대 등으로 좁으면 필터가 아랫줄로 (#443) */}
+      <div className="flex flex-wrap items-center justify-between gap-1.5 px-3 py-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <ViewModeSelect viewMode={viewMode} onChange={onChangeViewMode} />
           <ThemeButton onClick={onToday}>오늘</ThemeButton>
         </div>

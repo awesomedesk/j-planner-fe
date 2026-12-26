@@ -116,7 +116,7 @@ export default function DateSheet({ date, schedules, categoriesById, onOpenSched
           )}
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-16">
+      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto scroll-pb-16 pb-16">
         {editing ? (
           editor
         ) : (

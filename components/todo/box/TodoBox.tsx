@@ -192,6 +192,7 @@ interface TodoRowProps {
   onTitleKeyDown?: (event: KeyboardEvent) => void;
 }
 
+/** Todo 한 줄. 제목이 5글자 자리를 지키고, 확대 등으로 모자라면 꼬리표와 마감일·시각이 함께 아랫줄로 (#443) */
 function TodoRow({ todo, category, rowProps, dropMark = null, onTitleKeyDown }: TodoRowProps) {
   const dispatch = useAppDispatch();
   const { openTodo } = useTodoActions();
@@ -202,7 +203,7 @@ function TodoRow({ todo, category, rowProps, dropMark = null, onTitleKeyDown }: 
   return (
     <li
       {...rowProps}
-      className={`relative flex select-none items-center gap-2 rounded-lg border ${overdue ? 'border-danger-line' : 'border-tp-line'} bg-white px-2 py-1.5 text-[13px] text-ink [-webkit-touch-callout:none] ${
+      className={`relative flex select-none flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg border ${overdue ? 'border-danger-line' : 'border-tp-line'} bg-white px-2 py-1.5 text-[13px] text-ink [-webkit-touch-callout:none] ${
         rowProps?.['data-dragging'] !== undefined ? 'cursor-grabbing shadow-lg ring-1 ring-tp-primary' : ''
       }`}
     >
@@ -239,17 +240,21 @@ function TodoRow({ todo, category, rowProps, dropMark = null, onTitleKeyDown }: 
         data-todo-title=""
         onClick={() => openTodo(todo)}
         onKeyDown={onTitleKeyDown}
-        className={`min-w-0 flex-1 truncate text-left ${todo.completed ? 'text-tp-muted line-through' : ''} ${overdue ? 'font-semibold text-danger' : ''}`}
+        className={`min-w-0 flex-1 basis-[5em] truncate text-left ${todo.completed ? 'text-tp-muted line-through' : ''} ${overdue ? 'font-semibold text-danger' : ''}`}
       >
         {todo.title}
       </button>
-      {tag && (
-        <span className="shrink-0 whitespace-nowrap rounded-full border border-tp-secondary-line bg-tp-panel px-1.5 py-px text-[10px] font-bold text-tp-on-secondary">
-          {tag}
+      {(tag || trailing) && (
+        <span className="ml-auto flex max-w-full shrink-0 items-center gap-2">
+          {tag && (
+            <span className="shrink-0 whitespace-nowrap rounded-full border border-tp-secondary-line bg-tp-panel px-1.5 py-px text-[10px] font-bold text-tp-on-secondary">
+              {tag}
+            </span>
+          )}
+          {trailing && (
+            <span className={`shrink-0 whitespace-nowrap text-[11px] ${overdue ? 'text-danger' : 'text-tp-muted'}`}>{trailing}</span>
+          )}
         </span>
-      )}
-      {trailing && (
-        <span className={`shrink-0 whitespace-nowrap text-[11px] ${overdue ? 'text-danger' : 'text-tp-muted'}`}>{trailing}</span>
       )}
     </li>
   );

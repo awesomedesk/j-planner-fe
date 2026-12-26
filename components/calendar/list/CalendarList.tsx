@@ -29,6 +29,7 @@ interface CalendarListProps {
  * - 보는 날이 들어 있는 주(주 시작 요일 기준) 7일을 위에서 아래로. 스와이프는 한 주씩 (AppShell · calendarSlice)
  * - 날마다: 날짜 머리(오늘 강조, 누르면 그날 일간) + D-Day 칩 + 일정과 시간 지정 Todo를 시간순으로 (일간 Todo 탭의 그날 일정과 같은 줄, AgendaRows)
  * - 그날 아무것도 없으면 '일정이 없어요'
+ * - 아래 여백(pb·scroll-pb)은 + 버튼 자리: 초점이 옮겨 갈 때도 + 뒤에 숨지 않는다 (#443)
  */
 export default function CalendarList({ onOpenSchedule, onOpenDday }: CalendarListProps) {
   const dispatch = useAppDispatch();
@@ -43,7 +44,7 @@ export default function CalendarList({ onOpenSchedule, onOpenDday }: CalendarLis
   const ddayChips = useDdayMarks(range);
 
   return (
-    <section aria-label="목록 보기" className="min-h-0 flex-1 overflow-y-auto px-3 pb-24 pt-2">
+    <section aria-label="목록 보기" className="min-h-0 flex-1 overflow-y-auto scroll-pb-24 px-3 pb-24 pt-2">
       {days.map((day) => {
         const title = formatDayTitle(day.date);
         const items = dayAgendaItems(schedules, todos, day.date);
@@ -60,7 +61,7 @@ export default function CalendarList({ onOpenSchedule, onOpenDday }: CalendarLis
                 type="button"
                 aria-label={`${title} 하루 계획 보기`}
                 onClick={() => dispatch(openDayView(day.date))}
-                className="flex items-center gap-1.5"
+                className="-my-1 flex items-center gap-1.5 py-1"
               >
                 <span className={weekdayTextClass(day.weekday) ?? undefined}>{title}</span>
                 {day.isToday && (

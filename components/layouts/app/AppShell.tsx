@@ -427,7 +427,7 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
         onChangeViewMode={changeViewMode}
         onToday={backToToday}
         onMoveDay={tabBehavior.dateNav === 'arrows' ? move : undefined}
-        categoryFilter={!isTabletUp && tabBehavior.categoryFilter && <CategoryFilterSheet {...categoryFilterProps} />}
+        categoryFilter={!isTabletUp && tabBehavior.categoryFilter && <CategoryFilterSheet {...categoryFilterProps} isPlaneFlying={hiddenSave.flight !== null} />}
         onClickMenu={() => setMobileMenuOpen(true)}
         onClickSettings={() => setSettingsEntry('gear')}
       />

@@ -26,7 +26,7 @@ type DayTabSlots = Partial<Record<SidebarItemType, DayTabSlot>>;
 const DAY_TAB_SLOTS: DayTabSlots = {
   TODO: {
     render: ({ date, openSchedule }) => (
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-24">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto scroll-pb-24 pb-24">
         <div className="rounded-xl border border-tp-line bg-tp-panel p-3">
           <TodoBox date={date} />
         </div>
