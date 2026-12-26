@@ -61,6 +61,11 @@ describe('보안 하한선 (US-31, D-060)', () => {
     expect(atLeast(nvmrc, '26.13.1')).toBe(true);
   });
 
+  it('jsdom은 31.x, parse5는 8.1.1 이상 (#470, GHSA-wp8c-jm64-5g84 — 테스트 전용)', () => {
+    expect(parse(versionOf('jsdom'))[0]).toBe(31);
+    expect(installed.filter(([name, version]) => name === 'parse5' && !atLeast(version, '8.1.1'))).toEqual([]);
+  });
+
   it('react · react-dom은 19.2.x로 같은 버전', () => {
     expect(versionOf('react')).toMatch(/^19\.2\.\d+$/);
     expect(versionOf('react-dom')).toBe(versionOf('react'));

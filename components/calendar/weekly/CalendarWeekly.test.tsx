@@ -6,6 +6,7 @@ import { CATEGORIES, schedule, todo } from '@/test/fixtures';
 import { json, mockApi } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
 import { SEED_SCHEDULES } from '@/test/seed';
+import { stripedBackground } from '@/test/style';
 import { goToday, moveView, selectDate, setCategoryFilter, setTimetableTopMinutes, setViewMode } from '@store/slices/calendarSlice';
 import { fetchCategories } from '@store/slices/categorySlice';
 import { makeStore } from '@store/store';
@@ -135,9 +136,8 @@ describe('주간 시간표 (US-07, PC-02)', () => {
   it('블록 색: 왼쪽 띠 = 카테고리 색, 몸통 = 일정 색 (D-019)', async () => {
     await setup();
     const block = await within(column('9월 25일 (금)')).findByRole('button', { name: /치과/ });
-    const style = block.closest('[data-block-body]')!.getAttribute('style')!;
-    expect(style).toMatch(/#2F62A8 0 5px|rgb\(47, 98, 168\) 0(px)? 5px/i);
-    expect(style).toMatch(/#3F3F3F 5px|rgb\(63, 63, 63\) 5px/i);
+    const body = block.closest('[data-block-body]') as HTMLElement;
+    expect(body.style.background).toBe(stripedBackground('#2F62A8', '#3F3F3F')); // 공부 띠 + 일정 색
   });
 
   it('겹치는 일정은 칸을 나눠 나란히', async () => {
@@ -159,7 +159,7 @@ describe('주간 시간표 (US-07, PC-02)', () => {
   it('긴 제목은 줄바꿈 후 칸이 부족하면 … (D-023)', async () => {
     await setup();
     const title = (await screen.findByRole('button', { name: new RegExp(LONG_TITLE) })).querySelector('[data-title]') as HTMLElement;
-    expect(title.getAttribute('style')).toMatch(/-webkit-line-clamp: 6/); // 2시간 = 92px → 6줄
+    expect(title.style.webkitLineClamp).toBe('6'); // 2시간 = 92px → 6줄
     expect(title).toHaveTextContent(LONG_TITLE);
   });
 
@@ -299,7 +299,7 @@ describe('모바일 주간 7칸 시간표 (MO-05)', () => {
   it('긴 제목 줄 수도 모바일 크기로 (2시간 = 76px → 5줄)', async () => {
     await setup('mobile');
     const title = (await screen.findByRole('button', { name: new RegExp(LONG_TITLE) })).querySelector('[data-title]') as HTMLElement;
-    expect(title.getAttribute('style')).toMatch(/-webkit-line-clamp: 5/);
+    expect(title.style.webkitLineClamp).toBe('5');
   });
 });
 
@@ -366,8 +366,7 @@ describe('시간표의 Todo 블록 (US-15, D-007 · D-019 · D-027)', () => {
   it('블록: 왼쪽 카테고리 띠 + 흰 바탕 + 항목 색 테두리 + 체크박스 (D-019)', async () => {
     await setupTodos();
     const body = within(column('9월 25일 (금)')).getByRole('button', { name: '기획서 초안 Todo, 11:00~12:30' }).closest('[data-todo-block]') as HTMLElement;
-    // jsdom은 gradient 안 색을 그대로 둔다: 업무 #A6323F 띠 5px + 흰 바탕
-    expect(body.style.background).toMatch(/#A6323F 0 5px, #ffffff 5px/i);
+    expect(body.style.background).toBe(stripedBackground('#A6323F', '#FFFFFF')); // 업무 띠 5px + 흰 바탕
     expect(body.style.borderColor).toBe('rgb(74, 144, 217)'); // 항목 색 #4A90D9
   });
 

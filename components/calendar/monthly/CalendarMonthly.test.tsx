@@ -6,6 +6,7 @@ import { CATEGORIES, schedule } from '@/test/fixtures';
 import { json, mockApi } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
 import { SEED_SCHEDULES } from '@/test/seed';
+import { stripedBackground } from '@/test/style';
 import { setResizeHeight } from '@/test/viewport';
 import { fetchCategories } from '@store/slices/categorySlice';
 import { makeStore } from '@store/store';
@@ -67,9 +68,7 @@ describe('월간 달력 (US-06)', () => {
   it('막대 색: 왼쪽 띠 = 카테고리 색, 몸통 = 일정 색 (D-019)', async () => {
     await setup();
     const bar = (await screen.findByRole('button', { name: /치과/ })).parentElement!;
-    const style = bar.getAttribute('style')!;
-    expect(style).toMatch(/#2F62A8 0 5px|rgb\(47, 98, 168\) 0(px)? 5px/i); // 공부
-    expect(style).toMatch(/#3F3F3F 5px|rgb\(63, 63, 63\) 5px/i); // 일정 색
+    expect(bar.style.background).toBe(stripedBackground('#2F62A8', '#3F3F3F')); // 공부 띠 + 일정 색
   });
 
   it('미지정 일정의 띠는 테마 Theme2 (D-037)', async () => {

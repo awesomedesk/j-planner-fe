@@ -6,6 +6,7 @@ import { CATEGORIES, schedule, todo } from '@/test/fixtures';
 import { json, mockApi } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
 import { SEED_SCHEDULES } from '@/test/seed';
+import { stripedBackground } from '@/test/style';
 import { openDayView, setTimetableTopMinutes, setViewMode } from '@store/slices/calendarSlice';
 import { fetchCategories } from '@store/slices/categorySlice';
 import { makeStore } from '@store/store';
@@ -98,9 +99,8 @@ describe('일간 시간표 (US-08, PC-03)', () => {
   it('블록 색: 왼쪽 띠 = 카테고리 색, 몸통 = 일정 색 (D-019)', async () => {
     await setup();
     const dentist = await within(timetable()).findByRole('button', { name: /치과/ });
-    const style = dentist.closest('[data-block-body]')!.getAttribute('style')!;
-    expect(style).toMatch(/#2F62A8 0 5px|rgb\(47, 98, 168\) 0(px)? 5px/i);
-    expect(style).toMatch(/#3F3F3F 5px|rgb\(63, 63, 63\) 5px/i);
+    const body = dentist.closest('[data-block-body]') as HTMLElement;
+    expect(body.style.background).toBe(stripedBackground('#2F62A8', '#3F3F3F')); // 공부 띠 + 일정 색
   });
 
   it('겹치는 일정은 칸을 나눠 나란히 (D-045)', async () => {
@@ -123,7 +123,7 @@ describe('일간 시간표 (US-08, PC-03)', () => {
     await setup();
     const title = (await screen.findByRole('button', { name: new RegExp(LONG_TITLE.slice(0, 10)) })).querySelector('[data-title]') as HTMLElement;
     // 2시간 = 96px − 틈 2 − 설명 줄 14 → 80px, 13px 글자 줄 높이 16.25 → 4줄
-    expect(title.getAttribute('style')).toMatch(/-webkit-line-clamp: 4/);
+    expect(title.style.webkitLineClamp).toBe('4');
   });
 
   it('블록을 누르면 수정 창, URL은 링크 아이콘 (D-021)', async () => {
