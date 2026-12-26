@@ -176,6 +176,20 @@ describe('모바일 월간 (MO-01)', () => {
   });
 });
 
+describe('좁은 월간에서 + 버튼이 날짜를 가리지 않는다 (#483)', () => {
+  const scroller = () => screen.getByLabelText('월간 달력').lastElementChild as HTMLElement;
+
+  it('모바일: 맨 아래까지 내리거나 초점이 옮겨 가면 마지막 주가 + 버튼 위로 올라온다 (폴드는 + 가 옆 패널에 있어 그대로)', async () => {
+    await setup('dots');
+    expect(scroller()).toHaveClass('overflow-y-auto', 'pb-24', 'scroll-pb-24', 'fold:pb-0', 'fold:scroll-pb-0');
+  });
+
+  it('PC·태블릿 막대 달력은 여백 없이 그대로', async () => {
+    await setup('bars');
+    expect(scroller()).not.toHaveClass('pb-24');
+  });
+});
+
 describe('월간 빈 칸 더블클릭 → 빠른 추가 (D-110, #367)', () => {
   const mount = async (props: Partial<ComponentProps<typeof CalendarMonthly>> = {}, variant: 'bars' | 'dots' = 'bars') => {
     setResizeHeight(400); // 막대 2칸 → 25일 '+n 더보기'
