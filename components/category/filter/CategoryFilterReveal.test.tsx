@@ -136,3 +136,22 @@ describe('모바일 필터 시트가 저절로 펼쳐짐 (D-056)', () => {
     expect(onChange).toHaveBeenCalledWith([2, 3]);
   });
 });
+
+describe('필터 버튼의 층 — 날짜 시트를 가리지 않는다 (#443 PO 8091103397)', () => {
+  const button = (props: { reveal?: FilterReveal | null; isPlaneFlying?: boolean } = {}) => {
+    render(<CategoryFilterSheet categories={CATEGORIES} filter={[2] as Id[]} onChange={vi.fn()} onOpenManager={vi.fn()} {...props} />);
+    return screen.getByRole('button', { name: /카테고리 필터/ });
+  };
+
+  it('평소에는 층을 올리지 않아 날짜 시트(z-10) 아래에 있다', () => {
+    expect(button().className).not.toMatch(/z-/);
+  });
+
+  it('종이비행기가 나는 동안에는 비행기(z-46) 위 — 버튼 뒤로 숨는다 (D-056)', () => {
+    expect(button({ isPlaneFlying: true })).toHaveClass('z-[47]');
+  });
+
+  it('저절로 펼쳐 커지는 동안에도 위 (D-056)', () => {
+    expect(button({ reveal: reveal() })).toHaveClass('z-[47]');
+  });
+});

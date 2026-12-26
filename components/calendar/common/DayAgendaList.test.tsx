@@ -101,12 +101,24 @@ describe('일간 Todo 탭 아래 그날 일정 목록 (US-17, D-022 · MO-10 ③
   });
 });
 
-describe('12시간 시각은 모바일에서 한 줄 (#443 후속)', () => {
+describe('12시간 시각은 모바일·폴드(768px 미만)에서 한 줄 (#443 후속)', () => {
   it("12시간: '오후 12:30'처럼 긴 시각도 줄바꿈 없는 칸, 24시간: 원래 폭 그대로", async () => {
     const { store } = await setup();
     expect(screen.getByText('12:30').parentElement).toHaveClass('w-10');
-    expect(screen.getByText('12:30').parentElement).not.toHaveClass('max-fold:whitespace-nowrap');
+    expect(screen.getByText('12:30').parentElement).not.toHaveClass('max-tablet:whitespace-nowrap');
     act(() => void store.dispatch(applySettings({ timeFormat: '12H' })));
-    expect(screen.getByText('오후 12:30').parentElement).toHaveClass('max-fold:whitespace-nowrap', 'max-fold:w-auto');
+    expect(screen.getByText('오후 12:30').parentElement).toHaveClass('max-tablet:whitespace-nowrap', 'max-tablet:w-auto');
+  });
+});
+
+describe('확대해도 줄의 제목을 알아볼 수 있음 (#443 PO 8091103397)', () => {
+  it("제목은 5글자 자리를 지키고, 모자라면 장소·'Todo'가 아랫줄로", async () => {
+    await setup();
+    for (const [title, side] of [['팀 미팅', '회의실 A'], ['기획서 초안', 'Todo']]) {
+      const block = screen.getByRole('button', { name: new RegExp(title) });
+      expect(block).toHaveClass('flex-wrap');
+      expect(within(block).getByText(title)).toHaveClass('flex-1', 'basis-[5em]');
+      expect(within(block).getByText(side)).toHaveClass('ml-auto', 'max-w-full');
+    }
   });
 });

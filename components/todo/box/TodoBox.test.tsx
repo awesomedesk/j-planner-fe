@@ -531,3 +531,19 @@ describe('설정의 시간 표시 (SET-03, #443 PO 8083760247)', () => {
     expect(screen.queryByText('14:00')).not.toBeInTheDocument();
   });
 });
+
+describe('확대해도 Todo 제목을 알아볼 수 있음 (#443 PO 8091103397)', () => {
+  it("제목은 5글자 자리를 지키고, 모자라면 꼬리표와 마감일·시각이 함께 아랫줄로", async () => {
+    await setup({
+      'GET /todos': () =>
+        json(200, [todo({ id: 1, title: '분기 보고서', type: 'PERIOD', startDate: '2026-09-20', endDate: '2026-09-30', time: { start: '12:30', durationMinutes: 60 } })]),
+    });
+    const title = await screen.findByRole('button', { name: '분기 보고서 수정' });
+    expect(title).toHaveClass('flex-1', 'basis-[5em]');
+    const row = title.closest('li') as HTMLElement;
+    expect(row).toHaveClass('flex-wrap');
+    const tail = within(row).getByText('기간').parentElement;
+    expect(tail).toHaveClass('ml-auto', 'max-w-full');
+    expect(tail).toContainElement(within(row).getByText('~9/30 12:30'));
+  });
+});

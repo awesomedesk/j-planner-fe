@@ -180,6 +180,28 @@ describe('모바일 목록 보기 (US-29, D-022 · MO-19)', () => {
   });
 });
 
+describe('목록 보기의 초점과 누르는 자리 (#443 PO 8091103397)', () => {
+  it('초점이 옮겨 갈 때 + 버튼 자리를 비우고 스크롤한다', async () => {
+    const { user } = await setup();
+    await pickView(user, '목록');
+    expect(screen.getByRole('region', { name: '목록 보기' })).toHaveClass('pb-24', 'scroll-pb-24');
+  });
+
+  it('날짜 머리는 높이 24px 이상으로 누를 수 있다 (글자 자리는 그대로)', async () => {
+    const { user } = await setup();
+    await pickView(user, '목록');
+    expect(screen.getByRole('button', { name: '9월 25일 (금) 하루 계획 보기' })).toHaveClass('-my-1', 'py-1');
+  });
+
+  it('좁아지면 화면 선택 줄의 필터가 아랫줄로 — 오늘과 겹치지 않는다', async () => {
+    const { user } = await setup();
+    await pickView(user, '목록');
+    const filter = within(mobileHeader()).getByRole('button', { name: /카테고리 필터/ });
+    expect(filter.parentElement).toHaveClass('flex-wrap');
+    expect(within(mobileHeader()).getByRole('button', { name: '오늘' }).parentElement).toHaveClass('shrink-0');
+  });
+});
+
 describe('넓은 폭에서 3일·목록 (US-29 모바일 전용)', () => {
   it('3일·목록을 고른 채 태블릿·PC 폭이면 주간 시간표로 보이고 PC 버튼은 주가 눌린 상태', async () => {
     const store = makeStore();
