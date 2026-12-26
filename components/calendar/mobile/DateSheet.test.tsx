@@ -1,9 +1,10 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CATEGORIES } from '@/test/fixtures';
 import { renderWithStore } from '@/test/render';
 import { SEED_SCHEDULES } from '@/test/seed';
+import { applySettings } from '@store/slices/settingsSlice';
 
 import DateSheet from './DateSheet';
 
@@ -130,3 +131,16 @@ describe('빈 날짜 시트 + 추가 안내 (US-30, MO-17, #427 ①)', () => {
   });
 });
 
+
+describe('날짜 시트의 12시간 시각은 한 줄 (#443 후속)', () => {
+  it("12시간: '오후 12:30'처럼 긴 시각도 줄바꿈 없는 칸, 24시간: 원래 폭 그대로", () => {
+    const lunch = { ...SEED_SCHEDULES[0], id: 41, title: '점심', allDay: false, start: '2026-09-25T12:30:00', end: '2026-09-25T13:30:00', url: null };
+    const { store } = renderWithStore(
+      <DateSheet date="2026-09-25" schedules={[lunch]} categoriesById={new Map()} onOpenSchedule={vi.fn()} onOpenDayPlan={vi.fn()} onClose={vi.fn()} />
+    );
+    expect(screen.getByText('12:30')).toHaveClass('w-10');
+    expect(screen.getByText('12:30')).not.toHaveClass('max-fold:whitespace-nowrap');
+    act(() => void store.dispatch(applySettings({ timeFormat: '12H' })));
+    expect(screen.getByText('오후 12:30')).toHaveClass('max-fold:whitespace-nowrap', 'max-fold:w-auto');
+  });
+});

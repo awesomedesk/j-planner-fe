@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CATEGORIES, schedule, todo } from '@/test/fixtures';
@@ -6,6 +6,7 @@ import { json, mockApi } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
 import { fetchCategories } from '@store/slices/categorySlice';
 import { fetchSchedules } from '@store/slices/scheduleSlice';
+import { applySettings } from '@store/slices/settingsSlice';
 import { fetchScheduledTodos } from '@store/slices/todoSlice';
 import { makeStore } from '@store/store';
 
@@ -97,5 +98,15 @@ describe('일간 Todo 탭 아래 그날 일정 목록 (US-17, D-022 · MO-10 ③
   it('없으면 안내', async () => {
     await setup('2026-09-25', [], []);
     expect(screen.getByText('이날 일정이 없어요')).toBeInTheDocument();
+  });
+});
+
+describe('12시간 시각은 모바일에서 한 줄 (#443 후속)', () => {
+  it("12시간: '오후 12:30'처럼 긴 시각도 줄바꿈 없는 칸, 24시간: 원래 폭 그대로", async () => {
+    const { store } = await setup();
+    expect(screen.getByText('12:30').parentElement).toHaveClass('w-10');
+    expect(screen.getByText('12:30').parentElement).not.toHaveClass('max-fold:whitespace-nowrap');
+    act(() => void store.dispatch(applySettings({ timeFormat: '12H' })));
+    expect(screen.getByText('오후 12:30').parentElement).toHaveClass('max-fold:whitespace-nowrap', 'max-fold:w-auto');
   });
 });
