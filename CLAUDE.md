@@ -105,7 +105,8 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   `proxy.ts` (Next 16 proxy) adds a per-request nonce CSP as **Report-Only** (`utils/security/csp.ts`; enforcing is decided at deploy prep);
   root layout awaits `connection()` so every page is dynamic and gets the nonce. User links go through `utils/url/safeHttpUrl` (http(s) only).
   `test/security/staticBans.test.ts` bans `dangerouslySetInnerHTML`/innerHTML/eval/new Function/localStorage/`href={….url}` in source.
-- **App start** (`app/layout.tsx`): `ServerStatusCheck` (GET /api/v1/health) and `AppDataLoader` (categories).
+- **App start** (`app/layout.tsx`): `ServerStatusCheck` (GET /api/v1/health) and `AppDataLoader` (categories + settings;
+  wraps AppShell and draws it only after settings + start view are applied, or after settings fail — no SUN/month flash, #443).
 - **Dependency direction**: `types/`, `utils/` (date, theme, api, store, hooks) never import from `components/`. Features may import `utils/`,
   the store and shared modules (`components/sidebar`, `components/dialog`, …), but not another feature's screens or `layouts/`.
 - **Dates**: `utils/date/dateUtils.ts` — `toLocalDate`/`fromLocalDate`, week start, `formatMonthTitle` / `formatDayTitle` / `formatClock`.

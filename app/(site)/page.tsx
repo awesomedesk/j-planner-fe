@@ -8,8 +8,9 @@ export default function Home() {
   return (
     <HomeGate>
       <RequireLogin>
-        <AppShell />
-        <AppDataLoader />
+        <AppDataLoader>
+          <AppShell />
+        </AppDataLoader>
       </RequireLogin>
     </HomeGate>
   );

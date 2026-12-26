@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from 'react';
+
 import type { Category, Id, LocalDate, Schedule } from '@/types/api';
 import Icon from '@components/icons/LineIcon';
 
@@ -20,13 +22,25 @@ interface DayScheduleListProps {
 /**
  * DayScheduleList - 그날 일정 목록 (모바일 날짜 시트 MO-01 ③, 폴드 오른쪽 패널 FOLD-01)
  * 띠(카테고리 색) · 시각 · 제목. 누르면 일정 수정 창, URL이 있으면 링크 아이콘.
- * 빈 날: '이날 일정이 없어요' + [일정 추가] (MO-17)
+ * 빈 날: '이날 일정이 없어요' + [일정 추가] (MO-17). 거기서 저장해 버튼이 사라지면 새 일정 항목에 초점 (#443)
  */
 export default function DayScheduleList({ date, schedules, categoriesById, onOpen, onAdd }: DayScheduleListProps) {
   const clock = useClockText();
   const items = schedulesOn(schedules, date);
+  const isEmpty = items.length === 0;
+  const listRef = useRef<HTMLUListElement>(null);
+  /** [일정 추가]를 누른 날짜 */
+  const addPressedOn = useRef<LocalDate | null>(null);
 
-  if (items.length === 0) {
+  // 일정 창은 닫히며 [일정 추가]에 초점을 돌려주지만, 목록을 다시 받으면 그 버튼이 없어져 초점이 문서 처음으로 간다
+  useEffect(() => {
+    if (isEmpty) return;
+    const cameFromAdd = addPressedOn.current === date;
+    addPressedOn.current = null;
+    if (cameFromAdd && document.activeElement === document.body) listRef.current?.querySelector('button')?.focus();
+  }, [isEmpty, date]);
+
+  if (isEmpty) {
     return (
       <div className="flex flex-col items-start gap-2 py-2">
         <p className="text-[13px] text-tp-muted">이날 일정이 없어요</p>
@@ -34,7 +48,10 @@ export default function DayScheduleList({ date, schedules, categoriesById, onOpe
           <button
             type="button"
             aria-label={`${formatDayTitle(date)} 일정 추가`}
-            onClick={() => onAdd(date)}
+            onClick={() => {
+              addPressedOn.current = date;
+              onAdd(date);
+            }}
             className="min-h-9 rounded-lg bg-tp-primary px-3 text-[13px] font-semibold text-tp-on-primary"
           >
             일정 추가
@@ -45,7 +62,7 @@ export default function DayScheduleList({ date, schedules, categoriesById, onOpe
   }
 
   return (
-    <ul className="flex flex-col" aria-label="일정 목록">
+    <ul ref={listRef} className="flex flex-col" aria-label="일정 목록">
       {items.map((schedule) => {
         const category = categoriesById.get(schedule.categoryId) ?? null;
         const linkUrl = safeHttpUrl(schedule.url);

@@ -44,8 +44,9 @@ export default function DemoPage() {
 
   return (
     <>
-      <AppShell topBanner={<DemoBanner />} />
-      <AppDataLoader />
+      <AppDataLoader>
+        <AppShell topBanner={<DemoBanner />} />
+      </AppDataLoader>
       {blocked && <SaveBlockedDialog onClose={() => setBlocked(false)} />}
     </>
   );

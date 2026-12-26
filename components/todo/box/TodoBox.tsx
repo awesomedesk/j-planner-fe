@@ -12,6 +12,7 @@ import { moveTodo, setTodoCompleted } from '@store/slices/todoSlice';
 
 import { formatDayTitle } from '@utils/date/dateUtils';
 import { useDragReorder } from '@utils/hooks/useDragReorder';
+import { useClockText } from '@utils/hooks/useTimeFormat';
 
 import { useDayTodos } from '../hooks/useDayTodos';
 import { useTodoActions } from '../TodoActionsContext';
@@ -195,7 +196,7 @@ function TodoRow({ todo, category, rowProps, dropMark = null, onTitleKeyDown }: 
   const dispatch = useAppDispatch();
   const { openTodo } = useTodoActions();
   const tag = todoRowTag(todo);
-  const trailing = todoRowTrailing(todo);
+  const trailing = todoRowTrailing(todo, useClockText());
   const overdue = isOverdueWarning(todo);
 
   return (

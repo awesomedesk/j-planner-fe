@@ -15,10 +15,11 @@ export const isOverdueWarning = (todo: Todo) => todo.overdue && !todo.completed;
  * 박스 오른쪽 글자 (MO-10)
  * - 지난 미완료: 마감일 'n/n 지남' 만 (캔버스 '9/22 지남', US-16)
  * - 그 밖: 기간이면 '~마감일', 시간이 있으면 시작 시각
+ * @param clock 시각 글자 바꾸기 (설정의 12/24시간, useClockText). 기본은 그대로 `HH:mm`
  */
-export const todoRowTrailing = (todo: Todo) => {
+export const todoRowTrailing = (todo: Todo, clock: (text: string) => string = (text) => text) => {
   if (isOverdueWarning(todo)) return `${monthDay(todo.endDate)} 지남`;
-  const parts = [todo.type === 'PERIOD' ? `~${monthDay(todo.endDate)}` : null, todo.time?.start ?? null].filter(Boolean);
+  const parts = [todo.type === 'PERIOD' ? `~${monthDay(todo.endDate)}` : null, todo.time ? clock(todo.time.start) : null].filter(Boolean);
   return parts.length > 0 ? parts.join(' ') : null;
 };
 
