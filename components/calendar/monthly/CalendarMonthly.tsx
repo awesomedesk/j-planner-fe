@@ -68,6 +68,8 @@ const MAX_DOTS = 3;
  * - 날짜를 한 번 누르면 그날 선택(사이드바·시트 기준). PC·태블릿에서 빈 칸을 두 번 누르면 그날 빠른 추가 (D-110, 일간은 보기 전환으로)
  *   칸 안의 버튼·링크·더보기 창을 두 번 눌러도 빠른 추가가 되지 않는다. 모바일(색 점)은 한 번 누르면 날짜 시트 그대로
  * - Todo 요약·지난 미완료는 표시하지 않는다 (D-021)
+ * - 모바일 아래 여백(pb·scroll-pb)은 + 버튼 자리: 확대·낮은 화면에서 끝까지 내리거나 초점이 옮겨 가면 마지막 주가 + 위로 온다.
+ *   폴드(600px 이상)는 + 가 옆 날짜 패널에 있어 여백이 없다 (#483)
  * - 일기 펜(US-24): 일기를 쓴 날 칸 오른쪽 위 펜 버튼('9월 23일 일기') → 그날 일기 창. 내용은 칸에 없다. 모바일은 그림만 + 접근 이름 '일기 있음'
  * - D-Day(US-23): 칸 맨 위 `D-3 제목` 칩(서버 label 그대로, D-043). 막대와 함께 세어 '+n 더보기'. 모바일은 라벨만 + 접근 이름에 제목
  */
@@ -132,7 +134,7 @@ export default function CalendarMonthly({ variant, onOpenSchedule, onTapDate, on
         ))}
       </div>
 
-      <div ref={bodyRef} className={`flex min-h-0 flex-1 flex-col ${isDots ? 'overflow-y-auto' : ''}`}>
+      <div ref={bodyRef} className={`flex min-h-0 flex-1 flex-col ${isDots ? 'overflow-y-auto scroll-pb-24 pb-24 fold:scroll-pb-0 fold:pb-0' : ''}`}>
         {weeks.map((week) => (
           <div key={week.weekNumber + week.days[0].date} className={`grid ${gridColumns} ${isDots ? '' : 'min-h-0 flex-1 border-b border-dashed border-tp-line'}`}>
             {showWeekNumbers && (
