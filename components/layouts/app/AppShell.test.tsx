@@ -89,6 +89,41 @@ describe('빈 날짜 + 추가 안내 (US-30, MO-17·FOLD-01, #427 ①)', () => {
     await user.click(within(panel).getByRole('button', { name: '9월 23일 (수) 일정 추가' }));
     expect(within(screen.getByRole('dialog', { name: '일정 추가' })).getByLabelText('시작 날짜')).toHaveValue('2026-09-23');
   });
+
+  /** 저장하면 목록에 생기는 서버 */
+  const saveOn = async (width: number, date?: string) => {
+    const { user } = await setup(width);
+    const list = [...SEED_SCHEDULES];
+    mockApi({
+      'GET /schedules': () => json(200, list),
+      'GET /todos': () => json(200, []),
+      'GET /memos': () => json(200, []),
+      'POST /schedules': (req) => {
+        list.push({ ...SEED_SCHEDULES[0], url: null, ...(req.body as object), id: 90 });
+        return json(201, list[list.length - 1]);
+      },
+    });
+    await user.click((await screen.findAllByRole('button', { name: /^9월 23일 \(수\)/ }))[0]);
+    const area = within(width < 600 ? screen.getByRole('region', { name: '9월 23일 (수) 날짜 시트' }) : screen.getByRole('complementary', { name: '날짜 패널' }));
+    await user.click(area.getByRole('button', { name: '9월 23일 (수) 일정 추가' }));
+    const dialog = within(screen.getByRole('dialog', { name: '일정 추가' }));
+    await user.type(dialog.getByLabelText('제목'), '빈 날 일정');
+    if (date) fireEvent.change(dialog.getByLabelText('시작 날짜'), { target: { value: date } });
+    await user.click(dialog.getAllByRole('button', { name: '저장' })[0]);
+    await waitFor(() => expect(list).toHaveLength(SEED_SCHEDULES.length + 1));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '일정 추가' })).not.toBeInTheDocument());
+    return { area };
+  };
+
+  it.each([390, 700])('%ipx: 저장하면 [일정 추가]가 사라지는 대신 새 일정 항목에 초점 (#443 PO 8083760247)', async (width) => {
+    const { area } = await saveOn(width);
+    await waitFor(() => expect(area.getByRole('button', { name: /빈 날 일정/ })).toHaveFocus());
+  });
+
+  it('390px: 다른 날짜로 저장해 그날이 여전히 비어 있으면 [일정 추가]에 초점 그대로', async () => {
+    const { area } = await saveOn(390, '2026-09-22');
+    expect(area.getByRole('button', { name: '9월 23일 (수) 일정 추가' })).toHaveFocus();
+  });
 });
 
 describe('추가 → 일정 입력 (US-05, D-015)', () => {

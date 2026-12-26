@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { todo } from '@/test/fixtures';
+import { formatTimeOfDay } from '@utils/date/dateUtils';
 
 import { getDropAfterId, getInsertIndex, isOverdueWarning, moveTodoAfter, todoRowTag, todoRowTrailing, todoShowTier, pickVisibleTodos, unscheduledOpenTodos } from './todoBoxUtils';
 
@@ -16,6 +17,12 @@ describe('박스 한 줄 글자 (US-13, MO-10)', () => {
     expect(todoRowTrailing(todo({ id: 1, time: { start: '11:00', durationMinutes: 60 } }))).toBe('11:00');
     expect(todoRowTrailing(todo({ id: 1, type: 'PERIOD', endDate: '2026-09-30' }))).toBe('~9/30');
     expect(todoRowTrailing(todo({ id: 1, type: 'PERIOD', endDate: '2026-10-02', time: { start: '07:00', durationMinutes: 30 } }))).toBe('~10/2 07:00');
+  });
+  it('시각은 설정의 시간 표시로 바꿔 쓴다: 12시간이면 오후 2:00 (SET-03, #443)', () => {
+    const clock = (text: string) => formatTimeOfDay(text, '12H');
+    expect(todoRowTrailing(todo({ id: 1, time: { start: '14:00', durationMinutes: 60 } }), clock)).toBe('오후 2:00');
+    expect(todoRowTrailing(todo({ id: 1, type: 'PERIOD', endDate: '2026-10-02', time: { start: '00:30', durationMinutes: 30 } }), clock)).toBe('~10/2 오전 12:30');
+    expect(todoRowTrailing(todo({ id: 1, endDate: '2026-09-22', time: { start: '14:00', durationMinutes: 60 }, overdue: true }), clock)).toBe('9/22 지남');
   });
 });
 

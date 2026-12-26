@@ -7,6 +7,7 @@ import { json, mockApi, problem } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
 import { setCategoryFilter } from '@store/slices/calendarSlice';
 import { fetchCategories } from '@store/slices/categorySlice';
+import { applySettings } from '@store/slices/settingsSlice';
 import { refreshTodos } from '@store/slices/todoSlice';
 import { makeStore } from '@store/store';
 
@@ -518,5 +519,15 @@ describe('PC 사이드바·폴드 패널 Todo 섹션은 5개까지 (D-067, Q1)',
     );
     expect(await screen.findByRole('button', { name: 'Todo 2개 더 보기' })).toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: /Todo$/ })).getAllByRole('listitem')).toHaveLength(5);
+  });
+});
+
+describe('설정의 시간 표시 (SET-03, #443 PO 8083760247)', () => {
+  it('12시간으로 바꾸면 박스의 시각도 오전·오후로, 24시간이면 그대로', async () => {
+    const { store } = await setup({ 'GET /todos': () => json(200, [todo({ id: 1, title: '오후 할 일', time: { start: '14:00', durationMinutes: 60 } })]) });
+    expect(await screen.findByText('14:00')).toBeInTheDocument();
+    act(() => void store.dispatch(applySettings({ timeFormat: '12H' })));
+    expect(screen.getByText('오후 2:00')).toBeInTheDocument();
+    expect(screen.queryByText('14:00')).not.toBeInTheDocument();
   });
 });
