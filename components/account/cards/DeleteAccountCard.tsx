@@ -7,6 +7,7 @@ import { useAuthRequest } from '@components/auth/common/useAuthRequest';
 import { meApi } from '@utils/api';
 import { passLoginNotice } from '@utils/auth/handoff';
 import { goTo } from '@utils/navigation';
+import { clearLastView } from '@utils/storage/lastViewStorage';
 
 import { AccountCard, CardText } from '../common/AccountCard';
 import ConfirmDialog from '../common/ConfirmDialog';
@@ -18,7 +19,7 @@ const WHAT_IS_DELETED = '탈퇴하면 일정·Todo·D-Day·일기·메모와 계
  * 회원 탈퇴 (US-37 AC2·AC5, 06 SITE-09)
  * [회원 탈퇴] → 본인 확인 → 최종 확인('정말 탈퇴할까요?', 기본 초점 [취소]) → [탈퇴하고 데이터 지우기]를 눌러야 DELETE /me.
  * 본인 확인이 끝나도 저절로 지우지 않는다 — 403이면 본인 확인을 다시 거친 뒤 **최종 확인을 다시** 받는다.
- * 204면 이 탭에 남은 값을 지우고 /login(페이지를 새로 열어 화면 캐시도 비움) + '탈퇴가 끝났어요…'
+ * 204면 이 탭에 남은 값과 이 브라우저의 '마지막에 본 화면'(#486)을 지우고 /login(페이지를 새로 열어 화면 캐시도 비움) + '탈퇴가 끝났어요…'
  */
 export default function DeleteAccountCard() {
   const { ensureReauth, forgetReauth } = useReauth();
@@ -47,6 +48,7 @@ export default function DeleteAccountCard() {
     }
     if (!result.ok) return;
     clearThisTab();
+    clearLastView();
     passLoginNotice('accountDeleted');
     goTo('/login');
   };

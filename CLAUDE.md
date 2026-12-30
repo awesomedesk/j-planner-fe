@@ -175,7 +175,7 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   '달력 설정 ›' (`data-calendar-settings-entry`); × / Esc → ⚙ focus, ‹ → PC menu reopens (`menuReopenKey`) / mobile account screen
   (`focusCalendarSettings`) with focus on that row. Each change → `saveSettingsQuietly` (result 'saved'|'failed'|'blocked', panel status line,
   no notice). `themeSlice` follows settings darkMode/colorTheme. Start view: `AppDataLoader` → `resolveStartView`; LAST = `utils/storage/
-  lastViewStorage` (the only localStorage user, static-ban exception), AppShell saves each view change. Week start = `selectWeekStartDay`
+  lastViewStorage` (the only localStorage user, static-ban exception), AppShell saves each view change, withdrawal success clears it (`clearLastView`, #486; logout keeps it). Week start = `selectWeekStartDay`
   (month grid + headers, week, list, mini calendar, header title, weekly Todo range). Narrow rows (#443): titles keep `basis-[5em]` and the tail (tag/time/place) wraps below; 12H time stays on one line below 768 (`max-tablet:`); a linked row in the date sheet uses a container query (`NARROW_LINKED_ROW`) to move the link up to the time line when narrow. Every mobile scroll area under the + button keeps `pb-24 scroll-pb-24` (list, day tabs, month dots #483); the small date sheet keeps `pr-[60px]` instead, and the mobile header row grows with a wrapped title (#443).
   12H: `formatTimeOfDay`/`formatHourLabel` +
   `useClockText()` at every time display (bars, blocks, lists, drafts, now line); 30-min = `HourLabels halfHourLines` dotted lines (height same,

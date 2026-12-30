@@ -4,7 +4,7 @@ import type { Settings } from '@/types/api';
 /**
  * '마지막에 본 화면' (US-27, D-029·030 · 08 §9): 서버에 없고 이 브라우저(localStorage)에만 기억한다.
  * 화면 코드에서 localStorage를 쓰는 곳은 이 파일 하나뿐이다 (test/security/staticBans.test.ts 예외, #417).
- * 막힌 브라우저(사생활 보호 등)에서는 읽기·쓰기를 조용히 건너뛴다.
+ * 막힌 브라우저(사생활 보호 등)에서는 읽기·쓰기·지우기를 조용히 건너뛴다.
  */
 export const LAST_VIEW_KEY = 'jp.lastView';
 
@@ -24,6 +24,15 @@ export const loadLastView = (): CalendarViewMode | null => {
     return VIEW_MODES.includes(value as CalendarViewMode) ? (value as CalendarViewMode) : null;
   } catch {
     return null;
+  }
+};
+
+/** 회원 탈퇴가 끝났을 때만 지운다 (US-37, #486). 로그아웃은 그대로 둔다 */
+export const clearLastView = () => {
+  try {
+    window.localStorage.removeItem(LAST_VIEW_KEY);
+  } catch {
+    // 못 지워도 탈퇴는 끝났다
   }
 };
 
