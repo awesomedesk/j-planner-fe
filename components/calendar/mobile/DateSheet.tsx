@@ -33,6 +33,7 @@ const DRAG_SLOP = 5;
  * DateSheet - 모바일 월간에서 날짜를 누르면 아래에서 올라오는 시트 (MO-01 ③)
  * 그날 일정 목록(빈 날은 안내 + [일정 추가], MO-17) + '하루 계획 보기'(일간, US-08) 아래에 사이드바와 같은 섹션(설정 순서·표시, #394 v1.2.1).
  * [크게 보기]/[작게 보기] 또는 손잡이를 위로 끌면 끝까지 올린다(MO-18). [섹션 편집] 중에도 끝까지 올린 채.
+ * 작게 볼 때는 떠 있는 + 버튼이 제목을 덮지 않게 그 폭만큼 오른쪽을 비운다 (#443).
  * 손잡이를 누르거나 아래로 끌면 닫힌다. 끄는 동안 시트가 손가락을 따라 내려오고,
  * 포인터를 붙잡아(setPointerCapture) 손잡이 밖에서 떼도 받는다 (US-06 검수).
  */
@@ -116,7 +117,7 @@ export default function DateSheet({ date, schedules, categoriesById, onOpenSched
           )}
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto scroll-pb-16 pb-16">
+      <div className={`flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto scroll-pb-16 pb-16 ${isFull ? '' : 'pr-[60px]'}`}>
         {editing ? (
           editor
         ) : (

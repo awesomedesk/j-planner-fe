@@ -125,7 +125,7 @@ interface SectionFrameProps {
 
 function SectionFrame({ title, type, icon, folded = false, onToggle, children }: SectionFrameProps) {
   const header = (actions?: ReactNode) => (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-x-2">
       <h3 className="flex items-center gap-1.5 text-sm font-bold">
         {onToggle ? (
           <button type="button" data-section-toggle={type} aria-expanded={!folded} onClick={onToggle} className="flex min-h-8 items-center gap-1.5">

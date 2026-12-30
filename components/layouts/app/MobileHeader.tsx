@@ -43,19 +43,20 @@ export default function MobileHeader({
 }: MobileHeaderProps) {
   return (
     <header aria-label="모바일 머리" className={`shrink-0 flex-col ${className}`}>
-      <div className="flex h-[52px] items-center justify-between bg-tp-primary px-3 text-tp-on-primary">
-        <button type="button" data-account-entry="menu" aria-label="메뉴" onClick={onClickMenu} className="inline-flex h-11 w-11 items-center justify-center">
+      {/* 확대 등으로 좁아 긴 기간 제목이 여러 줄이 되면 줄 높이가 함께 늘어난다. 아주 좁으면 바깥 여백·버튼 폭을 줄여 제목 자리를 만든다 (#443) */}
+      <div className="flex min-h-[52px] items-center justify-between bg-tp-primary px-3 text-tp-on-primary max-[279px]:px-1">
+        <button type="button" data-account-entry="menu" aria-label="메뉴" onClick={onClickMenu} className="inline-flex h-11 w-11 shrink-0 max-[279px]:w-9 items-center justify-center">
           <Icon name="menu" size={20} />
         </button>
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1 max-[279px]:gap-0">
           {onMoveDay && (
-            <button type="button" aria-label="이전 날" onClick={() => onMoveDay(-1)} className="inline-flex h-11 w-9 items-center justify-center">
+            <button type="button" aria-label="이전 날" onClick={() => onMoveDay(-1)} className="inline-flex h-11 w-9 shrink-0 max-[279px]:w-7 items-center justify-center">
               <Icon name="chevronLeft" size={20} />
             </button>
           )}
-          <h1 className="text-[17px] font-bold">{title}</h1>
+          <h1 className="min-w-0 text-balance break-keep py-1 text-center text-[17px] font-bold leading-tight">{title}</h1>
           {onMoveDay && (
-            <button type="button" aria-label="다음 날" onClick={() => onMoveDay(1)} className="inline-flex h-11 w-9 items-center justify-center">
+            <button type="button" aria-label="다음 날" onClick={() => onMoveDay(1)} className="inline-flex h-11 w-9 shrink-0 max-[279px]:w-7 items-center justify-center">
               <Icon name="chevronRight" size={20} />
             </button>
           )}
@@ -66,7 +67,7 @@ export default function MobileHeader({
           aria-label="설정 및 계정"
           aria-haspopup="dialog"
           onClick={onClickSettings}
-          className="inline-flex h-11 w-11 items-center justify-center"
+          className="inline-flex h-11 w-11 shrink-0 max-[279px]:w-9 items-center justify-center"
         >
           <Icon name="gear" size={20} />
         </button>

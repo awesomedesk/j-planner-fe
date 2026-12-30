@@ -70,14 +70,14 @@ export default function DayScheduleList({ date, schedules, categoriesById, onOpe
         const linkUrl = safeHttpUrl(schedule.url);
         return (
           <li key={schedule.id} className="flex items-center gap-2">
-            <button type="button" onClick={() => onOpen(schedule)} className={`flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left text-[13px] ${is12H ? 'max-tablet:flex-wrap max-tablet:gap-y-0' : ''}`}>
+            <button type="button" onClick={() => onOpen(schedule)} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left text-[13px] max-tablet:flex-wrap max-tablet:gap-y-0 max-tablet:py-1">
               <span
                 className="h-[18px] w-1 shrink-0 rounded-sm"
                 style={{ backgroundColor: stripeColorOf(category) }}
                 aria-hidden="true"
               />
               <span className={`w-10 shrink-0 text-tp-muted ${is12H ? 'max-tablet:w-auto max-tablet:min-w-[5em] max-tablet:whitespace-nowrap' : ''}`}>{clock(listTimeLabel(schedule, date))}</span>
-              <span className={`min-w-0 flex-1 truncate font-semibold ${is12H ? 'max-tablet:basis-[7em]' : ''}`}>{schedule.title}</span>
+              <span className={`min-w-0 flex-1 truncate font-semibold ${is12H ? 'max-tablet:basis-[7em]' : 'max-tablet:basis-[5em]'}`}>{schedule.title}</span>
             </button>
             {linkUrl && (
               <a
