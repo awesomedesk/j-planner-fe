@@ -109,6 +109,26 @@ describe('카테고리 관리 (US-04)', () => {
     await waitFor(() => expect(api.calls('DELETE /categories/:id')[0]?.path).toBe('/categories/3'));
   });
 
+  it('지울지 물을 때 초점은 [취소]로, 취소하면 그 줄의 [수정]으로, 지우면 목록으로 (#504)', async () => {
+    const { user } = setup({ 'DELETE /categories/:id': () => json(204) });
+    await user.click(within(await rowOf('업무')).getByRole('button', { name: '삭제' }));
+    expect(screen.getByRole('button', { name: '취소' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: '취소' }));
+    expect(within(await rowOf('업무')).getByRole('button', { name: '수정' })).toHaveFocus();
+    await user.click(within(await rowOf('업무')).getByRole('button', { name: '삭제' }));
+    await user.click(screen.getByRole('button', { name: '확인' }));
+    await waitFor(() => expect(screen.getByRole('list', { name: '카테고리 목록' })).toHaveFocus());
+  });
+
+  it("안내문은 '~요' 말투 (#504)", async () => {
+    setup();
+    const dialog = screen.getByRole('dialog', { name: '카테고리 관리' });
+    expect(within(dialog).getByText(/함께 쓰는 꼬리표예요\. .*테마색\)이에요\.$/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/순서를 바꿔요\. .*목록에도 이 순서로 보여요\.$/)).toBeInTheDocument();
+    expect(within(dialog).getByText('삭제하면 연결된 일정·Todo는 미지정으로 옮겨져요.')).toBeInTheDocument();
+    expect(dialog.textContent).not.toMatch(/니다/);
+  });
+
   it('▲ 두 번째 카테고리를 올리면 afterId: null(미지정 바로 뒤) (D-029)', async () => {
     const { api, user } = setup({ 'PUT /categories/:id/position': () => json(200, CATEGORIES[2]) });
     await user.click(await screen.findByRole('button', { name: '업무 위로' }));

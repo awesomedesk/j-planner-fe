@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MOBILE_VIEW_OPTIONS, VIEW_MODE_LABEL, displayedViewMode, formatViewTitle } from './appLayoutUtils';
+import { MOBILE_VIEW_OPTIONS, VIEW_MODE_LABEL, displayedViewMode, formatShortViewTitle, formatViewTitle } from './appLayoutUtils';
 
 describe('헤더 날짜 제목', () => {
   it('월간: 2026년 9월', () => expect(formatViewTitle('MONTH', '2026-09-25')).toBe('2026년 9월'));
@@ -36,5 +36,17 @@ describe('보기 선택지 (D-022·025, US-29)', () => {
     expect(displayedViewMode('THREE_DAY', false)).toBe('THREE_DAY');
     expect(displayedViewMode('LIST', false)).toBe('LIST');
     expect(displayedViewMode('DAY', true)).toBe('DAY');
+  });
+});
+
+describe('해가 걸친 주의 짧은 제목 (#504)', () => {
+  it('해가 걸친 주만 연도를 남긴 숫자 날짜로 줄인다', () => {
+    expect(formatShortViewTitle('WEEK', '2026-12-30')).toBe('2026.12.27 – 2027.1.2');
+    expect(formatShortViewTitle('WEEK', '2026-12-30', 'MON')).toBe('2026.12.28 – 2027.1.3');
+  });
+  it('해가 걸치지 않은 주와 다른 보기는 줄이지 않는다', () => {
+    expect(formatShortViewTitle('WEEK', '2026-09-30')).toBeUndefined();
+    expect(formatShortViewTitle('MONTH', '2026-12-30')).toBeUndefined();
+    expect(formatShortViewTitle('DAY', '2026-12-30')).toBeUndefined();
   });
 });

@@ -148,6 +148,19 @@ describe('달력 설정 패널 — PC (US-26, #396 3dbb81f · v1.3.1)', () => {
   });
 });
 
+describe('다크 모드 스위치 모양 (#504, 시안 calendar-settings)', () => {
+  it('기본 체크박스 모양을 지우고, Space로 켜고 끈다', async () => {
+    const { user, api } = await setup();
+    const panel = await openFromPcMenu(user);
+    const toggle = within(panel).getByRole('switch', { name: '다크 모드' });
+    expect(toggle).toHaveClass('appearance-none', 'rounded-full');
+    toggle.focus();
+    await user.keyboard(' ');
+    expect(toggle).toBeChecked();
+    expect(lastPatch(api)).toEqual({ darkMode: true });
+  });
+});
+
 describe('태블릿 겹침 패널 (820, D-039)', () => {
   it('달력 쪽을 누르면 닫힌다', async () => {
     const { user } = await setup({ width: 820 });
@@ -176,6 +189,62 @@ describe('모바일 달력 설정 화면 (390)', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog', { name: '달력 설정' })).not.toBeInTheDocument();
     expect(within(screen.getByRole('dialog', { name: '설정 및 계정' })).getByRole('button', { name: '달력 설정' })).toHaveFocus();
+  });
+});
+
+describe('모바일 달력 설정에서 연 카테고리 관리 (390, #504)', () => {
+  const openManager = async () => {
+    const view = await setup({ width: 390 });
+    const { user } = view;
+    await user.click(within(screen.getByRole('banner', { name: '모바일 머리' })).getByRole('button', { name: '설정 및 계정' }));
+    await user.click(within(screen.getByRole('dialog', { name: '설정 및 계정' })).getByRole('button', { name: '달력 설정' }));
+    await user.click(within(settingsScreen()).getByRole('button', { name: /카테고리 관리/ }));
+    return { ...view, manager: screen.getByRole('dialog', { name: '카테고리 관리' }) };
+  };
+  const settingsScreen = () => screen.getByRole('dialog', { name: '달력 설정' });
+  const opener = () => within(settingsScreen()).getByRole('button', { name: /카테고리 관리/ });
+  const layerOf = (el: HTMLElement) => Number(/(?:^|\s)z-\[?(\d+)/.exec((el.closest('.fixed') as HTMLElement).className)?.[1]);
+
+  it('설정 화면보다 앞에 그려진다 (층이 같거나 높고 문서에서 뒤)', async () => {
+    const { manager } = await openManager();
+    expect(layerOf(manager)).toBeGreaterThanOrEqual(layerOf(settingsScreen()));
+    expect(settingsScreen().compareDocumentPosition(manager) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('초점이 창 안으로 가고 Tab·Shift+Tab이 뒤의 설정 화면으로 새지 않는다', async () => {
+    const { user, manager } = await openManager();
+    expect(within(manager).getByRole('heading', { name: '카테고리 관리' })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(manager).toContainElement(document.activeElement as HTMLElement);
+    for (let i = 0; i < 3; i += 1) {
+      await user.tab();
+      expect(manager).toContainElement(document.activeElement as HTMLElement);
+    }
+  });
+
+  it.each(['뒤로', 'Esc'])('%s로 닫으면 설정 화면은 그대로이고 [카테고리 관리]로 초점이 돌아온다', async (how) => {
+    const { user, manager } = await openManager();
+    if (how === 'Esc') await user.keyboard('{Escape}');
+    else await user.click(within(manager).getByRole('button', { name: '뒤로' }));
+    expect(screen.queryByRole('dialog', { name: '카테고리 관리' })).not.toBeInTheDocument();
+    expect(opener()).toHaveFocus();
+  });
+
+  it("쓰던 것이 있으면 '작성을 취소할까요?' 안에서만 초점이 돌고, 계속 작성은 쓰던 칸으로·작성 취소는 [카테고리 관리]로", async () => {
+    const { user, manager } = await openManager();
+    const name = within(within(manager).getByRole('group', { name: '새 카테고리' })).getByRole('textbox', { name: '이름' });
+    await user.type(name, '독서');
+    await user.keyboard('{Escape}');
+    const confirm = screen.getByRole('alertdialog', { name: '작성을 취소할까요?' });
+    expect(within(confirm).getByRole('button', { name: '계속 작성' })).toHaveFocus();
+    await user.tab();
+    await user.tab();
+    expect(within(confirm).getByRole('button', { name: '계속 작성' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(name).toHaveFocus();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: '작성 취소' }));
+    expect(opener()).toHaveFocus();
   });
 });
 
