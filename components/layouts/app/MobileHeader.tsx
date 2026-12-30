@@ -48,13 +48,14 @@ export default function MobileHeader({
         <button type="button" data-account-entry="menu" aria-label="메뉴" onClick={onClickMenu} className="inline-flex h-11 w-11 shrink-0 max-[279px]:w-9 items-center justify-center">
           <Icon name="menu" size={20} />
         </button>
-        <div className="flex min-w-0 items-center gap-1 max-[279px]:gap-0">
+        {/* 320px를 200%로 확대한 폭(160px)처럼 날짜 자리가 없으면 이전·다음 날 버튼이 날짜 아랫줄로 (#443) */}
+        <div className="flex min-w-0 items-center gap-1 max-[279px]:gap-0 max-[189px]:flex-wrap max-[189px]:justify-center">
           {onMoveDay && (
             <button type="button" aria-label="이전 날" onClick={() => onMoveDay(-1)} className="inline-flex h-11 w-9 shrink-0 max-[279px]:w-7 items-center justify-center">
               <Icon name="chevronLeft" size={20} />
             </button>
           )}
-          <h1 className="min-w-0 text-balance break-keep py-1 text-center text-[17px] font-bold leading-tight">{title}</h1>
+          <h1 className="min-w-0 max-[189px]:order-first max-[189px]:w-full text-balance break-keep py-1 text-center text-[17px] font-bold leading-tight">{title}</h1>
           {onMoveDay && (
             <button type="button" aria-label="다음 날" onClick={() => onMoveDay(1)} className="inline-flex h-11 w-9 shrink-0 max-[279px]:w-7 items-center justify-center">
               <Icon name="chevronRight" size={20} />
