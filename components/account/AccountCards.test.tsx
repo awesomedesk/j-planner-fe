@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { json, problem } from '@/test/mockApi';
 import { goTo } from '@utils/navigation';
+import { LAST_VIEW_KEY } from '@utils/storage/lastViewStorage';
 
 import {
   card,
@@ -25,8 +26,12 @@ const GOOD_PASSWORD = '긴 문장 비밀번호 열다섯자 넘음';
 beforeEach(() => {
   vi.mocked(goTo).mockClear();
   sessionStorage.clear();
+  localStorage.clear();
 });
-afterEach(() => window.history.replaceState(null, '', '/'));
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.history.replaceState(null, '', '/');
+});
 
 /** 본인 확인 창에 비밀번호를 넣고 [확인] */
 const confirmWithPassword = async (user: User, password = 'current-password-1') => {
@@ -392,6 +397,51 @@ describe('내 계정 — 회원 탈퇴 (US-37 AC2·AC5, SITE-09)', () => {
     const final = await screen.findByRole('alertdialog', { name: '정말 탈퇴할까요?' });
     await waitFor(() => expect(final).toHaveTextContent('잠시 문제가 있어요. 잠시 뒤 다시 시도해 주세요'));
     expect(goTo).not.toHaveBeenCalled();
+  });
+
+  it("탈퇴가 끝나면(204) 이 브라우저의 '마지막에 본 화면'도 지운다 (#486)", async () => {
+    localStorage.setItem(LAST_VIEW_KEY, 'WEEK');
+    signedIn({ 'POST /me/reauth': () => json(204), 'DELETE /me': () => json(204) });
+    const { user } = openAccount();
+    await startDelete(user);
+    await confirmWithPassword(user);
+    const confirm = await screen.findByRole('button', { name: '탈퇴하고 데이터 지우기' });
+    expect(localStorage.getItem(LAST_VIEW_KEY)).toBe('WEEK');
+    await user.click(confirm);
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith('/login'));
+    expect(localStorage.getItem(LAST_VIEW_KEY)).toBeNull();
+  });
+
+  it.each([
+    ['서버 오류(500)', () => problem(500, 'INTERNAL_ERROR', '서버 오류')],
+    ['본인 확인 필요(403)', REAUTH_REQUIRED],
+    ['연결 끊김', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])("탈퇴에 실패하면 '마지막에 본 화면'은 그대로 남는다 — %s (#486)", async (_name, response) => {
+    localStorage.setItem(LAST_VIEW_KEY, 'WEEK');
+    const api = signedIn({ 'POST /me/reauth': () => json(204), 'DELETE /me': response });
+    const { user } = openAccount();
+    await startDelete(user);
+    await confirmWithPassword(user);
+    await user.click(await screen.findByRole('button', { name: '탈퇴하고 데이터 지우기' }));
+    await waitFor(() => expect(api.calls('DELETE /me')).toHaveLength(1));
+    if (response === REAUTH_REQUIRED) await reauthDialog();
+    else await waitFor(() => expect(screen.getByRole('button', { name: '탈퇴하고 데이터 지우기' })).toBeEnabled());
+    expect(localStorage.getItem(LAST_VIEW_KEY)).toBe('WEEK');
+    expect(goTo).not.toHaveBeenCalled();
+  });
+
+  it('지우기가 막힌 브라우저에서도 안내를 넘기고 로그인 화면까지 간다 (#486)', async () => {
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    signedIn({ 'POST /me/reauth': () => json(204), 'DELETE /me': () => json(204) });
+    const { user } = openAccount();
+    await startDelete(user);
+    await confirmWithPassword(user);
+    await user.click(await screen.findByRole('button', { name: '탈퇴하고 데이터 지우기' }));
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith('/login'));
+    expect(removeItem).toHaveBeenCalledWith(LAST_VIEW_KEY);
+    expect(sessionStorage.getItem('jp.auth.loginNotice')).toBe('accountDeleted');
   });
 
   it('보내는 중에는 [탈퇴하고 데이터 지우기] 잠금 — 두 번 눌러도 한 번', async () => {

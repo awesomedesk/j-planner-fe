@@ -7,6 +7,7 @@ import { renderWithStore } from '@/test/render';
 import { checkSession } from '@store/slices/authSlice';
 import { makeStore } from '@store/store';
 import { goTo } from '@utils/navigation';
+import { LAST_VIEW_KEY } from '@utils/storage/lastViewStorage';
 
 import { CalendarSettingsContext } from '@components/settings/CalendarSettingsContext';
 
@@ -125,6 +126,16 @@ describe('PC·태블릿 ⚙ 설정 및 계정 (D-109, #366 · US-34 D-072)', () 
     await user.click(within(menu).getByRole('button', { name: '로그아웃' }));
     await waitFor(() => expect(goTo).toHaveBeenCalledWith('/login'));
     expect(api.calls('POST /auth/logout')[0].headers['x-xsrf-token']).toBe('test-csrf');
+  });
+
+  it("로그아웃해도 이 브라우저의 '마지막에 본 화면'은 남는다 — 탈퇴할 때만 지운다 (D-029, #486)", async () => {
+    localStorage.setItem(LAST_VIEW_KEY, 'WEEK');
+    mockApi({ 'POST /auth/logout': () => json(204) });
+    const { user, menu } = await openPcMenu();
+    await user.click(within(menu).getByRole('button', { name: '로그아웃' }));
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith('/login'));
+    expect(localStorage.getItem(LAST_VIEW_KEY)).toBe('WEEK');
+    localStorage.removeItem(LAST_VIEW_KEY);
   });
 
   it('모든 기기에서 로그아웃: 확인 → DELETE /me/sessions → POST /auth/logout → 로그인 화면', async () => {

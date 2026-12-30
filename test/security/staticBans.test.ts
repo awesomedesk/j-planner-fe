@@ -60,9 +60,9 @@ describe('브라우저 묶음에 들어가는 공개 변수 (#417 US-44 A02 · P
 });
 
 describe('localStorage 예외 (D-029)', () => {
-  it('예외 파일 하나만 쓰고, 그 파일은 읽기·쓰기를 try로 감싼다', () => {
+  it('예외 파일 하나만 쓰고, 그 파일은 읽기·쓰기·지우기를 try로 감싼다', () => {
     const text = readFileSync(join(root, LOCAL_STORAGE_ALLOWED), 'utf8');
-    expect(text.match(/localStorage\.(get|set)Item/g)).toHaveLength(2);
-    expect(text.match(/try \{/g)).toHaveLength(2);
+    expect(text.match(/localStorage\.(get|set|remove)Item/g)).toHaveLength(3);
+    expect(text.match(/try \{/g)).toHaveLength(3);
   });
 });

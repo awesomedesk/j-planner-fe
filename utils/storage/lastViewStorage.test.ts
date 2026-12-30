@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { LAST_VIEW_KEY, loadLastView, resolveStartView, saveLastView } from './lastViewStorage';
+import { clearLastView, LAST_VIEW_KEY, loadLastView, resolveStartView, saveLastView } from './lastViewStorage';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -22,6 +22,14 @@ describe("'마지막에 본 화면' — 이 브라우저에만 기억 (US-27, D-
     expect(loadLastView()).toBeNull();
   });
 
+  it('지우면 다시 null, 다른 값은 건드리지 않는다 (#486)', () => {
+    saveLastView('WEEK');
+    localStorage.setItem('other', '1');
+    clearLastView();
+    expect(localStorage.getItem(LAST_VIEW_KEY)).toBeNull();
+    expect(localStorage.getItem('other')).toBe('1');
+  });
+
   it('저장소를 못 쓰는 브라우저(막힘·사생활 보호)에서도 오류 없이 넘어간다', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked');
@@ -29,7 +37,11 @@ describe("'마지막에 본 화면' — 이 브라우저에만 기억 (US-27, D-
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('blocked');
     });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
     expect(() => saveLastView('WEEK')).not.toThrow();
+    expect(() => clearLastView()).not.toThrow();
     expect(loadLastView()).toBeNull();
   });
 });
