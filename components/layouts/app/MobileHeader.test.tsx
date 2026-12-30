@@ -15,4 +15,11 @@ describe('모바일 머리의 긴 기간 제목 (US-26·29, #443 PO 8222278858)'
     // 낱말 중간('12월'의 '월')에서 끊지 않고, 줄 길이를 고르게 가운데로
     expect(heading).toHaveClass('min-w-0', 'break-keep', 'text-balance', 'text-center');
   });
+
+  it('설정 및 계정 버튼은 아주 좁은 화면에서도 44×44를 지킨다 (D-109, PO 8222901147)', () => {
+    render(<MobileHeader title={TITLE} viewMode="LIST" onChangeViewMode={vi.fn()} onToday={vi.fn()} categoryFilter={null} />);
+    const gear = screen.getByRole('button', { name: '설정 및 계정' });
+    expect(gear).toHaveClass('h-11', 'w-11', 'shrink-0');
+    expect(gear.className).not.toMatch(/max-\[[^\]]*\]:w-/);
+  });
 });
