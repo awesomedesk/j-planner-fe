@@ -1,4 +1,4 @@
-import PolicyDocument from "@components/public/PolicyDocument";
+import PolicyDocument, { POLICY_TITLE_ID } from "@components/public/PolicyDocument";
 import PublicShell from "@components/public/PublicShell";
 import { POLICY_VERSIONS } from "@utils/content/publicDocs";
 
@@ -12,7 +12,7 @@ export const metadata = {
 export default async function Terms({ searchParams }: { searchParams: Promise<{ version?: string }> }) {
   const { version } = await searchParams;
   return (
-    <PublicShell>
+    <PublicShell skipTo={POLICY_TITLE_ID}>
       <PolicyDocument kind="terms" versions={POLICY_VERSIONS.terms} version={version} />
     </PublicShell>
   );

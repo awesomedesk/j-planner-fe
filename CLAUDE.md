@@ -105,6 +105,11 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   `proxy.ts` (Next 16 proxy) adds a per-request nonce CSP as **Report-Only** (`utils/security/csp.ts`; enforcing is decided at deploy prep);
   root layout awaits `connection()` so every page is dynamic and gets the nonce. User links go through `utils/url/safeHttpUrl` (http(s) only).
   `test/security/staticBans.test.ts` bans `dangerouslySetInnerHTML`/innerHTML/eval/new Function/localStorage/`href={….url}` in source.
+- **Terms / privacy documents (US-39, #494, design e5efa2b)**: `components/public/PolicyDocument` + `PolicyBlocks` draw `utils/content/publicDocs`
+  versions (`intro`, `sections[].body` = paragraph | list | table blocks, text = string or `{strong}`/`{code}` parts, never HTML). Headings carry
+  their own numbers (no list numbers in the 목차). Tables with 3+ columns become cards under 680px of inner width (`doc-narrow:` container
+  variant in `tailwind.config.ts`), so every table part keeps an explicit `role`. `PublicShell skipTo` = '본문 바로가기' on these two pages only.
+  `POLICY_VERSIONS` stays empty until 대표님 approves; **this repo is public — never commit the draft text of planning doc 34**, tests use made-up text.
 - **App start** (`app/layout.tsx`): `ServerStatusCheck` (GET /api/v1/health) and `AppDataLoader` (categories + settings;
   wraps AppShell and draws it only after settings + start view are applied, or after settings fail — no SUN/month flash, #443).
 - **Dependency direction**: `types/`, `utils/` (date, theme, api, store, hooks) never import from `components/`. Features may import `utils/`,

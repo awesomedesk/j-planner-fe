@@ -5,12 +5,22 @@
  * 판을 넣으면 /terms·/privacy와 모든 화면 아래 링크가 함께 열린다 (화면마다 복사본을 두지 않음).
  */
 
+/** 문장 조각 — 굵은 글씨·코드. HTML 문자열은 넣지 않는다 */
+export type PolicyInline = string | { strong: string } | { code: string };
+export type PolicyText = string | readonly PolicyInline[];
+
+/** 본문 한 덩어리 (#494). 표의 첫 칸은 행 제목이고, 칸 수는 columns와 같아야 한다 */
+export type PolicyBlock =
+  | { type: 'paragraph'; text: PolicyText }
+  | { type: 'list'; items: readonly PolicyText[] }
+  | { type: 'table'; columns: readonly string[]; rows: readonly (readonly PolicyText[])[] };
+
 export interface PolicySection {
   /** 목차 연결용 (영문 소문자·하이픈) */
   id: string;
+  /** 번호까지 적는다 (예: '1. 약관의 목적') — 목차는 번호를 덧붙이지 않는다 */
   heading: string;
-  /** 문단들 */
-  body: string[];
+  body: readonly PolicyBlock[];
 }
 
 export interface PolicyVersion {
@@ -18,6 +28,10 @@ export interface PolicyVersion {
   version: number;
   /** 시행일 YYYY-MM-DD — 승인한 실제 날짜 (배포 날짜로 자동으로 덮지 않음) */
   effectiveDate: string;
+  /** 첫 항목 앞 도입문 */
+  intro?: readonly PolicyText[];
+  /** '문의' 칸이 가리킬 연락처 항목 id — 판마다 번호가 달라질 수 있어 판에 적는다 */
+  contactSectionId?: string;
   sections: PolicySection[];
 }
 

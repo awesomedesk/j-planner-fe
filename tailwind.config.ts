@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 const config: Config = {
   content: [
@@ -86,6 +87,9 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // 약관·처리방침 문서 안쪽 폭이 680px 미만 (390px · 1440px의 200% 확대) — 표의 행을 카드로 (#494, 공통 규칙 v1.9)
+    plugin(({ addVariant }) => addVariant("doc-narrow", "@container (max-width: 679px)")),
+  ],
 };
 export default config;
