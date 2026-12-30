@@ -219,3 +219,16 @@ describe('메모 창 OV-06 (US-25)', () => {
     expect(titleInput()).toHaveValue('');
   });
 });
+
+describe('메모 창의 초점 (US-44, #509)', () => {
+  it.each(['Esc', '계속 작성'])("쓰다가 다른 메모를 골랐을 때 %s로 남으면 쓰던 칸으로", async (how) => {
+    const { user } = open('list');
+    await waitFor(() => expect(titleInput()).toHaveValue('읽을 책 목록'));
+    await user.type(contentInput(), ' 더');
+    await user.click(within(memoList()).getByRole('button', { name: /여행 준비물/ }));
+    if (how === 'Esc') await user.keyboard('{Escape}');
+    else await user.click(screen.getByRole('button', { name: '계속 작성' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(contentInput()).toHaveFocus();
+  });
+});
