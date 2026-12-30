@@ -43,8 +43,8 @@ export default function MobileHeader({
 }: MobileHeaderProps) {
   return (
     <header aria-label="모바일 머리" className={`shrink-0 flex-col ${className}`}>
-      {/* 확대 등으로 좁아 긴 기간 제목이 여러 줄이 되면 줄 높이가 함께 늘어난다. 아주 좁으면 바깥 여백·버튼 폭을 줄여 제목 자리를 만든다 (#443) */}
-      <div className="flex min-h-[52px] items-center justify-between bg-tp-primary px-3 text-tp-on-primary max-[279px]:px-1">
+      {/* 확대 등으로 좁아 긴 기간 제목이 여러 줄이 되면 줄 높이가 함께 늘어난다. 아주 좁으면 바깥 여백·버튼 폭을 줄여 제목 자리를 만들되, 설정 및 계정은 44×44를 지킨다 (#443, D-109) */}
+      <div className="flex min-h-[52px] items-center justify-between bg-tp-primary px-3 text-tp-on-primary max-[279px]:px-0">
         <button type="button" data-account-entry="menu" aria-label="메뉴" onClick={onClickMenu} className="inline-flex h-11 w-11 shrink-0 max-[279px]:w-9 items-center justify-center">
           <Icon name="menu" size={20} />
         </button>
@@ -67,7 +67,7 @@ export default function MobileHeader({
           aria-label="설정 및 계정"
           aria-haspopup="dialog"
           onClick={onClickSettings}
-          className="inline-flex h-11 w-11 shrink-0 max-[279px]:w-9 items-center justify-center"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center"
         >
           <Icon name="gear" size={20} />
         </button>
