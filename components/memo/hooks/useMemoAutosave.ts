@@ -19,6 +19,8 @@ import {
   type MemoFormValues,
 } from '../utils/memoUtils';
 import { useLatest } from '@utils/hooks/useLatest';
+import { useUnsavedWarning } from '@utils/hooks/useUnsavedWarning';
+import { holdUnsavedWarning } from '@utils/unsavedWarning';
 
 interface UseMemoAutosaveOptions {
   /** 펼칠 때의 메모. 펼칠 때마다 새로 시작하므로(접으면 이 훅을 쓰는 부품이 사라짐) 최신 메모로 시작한다 */
@@ -45,6 +47,9 @@ export const AUTODELETE_FAILED_MESSAGE = '지우지 못했어요';
 export const useMemoAutosave = ({ memo, onSaved, onDeleted }: UseMemoAutosaveOptions) => {
   const dispatch = useAppDispatch();
   const [values, setValues] = useState<MemoFormValues>(() => memoToFormValues(memo));
+  /** 서버에 저장된 값 (화면용, savedRef와 같다) — 저장 안 한 글이 있는지 볼 때 */
+  const [saved, setSaved] = useState<Memo>(memo);
+  useUnsavedWarning(Object.keys(toMemoUpdateRequest(saved, values)).length > 0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   /** 화면 값과 같지만 타이머·줄 선 요청·정리 함수에서 최신 값을 읽으려고 둔다 */
   const valuesRef = useRef(values);
@@ -91,6 +96,7 @@ export const useMemoAutosave = ({ memo, onSaved, onDeleted }: UseMemoAutosaveOpt
       const saved = await memoApi.update(savedRef.current.id, patch);
       if (isDeletedRef.current) return true;
       savedRef.current = saved;
+      setSaved(saved);
       setErrorMessage(null);
       callbacksRef.current.onSaved(saved);
       return true;
@@ -143,7 +149,8 @@ export const useMemoAutosave = ({ memo, onSaved, onDeleted }: UseMemoAutosaveOpt
     isUnmountedRef.current = false;
     return () => {
       isUnmountedRef.current = true;
-      void finish();
+      // 마지막 저장이 끝날 때까지는 창을 닫기 전에 경고 (D-142)
+      void finish().finally(holdUnsavedWarning());
     };
   }, [finish]);
 

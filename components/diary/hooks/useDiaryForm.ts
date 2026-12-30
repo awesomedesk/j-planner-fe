@@ -7,6 +7,7 @@ import { useAppDispatch } from '@/app/hooks';
 import { diaryChanged, refreshDiaryMarks } from '@store/slices/diarySlice';
 
 import { diaryApi, isApiError } from '@utils/api';
+import { useUnsavedWarning } from '@utils/hooks/useUnsavedWarning';
 
 import { DIARY_TOO_LONG_ERROR, validateDiaryContent } from '../utils/diaryUtils';
 
@@ -28,6 +29,7 @@ export const useDiaryForm = (date: LocalDate, initial: Diary | null) => {
   const [isDeleteConfirming, setIsDeleteConfirming] = useState(false);
 
   const isDirty = content !== (saved?.content ?? '');
+  useUnsavedWarning(isDirty);
 
   const change = useCallback((value: string) => {
     setContent(value);

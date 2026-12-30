@@ -6,6 +6,7 @@ import type { Dday, DdayCountType, Id, LocalDate } from '@/types/api';
 import { toFormErrors } from '@components/form/serverErrors';
 
 import { ddayApi, isApiError } from '@utils/api';
+import { useUnsavedWarning } from '@utils/hooks/useUnsavedWarning';
 
 import {
   DDAY_API_FIELD_TO_FORM_FIELD,
@@ -46,6 +47,7 @@ export const useDdayForm = ({ target, onSaved, onDeleted }: UseDdayFormOptions) 
 
   const isEdit = target.mode === 'edit';
   const isDirty = useMemo(() => isDdayFormChanged(initialValues, values), [initialValues, values]);
+  useUnsavedWarning(isDirty);
 
   const update = useCallback((patch: Partial<DdayFormValues>, clear: (keyof DdayFormErrors)[] = []) => {
     setValues((prev) => ({ ...prev, ...patch }));

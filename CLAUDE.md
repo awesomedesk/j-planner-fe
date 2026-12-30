@@ -100,6 +100,8 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   (close × first focus, `utils/hooks/useFocusTrap` Tab last↔first, transparent backdrop closes, focus back to ⚙); mobile
   `SettingsAccountScreen` (× right, same trap) from header ⚙ or ≡. [내 계정] is a `next/link` (store survives) and
   `accountReturnFocus` remembers the entry (`data-account-entry="gear"|"menu"`); AppShell focuses it once on return.
+- **Unsaved text warning (D-142, #502)**: `utils/hooks/useUnsavedWarning(hasUnsaved)` → browser's own `beforeunload` prompt only while something is unsaved
+  (diary, both memo editors, schedule, Todo, D-Day form hooks; not account inputs or categories). `goTo` skips it, `/demo` never shows it, nothing is stored.
 - **Page security (#417 US-44)**: `next.config.mjs` `headers()` sends nosniff · Referrer-Policy strict-origin-when-cross-origin ·
   X-Frame-Options DENY · CSP `frame-ancestors 'none'` on every page (mail-link `no-referrer` rules come after so they win), `poweredByHeader: false`.
   `proxy.ts` (Next 16 proxy) adds a per-request nonce CSP as **Report-Only** (`utils/security/csp.ts`; enforcing is decided at deploy prep);

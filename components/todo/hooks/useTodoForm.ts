@@ -7,6 +7,7 @@ import { toFormErrors } from '@components/form/serverErrors';
 
 import { isApiError, todoApi } from '@utils/api';
 import { DEFAULT_WEEK_START, type WeekStartDay } from '@utils/date/dateUtils';
+import { useUnsavedWarning } from '@utils/hooks/useUnsavedWarning';
 
 import {
   TODO_API_FIELD_TO_FORM_FIELD,
@@ -45,7 +46,9 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onSaved, o
   const [initialValues] = useState<TodoFormValues>(() =>
     target.mode === 'edit' ? todoToFormValues(target.todo) : createEmptyTodoValues(target.baseDate)
   );
-  const [values, setValues] = useState(() => (target.mode === 'edit' && target.withTime ? { ...initialValues, hasTime: true } : initialValues));
+  /** 창을 열었을 때의 값 ('시간 지정'을 켠 채 열면 처음 값과 다르다) */
+  const [openedValues] = useState(() => (target.mode === 'edit' && target.withTime ? { ...initialValues, hasTime: true } : initialValues));
+  const [values, setValues] = useState(openedValues);
   const [errors, setErrors] = useState<TodoFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -53,6 +56,8 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onSaved, o
 
   const isEdit = target.mode === 'edit';
   const isDirty = useMemo(() => isTodoFormChanged(initialValues, values), [initialValues, values]);
+  // 브라우저 경고는 사용자가 직접 바꾼 것이 있을 때만
+  useUnsavedWarning(isDirty && isTodoFormChanged(openedValues, values));
 
   const setField = useCallback(<K extends TodoFormField>(field: K, value: TodoFormValues[K]) => {
     setValues((prev) => ({ ...prev, [field]: value }));

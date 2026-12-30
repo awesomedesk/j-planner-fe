@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { Id, Memo } from '@/types/api';
 
 import { isApiError, memoApi } from '@utils/api';
+import { useUnsavedWarning } from '@utils/hooks/useUnsavedWarning';
 
 import {
   isMemoEmpty,
@@ -46,6 +47,7 @@ export const useMemoForm = ({ initialMemo, onSaved, onDeleted }: UseMemoFormOpti
   const [isDeleteConfirming, setIsDeleteConfirming] = useState(false);
 
   const isDirty = useMemo(() => isMemoFormChanged(initialValues, values), [initialValues, values]);
+  useUnsavedWarning(isDirty);
   const canSave = !isSubmitting && !isMemoEmpty(values);
 
   // 2. Handlers

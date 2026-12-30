@@ -7,6 +7,7 @@ import type { Id, LocalDate, Schedule } from '@/types/api';
 import { toFormErrors } from '@components/form/serverErrors';
 
 import { isApiError, scheduleApi } from '@utils/api';
+import { useUnsavedWarning } from '@utils/hooks/useUnsavedWarning';
 import {
   API_FIELD_TO_FORM_FIELD,
   createEmptyFormValues,
@@ -65,6 +66,7 @@ export const useScheduleForm = ({ target, onSaved, onDeleted }: UseScheduleFormO
 
   const isEdit = target.mode === 'edit';
   const isDirty = useMemo(() => isFormChanged(initialValues, values), [initialValues, values]);
+  useUnsavedWarning(isDirty);
 
   // 2. Handlers
   const setField = useCallback(<K extends ScheduleFormField>(field: K, value: ScheduleFormValues[K]) => {
