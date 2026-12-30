@@ -1,9 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/** 폭에 따라 숨긴 버튼(display: none)은 돌 순서에서 뺀다. checkVisibility가 없는 브라우저는 모두 보이는 것으로 */
-const isShown = (el: HTMLElement) => el.checkVisibility?.() ?? true;
+import { FOCUSABLE, isShown } from '@utils/dom/returnFocus';
 
 const hasLaterModal = (container: HTMLElement) =>
   Array.from(document.querySelectorAll('[aria-modal="true"]')).some(
@@ -20,7 +17,7 @@ export function useFocusTrap(containerRef: RefObject<HTMLElement | null>, enable
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab') return;
+      if (event.key !== 'Tab' || event.defaultPrevented) return;
       const container = containerRef.current;
       if (!container) return;
       if (hasLaterModal(container)) return;

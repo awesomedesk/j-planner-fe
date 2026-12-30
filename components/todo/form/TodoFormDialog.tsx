@@ -42,13 +42,9 @@ export default function TodoFormDialog({ target, categories, onClose, onSaved, o
   const formId = useId();
   const titleInputRef = useRef<HTMLInputElement>(null);
 
-  // 연 버튼·목록 항목을 기억했다가 닫힐 때(Esc·닫기·취소·저장) 돌려준다 (D-135, #462). 제목 칸 초점보다 먼저 기억해야 한다
+  // 첫 초점은 제목 칸. 연 자리를 기억했다가 돌려주는 것은 DialogFrame이 맡는다 (D-135 #462, #509)
   useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     titleInputRef.current?.focus();
-    return () => {
-      if (opener?.isConnected) opener.focus();
-    };
   }, []);
 
   return (

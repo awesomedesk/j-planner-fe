@@ -42,13 +42,9 @@ export default function DdayFormDialog({ target, onClose, onSaved, onDeleted }: 
   /** 칸은 data-dday-field로 찾는다 (제목 첫 초점, 첫 오류 칸 초점) */
   const focusField = (field: DdayFormField) => formRef.current?.querySelector<HTMLElement>(`[data-dday-field="${field}"]`)?.focus();
 
-  // 연 버튼·행을 기억했다가 닫힐 때 돌려준다 (06: 연 버튼/행으로 초점). 제목 칸 초점보다 먼저 기억해야 한다
+  // 첫 초점은 제목 칸. 연 자리를 기억했다가 돌려주는 것은 DialogFrame이 맡는다 (D-135 #462, #509)
   useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     formRef.current?.querySelector<HTMLElement>('[data-dday-field="title"]')?.focus();
-    return () => {
-      if (opener?.isConnected) opener.focus();
-    };
   }, []);
 
   const focusFirstError = (found: DdayFormErrors) => {

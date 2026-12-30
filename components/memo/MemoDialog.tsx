@@ -4,9 +4,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import type { Id, Memo } from '@/types/api';
 import ThemeButton from '@components/button/ThemeButton';
-import DialogFrame, { useDialogRequestClose } from '@components/dialog/DialogFrame';
+import DialogFrame, { useDialogRequestClose, useDialogResumeEditing } from '@components/dialog/DialogFrame';
 import DiscardConfirm from '@components/dialog/DiscardConfirm';
 import Icon from '@components/icons/LineIcon';
+
+import { useLatest } from '@utils/hooks/useLatest';
 
 import { useMemoForm, type MemoForm } from './hooks/useMemoForm';
 import { useMemos } from './hooks/useMemos';
@@ -50,18 +52,6 @@ export default function MemoDialog({ startWith, onClose, onChanged }: MemoDialog
       onChanged?.();
     },
   });
-
-  // 다른 메모로 바꿀지 묻는 중에는 Esc가 그 확인만 닫는다 (창 닫기 확인이 겹치지 않게)
-  useEffect(() => {
-    if (pendingSelection === undefined) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.stopPropagation();
-      setPendingSelection(undefined);
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [pendingSelection]);
 
   // 'n개'로 열었으면 목록을 받은 뒤 맨 위 메모를 연다 (확인 부탁)
   useEffect(() => {
@@ -107,7 +97,7 @@ export default function MemoDialog({ startWith, onClose, onChanged }: MemoDialog
       </div>
 
       {pendingSelection !== undefined && (
-        <DiscardConfirm
+        <SwitchMemoConfirm
           onKeepEditing={() => setPendingSelection(undefined)}
           onDiscard={() => {
             form.load(pendingSelection);
@@ -120,6 +110,28 @@ export default function MemoDialog({ startWith, onClose, onChanged }: MemoDialog
 }
 
 // ---------------------------------------------------------------- 작은 부품
+
+/** 쓰다가 다른 메모를 골랐을 때의 확인. 남으면(계속 작성·Esc) 쓰던 칸으로 초점 (#509) */
+function SwitchMemoConfirm({ onKeepEditing, onDiscard }: { onKeepEditing: () => void; onDiscard: () => void }) {
+  const resumeEditing = useDialogResumeEditing();
+  const keepRef = useLatest(() => {
+    onKeepEditing();
+    resumeEditing();
+  });
+
+  // Esc가 이 확인만 닫는다 (창 닫기 확인이 겹치지 않게)
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      keepRef.current();
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [keepRef]);
+
+  return <DiscardConfirm onKeepEditing={() => keepRef.current()} onDiscard={onDiscard} />;
+}
 
 interface MemoListButtonProps {
   memo: Memo;

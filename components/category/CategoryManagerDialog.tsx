@@ -38,7 +38,7 @@ export default function CategoryManagerDialog({ onClose }: CategoryManagerDialog
   }, [categories, manager.editingId, manager.busyId, manager.deleteConfirmId]);
 
   return (
-    <DialogFrame title="카테고리 관리" onClose={onClose} isDirty={manager.isDirty} manageFocus footer={<ManagerFooter />}>
+    <DialogFrame title="카테고리 관리" onClose={onClose} isDirty={manager.isDirty} footer={<ManagerFooter />}>
       <p className="hidden text-[13px] leading-relaxed text-tp-muted fold:block">
         일정과 Todo가 함께 쓰는 꼬리표예요. 블록 왼쪽 띠는 카테고리 색, 몸통은 항목마다 고른 색(안 고르면 테마색)이에요.
       </p>

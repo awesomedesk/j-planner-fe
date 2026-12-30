@@ -84,7 +84,9 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
 - **Buttons**: `components/button/ThemeButton.tsx` — primary / secondary / danger. No white buttons (D-022). Inputs stay white.
 - **Dialogs**: `components/dialog/DialogFrame.tsx` — centered at ≥600px, full screen below. Pass `isDirty`; outside click / Esc / close / back /
   cancel all go through one close request and show "작성을 취소할까요?" when dirty (D-037). Buttons inside use `useDialogRequestClose()`.
-  `manageFocus` (category manager only, #504): title gets focus, Tab stays inside, focus returns to the opener / the field after '계속 작성'.
+  Focus (#504·#509) is handled in the frame for every dialog: title first (a form moves on to its first field in its own effect), Tab stays inside,
+  '계속 작성' → the edited field (`useDialogResumeEditing` for other confirms), close → `utils/dom/returnFocus`: opener, or if it is gone the
+  next/previous item of the same group, else outward, else `<main>`; it keeps watching ≤12s while lists refetch. Don't add per-dialog opener code.
   A full-screen page that opens a DialogFrame must be on z-50 or lower and earlier in the DOM (calendar settings screen); notices are z-60.
   Non-frame panels (quick add) reuse `components/dialog/DiscardConfirm.tsx`. Popover placement / scroll-to-reveal: `utils/dom/placement.ts`.
 - **API**: `utils/api/client.ts` (`apiClient`, `ApiError`, pure REST + Problem Details, D-031), resource functions in `utils/api/resources/`,

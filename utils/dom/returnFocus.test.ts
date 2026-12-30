@@ -61,6 +61,25 @@ describe('창을 닫은 뒤 초점이 돌아갈 자리 (#509)', () => {
     expect($('#main')).not.toHaveAttribute('tabindex');
   });
 
+  it('옮겨 갈 항목에서는 체크 칸보다 연 것과 같은 종류(제목 버튼)를 고른다 — 이어 누른 Space로 다른 Todo가 완료되지 않게', async () => {
+    document.body.append(el('ul', 'list', el('li', 'a', el('input', 'a0'), el('button', 'a1')), el('li', 'b', el('input', 'b0'), el('button', 'b1'))));
+    $('#b1').focus();
+    returnFocus(currentFocusSpot());
+    $('#b').remove();
+    await tick();
+    expect($('#a1')).toHaveFocus();
+  });
+
+  it('Safari처럼 눌러도 버튼에 초점이 가지 않는 브라우저에서도 누른 버튼으로 돌아간다', () => {
+    document.body.append(el('div', 'app', el('button', 'open'), el('input', 'field')));
+    $('#open').click();
+    expect(document.body).toHaveFocus();
+    const spot = currentFocusSpot();
+    $('#field').focus();
+    returnFocus(spot);
+    expect($('#open')).toHaveFocus();
+  });
+
   it('사용자가 다른 곳으로 옮긴 뒤에는 초점을 빼앗지 않는다', async () => {
     document.body.append(el('ul', 'list', el('li', 'a', el('button', 'a1')), el('li', 'b', el('button', 'b1'))), el('input', 'search'));
     $('#a1').focus();

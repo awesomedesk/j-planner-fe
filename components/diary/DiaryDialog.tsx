@@ -30,14 +30,6 @@ interface DiaryDialogProps {
 export default function DiaryDialog({ date, onClose, onSaved, onDeleted }: DiaryDialogProps) {
   const { diary, isLoaded } = useDiaryEntry(date);
 
-  // 연 버튼을 기억했다가 닫힐 때 돌려준다
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    return () => {
-      if (opener?.isConnected) opener.focus();
-    };
-  }, []);
-
   const title = `${formatDayTitle(date)} 일기`;
   if (!isLoaded) {
     return (
