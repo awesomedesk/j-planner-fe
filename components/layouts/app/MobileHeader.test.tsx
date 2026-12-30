@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import MobileHeader from './MobileHeader';
@@ -21,5 +21,15 @@ describe('모바일 머리의 긴 기간 제목 (US-26·29, #443 PO 8222278858)'
     const gear = screen.getByRole('button', { name: '설정 및 계정' });
     expect(gear).toHaveClass('h-11', 'w-11', 'shrink-0');
     expect(gear.className).not.toMatch(/max-\[[^\]]*\]:w-/);
+  });
+
+  it('320px를 200%로 확대한 폭에서는 이전·다음 날 버튼이 날짜 아랫줄로 내려가 겹치지 않는다 (PO 8223122872)', () => {
+    render(<MobileHeader title="12월 30일 (수)" viewMode="DAY" onChangeViewMode={vi.fn()} onToday={vi.fn()} onMoveDay={vi.fn()} categoryFilter={null} />);
+    const heading = screen.getByRole('heading', { name: '12월 30일 (수)' });
+    expect(heading).toHaveClass('max-[189px]:order-first', 'max-[189px]:w-full');
+    expect(heading.parentElement).toHaveClass('max-[189px]:flex-wrap');
+    // 보이는 순서와 Tab 순서: 메뉴 → 이전 날 → 다음 날 → 설정
+    const row = heading.parentElement?.parentElement as HTMLElement;
+    expect(within(row).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['메뉴', '이전 날', '다음 날', '설정 및 계정']);
   });
 });
