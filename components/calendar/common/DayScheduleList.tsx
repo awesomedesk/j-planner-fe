@@ -20,6 +20,23 @@ interface DayScheduleListProps {
 }
 
 /**
+ * 링크가 있는 줄이 이 폭보다 좁으면(확대 등) 링크를 시각 줄 오른쪽 위로 올리고 제목이 아랫줄 전체를 쓴다 (#443).
+ * 기준 = 띠·시각 + 제목 최소 자리 + 링크가 한 줄에 들어가는 폭. 12시간은 시각이 길어 더 넓다.
+ */
+const NARROW_LINKED_ROW = {
+  '24H': {
+    time: '[@container(max-width:170px)]:leading-7',
+    title: '[@container(max-width:170px)]:basis-full',
+    link: '[@container(max-width:170px)]:absolute [@container(max-width:170px)]:right-0 [@container(max-width:170px)]:top-0 [@container(max-width:170px)]:h-7 [@container(max-width:170px)]:w-6',
+  },
+  '12H': {
+    time: '[@container(max-width:224px)]:leading-7',
+    title: '[@container(max-width:224px)]:basis-full',
+    link: '[@container(max-width:224px)]:absolute [@container(max-width:224px)]:right-0 [@container(max-width:224px)]:top-0 [@container(max-width:224px)]:h-7 [@container(max-width:224px)]:w-6',
+  },
+} as const;
+
+/**
  * DayScheduleList - 그날 일정 목록 (모바일 날짜 시트 MO-01 ③, 폴드 오른쪽 패널 FOLD-01)
  * 띠(카테고리 색) · 시각 · 제목. 누르면 일정 수정 창, URL이 있으면 링크 아이콘.
  * 모바일·폴드(768px 미만) 12시간은 '오후 12:30'이 한 줄에 들어가게 시각 칸을 넓히고, 확대 등으로 제목 자리가 모자라면 제목을 아랫줄로 (#443)
@@ -68,28 +85,31 @@ export default function DayScheduleList({ date, schedules, categoriesById, onOpe
       {items.map((schedule) => {
         const category = categoriesById.get(schedule.categoryId) ?? null;
         const linkUrl = safeHttpUrl(schedule.url);
+        const narrow = linkUrl ? NARROW_LINKED_ROW[is12H ? '12H' : '24H'] : null;
         return (
-          <li key={schedule.id} className="flex items-center gap-2">
-            <button type="button" onClick={() => onOpen(schedule)} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left text-[13px] max-tablet:flex-wrap max-tablet:gap-y-0 max-tablet:py-1">
-              <span
-                className="h-[18px] w-1 shrink-0 rounded-sm"
-                style={{ backgroundColor: stripeColorOf(category) }}
-                aria-hidden="true"
-              />
-              <span className={`w-10 shrink-0 text-tp-muted ${is12H ? 'max-tablet:w-auto max-tablet:min-w-[5em] max-tablet:whitespace-nowrap' : ''}`}>{clock(listTimeLabel(schedule, date))}</span>
-              <span className={`min-w-0 flex-1 truncate font-semibold ${is12H ? 'max-tablet:basis-[7em]' : 'max-tablet:basis-[5em]'}`}>{schedule.title}</span>
-            </button>
-            {linkUrl && (
-              <a
-                href={linkUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`${schedule.title} 링크 열기`}
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center text-tp-primary"
-              >
-                <Icon name="link" size={15} />
-              </a>
-            )}
+          <li key={schedule.id} className={narrow ? '[container-type:inline-size]' : ''}>
+            <div className="relative flex items-center gap-2">
+              <button type="button" onClick={() => onOpen(schedule)} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left text-[13px] max-tablet:flex-wrap max-tablet:gap-y-0 max-tablet:py-1">
+                <span
+                  className="h-[18px] w-1 shrink-0 rounded-sm"
+                  style={{ backgroundColor: stripeColorOf(category) }}
+                  aria-hidden="true"
+                />
+                <span className={`w-10 shrink-0 text-tp-muted ${is12H ? 'max-tablet:w-auto max-tablet:min-w-[5em] max-tablet:whitespace-nowrap' : ''} ${narrow?.time ?? ''}`}>{clock(listTimeLabel(schedule, date))}</span>
+                <span className={`min-w-0 flex-1 truncate font-semibold ${is12H ? 'max-tablet:basis-[7em]' : 'max-tablet:basis-[5em]'} ${narrow?.title ?? ''}`}>{schedule.title}</span>
+              </button>
+              {linkUrl && (
+                <a
+                  href={linkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${schedule.title} 링크 열기`}
+                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center text-tp-primary ${narrow?.link ?? ''}`}
+                >
+                  <Icon name="link" size={15} />
+                </a>
+              )}
+            </div>
           </li>
         );
       })}
