@@ -21,6 +21,11 @@ describe('사이드바 섹션 내용 자리 (US-25 연결 지점)', () => {
     const heading = screen.getByRole('heading', { name: '메모' });
     expect(within(heading.parentElement as HTMLElement).getByRole('button', { name: '새 메모' })).toBeInTheDocument();
   });
+
+  it('작은 날짜 시트처럼 칸이 좁으면 머리 오른쪽 내용이 넘치지 않고 아랫줄로 내려간다 (#443)', () => {
+    renderWithStore(<SidebarSections content={{ TODO: ({ header }) => header(<span>0/3</span>) }} />);
+    expect(screen.getByRole('heading', { name: 'Todo' }).parentElement).toHaveClass('flex-wrap');
+  });
 });
 
 describe('접힌 섹션을 펼치면 내용이 보이게 한 번 내린다 (#446 D-129)', () => {
