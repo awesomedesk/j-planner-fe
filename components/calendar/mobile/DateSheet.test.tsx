@@ -169,3 +169,35 @@ describe('작은 날짜 시트에서 + 버튼이 제목을 덮지 않는다 (#44
     expect(title().parentElement).toHaveClass('max-tablet:flex-wrap');
   });
 });
+
+describe('좁은 날짜 시트에서 링크가 있는 일정도 제목이 다섯 글자 자리를 지킨다 (#443 PO 8222626401)', () => {
+  const linked = { ...SEED_SCHEDULES[0], id: 51, title: '링크 회의', allDay: false, start: '2026-09-25T10:00:00', end: '2026-09-25T11:00:00', url: 'https://example.com/a' };
+  const plain = { ...linked, id: 52, title: '그냥 회의', url: null };
+  const renderSheet = () =>
+    renderWithStore(
+      <DateSheet date="2026-09-25" schedules={[linked, plain]} categoriesById={new Map()} onOpenSchedule={vi.fn()} onOpenDayPlan={vi.fn()} onClose={vi.fn()} />
+    );
+
+  it('자리가 모자라면 링크는 시각 줄 오른쪽으로 올라가고 제목이 아랫줄 전체를 쓴다 (12시간은 시각이 길어 더 일찍)', () => {
+    const { store } = renderSheet();
+    const link = () => screen.getByRole('link', { name: '링크 회의 링크 열기' });
+    const title = () => screen.getByText('링크 회의');
+    expect(link().closest('li')).toHaveClass('[container-type:inline-size]');
+    expect(link()).toHaveClass('[@container(max-width:170px)]:absolute', '[@container(max-width:170px)]:top-0');
+    expect(title()).toHaveClass('[@container(max-width:170px)]:basis-full');
+    act(() => void store.dispatch(applySettings({ timeFormat: '12H' })));
+    expect(link()).toHaveClass('[@container(max-width:224px)]:absolute');
+    expect(title()).toHaveClass('[@container(max-width:224px)]:basis-full');
+  });
+
+  it('링크와 제목은 따로 누른다: 링크는 일정 버튼 밖에 있다', () => {
+    renderSheet();
+    const button = screen.getByText('링크 회의').closest('button') as HTMLElement;
+    expect(within(button).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('링크가 없는 일정은 그대로', () => {
+    renderSheet();
+    expect(screen.getByText('그냥 회의').className).not.toContain('@container');
+  });
+});

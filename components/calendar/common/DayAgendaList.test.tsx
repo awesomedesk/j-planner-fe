@@ -122,3 +122,16 @@ describe('확대해도 줄의 제목을 알아볼 수 있음 (#443 PO 8091103397
     }
   });
 });
+
+describe('좁은 목록에서 링크가 있는 일정도 제목이 다섯 글자 자리를 지킨다 (#443 PO 8222626401)', () => {
+  it('24시간·12시간 모두 블록 자리가 모자라면 시각 아랫줄로 내려가고, 링크가 있으면 링크 폭만큼 더 일찍 내려간다', async () => {
+    const { store } = await setup();
+    const block = (name: RegExp) => screen.getByRole('button', { name }).parentElement;
+    expect(block(/영어 회화/)?.parentElement).toHaveClass('max-tablet:flex-wrap');
+    expect(block(/영어 회화/)).toHaveClass('max-tablet:basis-[9.5em]');
+    expect(block(/팀 미팅/)).toHaveClass('max-tablet:basis-[6em]');
+    act(() => void store.dispatch(applySettings({ timeFormat: '12H' })));
+    expect(block(/영어 회화/)).toHaveClass('max-tablet:basis-[9.5em]');
+    expect(block(/팀 미팅/)).toHaveClass('max-tablet:basis-[9em]');
+  });
+});
