@@ -26,7 +26,8 @@ export default function CategoryManagerDialog({ onClose }: CategoryManagerDialog
   const { categories } = manager;
   const newNameRef = useRef<HTMLInputElement>(null);
   const newNameId = useId();
-  /** 수정 저장 뒤 그 줄의 [수정]에 초점 (#368 v1.5) */
+  const listRef = useRef<HTMLUListElement>(null);
+  /** 수정 저장·삭제 취소 뒤 그 줄의 [수정]에 초점 (#368 v1.5, #504) */
   const focusEditId = useRef<Id | null>(null);
   useEffect(() => {
     if (focusEditId.current === null) return;
@@ -34,15 +35,15 @@ export default function CategoryManagerDialog({ onClose }: CategoryManagerDialog
     // 저장 중에는 버튼이 잠겨 초점이 안 간다 → 실제로 갔을 때만 끝낸다
     button?.focus();
     if (button && document.activeElement === button) focusEditId.current = null;
-  }, [categories, manager.editingId, manager.busyId]);
+  }, [categories, manager.editingId, manager.busyId, manager.deleteConfirmId]);
 
   return (
-    <DialogFrame title="카테고리 관리" onClose={onClose} isDirty={manager.isDirty} footer={<ManagerFooter />}>
+    <DialogFrame title="카테고리 관리" onClose={onClose} isDirty={manager.isDirty} manageFocus footer={<ManagerFooter />}>
       <p className="hidden text-[13px] leading-relaxed text-tp-muted fold:block">
-        일정과 Todo가 함께 쓰는 꼬리표입니다. 블록 왼쪽 띠는 카테고리 색, 몸통은 항목마다 고른 색(안 고르면 테마색)입니다.
+        일정과 Todo가 함께 쓰는 꼬리표예요. 블록 왼쪽 띠는 카테고리 색, 몸통은 항목마다 고른 색(안 고르면 테마색)이에요.
       </p>
 
-      <ul className="flex flex-col gap-2" aria-label="카테고리 목록">
+      <ul ref={listRef} tabIndex={-1} className="flex flex-col gap-2 outline-none" aria-label="카테고리 목록">
         {categories.map((category) => (
           <li key={category.id}>
             {category.isDefault ? (
@@ -50,13 +51,18 @@ export default function CategoryManagerDialog({ onClose }: CategoryManagerDialog
             ) : manager.editingId === category.id ? (
               <EditingRow category={category} manager={manager} onSaving={(id) => (focusEditId.current = id)} />
             ) : (
-              <CategoryRow category={category} manager={manager} />
+              <CategoryRow
+                category={category}
+                manager={manager}
+                onDeleteCancelled={() => (focusEditId.current = category.id)}
+                onDeleted={() => listRef.current?.focus()}
+              />
             )}
           </li>
         ))}
       </ul>
       {categories.length > 1 && (
-        <p className="hidden text-right text-xs text-tp-muted fold:block">▲▼로 순서 변경. 이 순서가 필터 드롭다운·입력 창 목록 순서</p>
+        <p className="hidden text-right text-xs text-tp-muted fold:block">▲▼로 순서를 바꿔요. 필터와 입력 창 목록에도 이 순서로 보여요.</p>
       )}
 
       {/* '새 카테고리' 한 그룹: 이름 → 색상 → 색 상태 → 미리보기 → [카테고리 추가] (#368 D-111, ef2c8b7 v1.5) */}
@@ -117,7 +123,7 @@ function ManagerFooter() {
   const requestClose = useDialogRequestClose();
   return (
     <>
-      <span className="text-xs text-tp-muted">삭제하면 연결된 일정·Todo는 미지정으로 이동</span>
+      <span className="text-xs text-tp-muted">삭제하면 연결된 일정·Todo는 미지정으로 옮겨져요.</span>
       <ThemeButton size="md" onClick={requestClose}>
         닫기
       </ThemeButton>
@@ -154,7 +160,14 @@ function DefaultCategoryRow({ category }: { category: Category }) {
   );
 }
 
-function CategoryRow({ category, manager }: { category: Category; manager: Manager }) {
+interface CategoryRowProps {
+  category: Category;
+  manager: Manager;
+  onDeleteCancelled: () => void;
+  onDeleted: () => void;
+}
+
+function CategoryRow({ category, manager, onDeleteCancelled, onDeleted }: CategoryRowProps) {
   const isBusy = manager.busyId === category.id;
   const canMoveUp = getMoveAfterId(manager.categories, category.id, 'up') !== undefined;
   const canMoveDown = getMoveAfterId(manager.categories, category.id, 'down') !== undefined;
@@ -168,10 +181,24 @@ function CategoryRow({ category, manager }: { category: Category; manager: Manag
           옮겨져요
         </span>
         <div className="flex gap-1.5">
-          <ThemeButton variant="danger" onClick={() => void manager.deleteCategory(category)} disabled={isBusy}>
+          <ThemeButton
+            variant="danger"
+            onClick={async () => {
+              if (await manager.deleteCategory(category)) onDeleted();
+            }}
+            disabled={isBusy}
+          >
             확인
           </ThemeButton>
-          <ThemeButton onClick={manager.cancelDelete}>취소</ThemeButton>
+          <ThemeButton
+            autoFocus
+            onClick={() => {
+              onDeleteCancelled();
+              manager.cancelDelete();
+            }}
+          >
+            취소
+          </ThemeButton>
         </div>
       </div>
     );

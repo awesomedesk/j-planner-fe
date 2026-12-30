@@ -139,21 +139,23 @@ export const useCategoryManager = () => {
     }
   }, [cancelEdit, categories, editColor, editName, editingId, handleMutationError, reload]);
 
-  /** 삭제는 줄에서 한 번 더 확인한다 (확인 / 취소, D-037) */
+  /** 삭제는 줄에서 한 번 더 확인한다 (확인 / 취소, D-037). @returns 지웠으면 true */
   const deleteCategory = useCallback(
-    async (category: Category) => {
+    async (category: Category): Promise<boolean> => {
       if (deleteConfirmId !== category.id) {
         setDeleteConfirmId(category.id);
         setEditingId(null);
-        return;
+        return false;
       }
       setBusyId(category.id);
       try {
         await categoryApi.remove(category.id);
         setDeleteConfirmId(null);
         await reload();
+        return true;
       } catch (error) {
         notifyError(error);
+        return false;
       } finally {
         setBusyId(null);
       }

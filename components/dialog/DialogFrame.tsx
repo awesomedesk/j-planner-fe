@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import Icon from '@components/icons/LineIcon';
+import { useFocusTrap } from '@utils/hooks/useFocusTrap';
 
 import DiscardConfirm from './DiscardConfirm';
 
@@ -20,6 +21,11 @@ interface DialogFrameProps {
   mobileHeaderAction?: ReactNode;
   /** 600px 이상에서 창 폭 (기본 552px, 화면기획서 OV 창) */
   widthClassName?: string;
+  /**
+   * 초점 관리 (#504): 열리면 제목으로, Tab은 창 안에서만, 닫히면 연 버튼으로, '계속 작성'은 쓰던 칸으로.
+   * 전체 화면(모바일 달력 설정) 위에 겹쳐 뜨는 카테고리 관리가 쓴다
+   */
+  manageFocus?: boolean;
 }
 
 /** 창 안의 '취소'·'닫기' 버튼이 부르는 닫기 요청 (바뀐 것이 있으면 확인부터) */
@@ -40,28 +46,51 @@ export default function DialogFrame({
   footer,
   mobileHeaderAction,
   widthClassName = 'fold:w-[552px]',
+  manageFocus = false,
 }: DialogFrameProps) {
   const titleId = useId();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
+  const frameRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  /** 확인 창이 뜨기 전에 초점이 있던 칸 */
+  const lastFocusedRef = useRef<Element | null>(null);
+
   const requestClose = useCallback(() => {
-    if (isDirty) setIsConfirmOpen(true);
-    else onClose();
+    if (isDirty) {
+      lastFocusedRef.current = document.activeElement;
+      setIsConfirmOpen(true);
+    } else onClose();
   }, [isDirty, onClose]);
+
+  const keepEditing = useCallback(() => {
+    setIsConfirmOpen(false);
+    if (manageFocus && lastFocusedRef.current instanceof HTMLElement) lastFocusedRef.current.focus();
+  }, [manageFocus]);
+
+  useFocusTrap(frameRef, manageFocus);
+  useEffect(() => {
+    if (!manageFocus) return;
+    const opener = document.activeElement;
+    titleRef.current?.focus();
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, [manageFocus]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (isConfirmOpen) setIsConfirmOpen(false);
+      if (isConfirmOpen) keepEditing();
       else requestClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isConfirmOpen, requestClose]);
+  }, [isConfirmOpen, keepEditing, requestClose]);
 
   return (
     <DialogCloseContext.Provider value={requestClose}>
-      <div className="fixed inset-0 z-50 flex fold:items-center fold:justify-center fold:p-6">
+      <div ref={frameRef} className="fixed inset-0 z-50 flex fold:items-center fold:justify-center fold:p-6">
         <div data-testid="dialog-backdrop" className="absolute inset-0 hidden bg-black/45 fold:block" aria-hidden="true" onClick={requestClose} />
         <div
           role="dialog"
@@ -73,7 +102,7 @@ export default function DialogFrame({
             <button type="button" onClick={requestClose} aria-label="뒤로" className="inline-flex h-11 w-11 items-center justify-center fold:hidden">
               <Icon name="chevronLeft" />
             </button>
-            <h2 id={titleId} className="text-[17px] font-bold">
+            <h2 ref={titleRef} id={titleId} tabIndex={manageFocus ? -1 : undefined} className="text-[17px] font-bold outline-none">
               {title}
             </h2>
             <div className="flex min-w-11 justify-end fold:hidden">{mobileHeaderAction}</div>
@@ -87,7 +116,7 @@ export default function DialogFrame({
           )}
         </div>
 
-        {isConfirmOpen && <DiscardConfirm onKeepEditing={() => setIsConfirmOpen(false)} onDiscard={onClose} />}
+        {isConfirmOpen && <DiscardConfirm onKeepEditing={keepEditing} onDiscard={onClose} />}
       </div>
     </DialogCloseContext.Provider>
   );

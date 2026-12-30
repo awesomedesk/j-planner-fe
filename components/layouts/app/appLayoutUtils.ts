@@ -1,7 +1,7 @@
 import type { LocalDate } from '@/types/api';
 import type { CalendarViewMode, PcViewMode } from '@/types/calendar';
 import { DEFAULT_WEEK_START, formatDayTitle, formatMonthTitle, type WeekStartDay } from '@utils/date/dateUtils';
-import { formatWeekTitle, getThreeDayRange, getWeekRange } from '@components/calendar/utils/timetableUtils';
+import { formatShortWeekTitle, formatWeekTitle, getThreeDayRange, getWeekRange } from '@components/calendar/utils/timetableUtils';
 
 /**
  * 헤더 가운데 날짜 제목
@@ -13,6 +13,10 @@ export const formatViewTitle = (viewMode: CalendarViewMode, viewDate: LocalDate,
   if (viewMode === 'DAY') return formatDayTitle(viewDate);
   return formatMonthTitle(viewDate);
 };
+
+/** 해가 걸친 주만: 좁은 PC·태블릿 머리에 보일 짧은 제목. 줄일 것이 없으면 undefined (#504) */
+export const formatShortViewTitle = (viewMode: CalendarViewMode, viewDate: LocalDate, weekStart: WeekStartDay = DEFAULT_WEEK_START) =>
+  viewMode === 'WEEK' ? formatShortWeekTitle(getWeekRange(viewDate, weekStart)) : undefined;
 
 /** PC 보기 전환 버튼 글자 (월·주·일, D-021) */
 export const VIEW_MODE_LABEL: Record<PcViewMode, string> = {

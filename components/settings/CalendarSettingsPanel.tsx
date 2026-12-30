@@ -26,6 +26,11 @@ const STATUS: Record<Exclude<SaveResult, 'blocked'>, { text: string; error: bool
   failed: { text: '저장하지 못해 이전 값으로 되돌렸어요. 다시 바꿔 주세요.', error: true },
 };
 
+/** 스위치 모양 (시안 calendar-settings, #504): 46×28 막대 + 22px 손잡이. 꺼짐·켜짐을 색과 손잡이 자리로 함께 알린다 */
+const SWITCH_CLASS =
+  "relative h-7 w-[46px] shrink-0 cursor-pointer appearance-none rounded-full border border-tp-muted bg-tp-line transition-colors checked:border-tp-primary checked:bg-tp-primary " +
+  "after:absolute after:left-0.5 after:top-0.5 after:h-[22px] after:w-[22px] after:rounded-full after:border after:border-tp-muted after:bg-tp-bg after:transition-[left] after:content-[''] checked:after:left-5 checked:after:border-transparent";
+
 const COLOR_THEME_LABEL: Record<ColorThemeCode, string> = { GREEN: '녹색', BROWN: '갈색', GRAY: '무채색' };
 
 /**
@@ -153,7 +158,7 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
           role="switch"
           checked={settings.darkMode}
           onChange={(event) => void save({ darkMode: event.target.checked })}
-          className="h-5 w-9 accent-tp-primary"
+          className={SWITCH_CLASS}
         />
       </label>
       <Choices
@@ -177,7 +182,11 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
       <button
         type="button"
         aria-haspopup="dialog"
-        onClick={onOpenCategories}
+        onClick={(event) => {
+          // iOS Safari는 버튼을 눌러도 초점을 주지 않는다 → 창을 닫을 때 돌아올 자리를 먼저 잡아 둔다 (#504)
+          event.currentTarget.focus();
+          onOpenCategories();
+        }}
         className="flex min-h-11 items-center justify-between rounded-xl border border-tp-line bg-tp-panel px-3 text-sm font-semibold"
       >
         카테고리 관리
@@ -193,7 +202,8 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="fixed inset-0 z-[60] flex flex-col bg-tp-bg text-tp-text"
+        // 카테고리 관리 창(DialogFrame z-50)이 이 화면 위에 열린다 → 같은 층, 문서 순서로 창이 앞 (#504)
+        className="fixed inset-0 z-50 flex flex-col bg-tp-bg text-tp-text"
       >
         {head}
         {body}

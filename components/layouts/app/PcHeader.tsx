@@ -13,6 +13,8 @@ import { VIEW_MODE_LABEL } from './appLayoutUtils';
 interface PcHeaderProps {
   /** 가운데 날짜 제목 (월간 `2026년 9월`, 주간 `9월 20일 – 26일`) */
   title: string;
+  /** 1100px 미만에서 대신 보일 짧은 제목 (해가 걸친 주, #504). 화면 읽기에는 늘 title */
+  shortTitle?: string;
   viewMode: CalendarViewMode;
   onChangeViewMode: (viewMode: CalendarViewMode) => void;
   /** ‹ › 날짜 이동 (-1 이전, +1 다음) · 오늘 (US-09) */
@@ -37,6 +39,7 @@ interface PcHeaderProps {
  */
 export default function PcHeader({
   title,
+  shortTitle,
   viewMode,
   onChangeViewMode,
   onMove,
@@ -57,7 +60,17 @@ export default function PcHeader({
           <Icon name="chevronLeft" />
         </ThemeButton>
         <h1 className="whitespace-nowrap text-center text-[17px] font-bold pc:min-w-[140px] pc:text-[19px]">
-          {title}
+          {shortTitle ? (
+            <>
+              <span className="sr-only min-[1100px]:not-sr-only">{title}</span>
+              {/* 768px에 겨우 들어가지 않아 800px 미만은 글자도 조금 줄인다 */}
+              <span aria-hidden="true" className="max-[799px]:text-[15px] min-[1100px]:hidden">
+                {shortTitle}
+              </span>
+            </>
+          ) : (
+            title
+          )}
         </h1>
         <ThemeButton iconOnly aria-label="다음" onClick={() => onMove(1)}>
           <Icon name="chevronRight" />
@@ -65,7 +78,7 @@ export default function PcHeader({
         <ThemeButton onClick={onToday}>오늘</ThemeButton>
       </div>
 
-      <div className="flex items-center gap-2 pc:gap-3">
+      <div className="flex shrink-0 items-center gap-2 pc:gap-3">
         {categoryFilter}
 
         <div role="group" aria-label="보기 전환" className="inline-flex gap-0.5 rounded-[10px] border border-tp-line bg-tp-panel p-[3px]">

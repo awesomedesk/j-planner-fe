@@ -62,6 +62,13 @@ export const formatWeekTitle = ({ from, to }: DateRange) => {
   return `${format(start, 'M월 d일')} – ${format(end, 'd일')}`;
 };
 
+/** 해가 걸친 주의 짧은 제목 `2026.12.27 – 2027.1.2`. 해가 같으면 이미 짧아서 undefined (#504) */
+export const formatShortWeekTitle = ({ from, to }: DateRange) => {
+  const start = fromLocalDate(from);
+  const end = fromLocalDate(to);
+  return start.getFullYear() === end.getFullYear() ? undefined : `${format(start, 'yyyy.M.d')} – ${format(end, 'yyyy.M.d')}`;
+};
+
 /** 시간 눈금 글자 (`06:00` …) */
 export const getHourLabels = ({ startHour, endHour }: TimetableHours) =>
   Array.from({ length: endHour - startHour }, (_, i) => `${String(startHour + i).padStart(2, '0')}:00`);

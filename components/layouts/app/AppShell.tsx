@@ -56,7 +56,7 @@ import { BREAKPOINT, useMediaQuery } from '@utils/hooks/useMediaQuery';
 import { useSwipe } from '@utils/hooks/useSwipe';
 
 import type { AddTarget } from './addMenuItems';
-import { displayedViewMode, formatViewTitle } from './appLayoutUtils';
+import { displayedViewMode, formatShortViewTitle, formatViewTitle } from './appLayoutUtils';
 import MobileAddMenu from './MobileAddMenu';
 import AccountMenuButton from '@components/auth/account/AccountMenuButton';
 import MobileMenu from '@components/auth/account/MobileMenu';
@@ -412,6 +412,7 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
       <PcHeader
         className="hidden tablet:flex"
         title={formatViewTitle(shownViewMode, viewDate, weekStart)}
+        shortTitle={formatShortViewTitle(shownViewMode, viewDate, weekStart)}
         viewMode={shownViewMode}
         onChangeViewMode={changeViewMode}
         onMove={move}

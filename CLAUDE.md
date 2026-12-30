@@ -84,6 +84,8 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
 - **Buttons**: `components/button/ThemeButton.tsx` — primary / secondary / danger. No white buttons (D-022). Inputs stay white.
 - **Dialogs**: `components/dialog/DialogFrame.tsx` — centered at ≥600px, full screen below. Pass `isDirty`; outside click / Esc / close / back /
   cancel all go through one close request and show "작성을 취소할까요?" when dirty (D-037). Buttons inside use `useDialogRequestClose()`.
+  `manageFocus` (category manager only, #504): title gets focus, Tab stays inside, focus returns to the opener / the field after '계속 작성'.
+  A full-screen page that opens a DialogFrame must be on z-50 or lower and earlier in the DOM (calendar settings screen); notices are z-60.
   Non-frame panels (quick add) reuse `components/dialog/DiscardConfirm.tsx`. Popover placement / scroll-to-reveal: `utils/dom/placement.ts`.
 - **API**: `utils/api/client.ts` (`apiClient`, `ApiError`, pure REST + Problem Details, D-031), resource functions in `utils/api/resources/`,
   types in `types/api/index.ts` (never edit `schema.d.ts`). Show failures with `useErrorNotice()` (`utils/hooks`) → `noticeSlice` → `NoticeCenter`.
@@ -100,6 +102,7 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   (close × first focus, `utils/hooks/useFocusTrap` Tab last↔first, transparent backdrop closes, focus back to ⚙); mobile
   `SettingsAccountScreen` (× right, same trap) from header ⚙ or ≡. [내 계정] is a `next/link` (store survives) and
   `accountReturnFocus` remembers the entry (`data-account-entry="gear"|"menu"`); AppShell focuses it once on return.
+- **PC header title (#504)**: a week crossing the year shows `formatShortViewTitle` (`2026.12.27 – 2027.1.2`) under 1100px, the full title stays for screen readers.
 - **Unsaved text warning (D-142, #502)**: `utils/hooks/useUnsavedWarning(hasUnsaved)` → browser's own `beforeunload` prompt only while something is unsaved
   (diary, both memo editors, schedule, Todo, D-Day form hooks; not account inputs or categories). `goTo` skips it, `/demo` never shows it, nothing is stored.
 - **Page security (#417 US-44)**: `next.config.mjs` `headers()` sends nosniff · Referrer-Policy strict-origin-when-cross-origin ·
