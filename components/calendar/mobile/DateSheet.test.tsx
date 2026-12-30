@@ -144,3 +144,28 @@ describe('날짜 시트·폴드 패널의 12시간 시각은 한 줄 (#443 후�
     expect(screen.getByText('오후 12:30')).toHaveClass('max-tablet:whitespace-nowrap', 'max-tablet:w-auto');
   });
 });
+
+describe('작은 날짜 시트에서 + 버튼이 제목을 덮지 않는다 (#443 PO 8222278858)', () => {
+  const list = (sheet: HTMLElement) => sheet.lastElementChild as HTMLElement;
+
+  it('작게 볼 때는 + 버튼 자리만큼 오른쪽을 비우고, 크게 보면 원래 폭을 다 쓴다', () => {
+    const { sheet } = setup();
+    expect(list(sheet)).toHaveClass('pr-[60px]');
+    fireEvent.click(screen.getByRole('button', { name: '크게 보기' }));
+    expect(list(sheet)).not.toHaveClass('pr-[60px]');
+    fireEvent.click(screen.getByRole('button', { name: '작게 보기' }));
+    expect(list(sheet)).toHaveClass('pr-[60px]');
+  });
+
+  it('제목은 24시간·12시간 모두 다섯 글자 자리를 지키고, 모자라면 시각 아랫줄로 내려간다', () => {
+    const { store } = renderWithStore(
+      <DateSheet date="2026-09-25" schedules={SEED_SCHEDULES} categoriesById={new Map()} onOpenSchedule={vi.fn()} onOpenDayPlan={vi.fn()} onClose={vi.fn()} />
+    );
+    const title = () => screen.getByText('치과');
+    expect(title()).toHaveClass('max-tablet:basis-[5em]');
+    expect(title().parentElement).toHaveClass('max-tablet:flex-wrap');
+    act(() => void store.dispatch(applySettings({ timeFormat: '12H' })));
+    expect(title()).toHaveClass('max-tablet:basis-[7em]');
+    expect(title().parentElement).toHaveClass('max-tablet:flex-wrap');
+  });
+});

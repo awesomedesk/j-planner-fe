@@ -1,0 +1,18 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import MobileHeader from './MobileHeader';
+
+const TITLE = '2026년 12월 27일 – 2027년 1월 2일';
+
+describe('모바일 머리의 긴 기간 제목 (US-26·29, #443 PO 8222278858)', () => {
+  it('확대로 좁아 제목이 여러 줄이 되면 머리 줄이 함께 높아져 기간 양끝이 잘리지 않는다', () => {
+    render(<MobileHeader title={TITLE} viewMode="LIST" onChangeViewMode={vi.fn()} onToday={vi.fn()} categoryFilter={null} />);
+    const heading = screen.getByRole('heading', { name: TITLE });
+    const row = screen.getByRole('button', { name: '메뉴' }).parentElement;
+    expect(row).toHaveClass('min-h-[52px]');
+    expect(row).not.toHaveClass('h-[52px]');
+    // 낱말 중간('12월'의 '월')에서 끊지 않고, 줄 길이를 고르게 가운데로
+    expect(heading).toHaveClass('min-w-0', 'break-keep', 'text-balance', 'text-center');
+  });
+});
