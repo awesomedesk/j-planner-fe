@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { json, mockApi, problem, type MockResponse } from '@/test/mockApi';
@@ -95,5 +96,94 @@ describe('연결 안내와 점검 중 (D-142 · v1.10, #510)', () => {
     await user.click(retry);
     answers[2](json(204));
     expect(await screen.findByText('달력 화면')).toBeInTheDocument();
+  });
+});
+
+describe('[다시 시도]가 성공한 뒤의 초점 (US-44, #510)', () => {
+  const GUEST = () => problem(401, 'UNAUTHENTICATED', '로그인이 필요해요');
+  const home = (me: () => MockResponse, app: ReactNode = <main>달력 화면</main>, up = false) => {
+    mockApi({ 'GET /auth/csrf': () => (up ? json(204) : maintenance()), 'GET /me': me, 'GET /notice.json': () => json(200, NOTICE_FILE) });
+    return {
+      recover: () => (up = true),
+      ...renderWithStore(
+        <HomeGate>
+          <RequireLogin>{app}</RequireLogin>
+        </HomeGate>
+      ),
+    };
+  };
+  const retry = async () => screen.findByRole('button', { name: '다시 시도' });
+  /** 받는 것이 있어 본문이 늦게 나오는 화면 */
+  const LateApp = ({ ready }: { ready: Promise<void> }) => {
+    const [isReady, setIsReady] = useState(false);
+    useEffect(() => void ready.then(() => setIsReady(true)), [ready]);
+    return isReady ? <main>달력 화면</main> : <input aria-label="다른 자리" />;
+  };
+
+  it('비로그인 첫 화면으로 돌아오면 본문에 초점, 다음 Tab은 띠가 아니라 본문 안', async () => {
+    const { user, recover } = home(GUEST);
+    await user.click(await retry());
+    await screen.findByText('다시 확인했어요.');
+    expect(await retry()).toHaveFocus(); // 실패하면 초점 그대로
+    recover();
+    await user.click(await retry());
+    await screen.findByRole('heading', { name: '일정과 할 일을 한눈에' });
+    expect(screen.getByRole('complementary', { name: '공지' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+    await user.tab();
+    expect(screen.getByRole('link', { name: '시작하기' })).toHaveFocus();
+  });
+
+  it('플래너처럼 본문이 늦게 나와도 나온 뒤에 초점을 옮긴다', async () => {
+    let show = () => {};
+    const ready = new Promise<void>((resolve) => (show = resolve));
+    const { user, recover } = home(() => json(200, ME), <LateApp ready={ready} />);
+    await retry();
+    recover();
+    await user.click(await retry());
+    await screen.findByLabelText('다른 자리');
+    await act(async () => show());
+    await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+  });
+
+  it('기다리는 사이 사용자가 다른 자리로 옮겼으면 그대로 둔다', async () => {
+    let show = () => {};
+    const ready = new Promise<void>((resolve) => (show = resolve));
+    const { user, recover } = home(
+      () => json(200, ME),
+      <>
+        <input aria-label="쓰던 자리" />
+        <LateApp ready={ready} />
+      </>
+    );
+    await retry();
+    recover();
+    await user.click(await retry());
+    await user.click(await screen.findByLabelText('쓰던 자리'));
+    await act(async () => show());
+    await screen.findByRole('main');
+    expect(screen.getByLabelText('쓰던 자리')).toHaveFocus();
+  });
+
+  it('새 화면이 스스로 초점을 준 자리가 있으면 그대로 둔다', async () => {
+    const { user, recover } = home(
+      () => json(200, ME),
+      <main>
+        <input aria-label="먼저 쓸 자리" autoFocus />
+      </main>
+    );
+    await retry();
+    recover();
+    await user.click(await retry());
+    await screen.findByLabelText('먼저 쓸 자리');
+    await act(async () => {});
+    expect(screen.getByLabelText('먼저 쓸 자리')).toHaveFocus();
+  });
+
+  it('누르지 않고 처음부터 열린 화면은 초점을 옮기지 않는다', async () => {
+    home(GUEST, undefined, true);
+    await screen.findByRole('heading', { name: '일정과 할 일을 한눈에' });
+    await act(async () => {});
+    expect(document.body).toHaveFocus();
   });
 });
