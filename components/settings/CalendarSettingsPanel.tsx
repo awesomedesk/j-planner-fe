@@ -6,7 +6,7 @@ import type { Settings, SettingsUpdateRequest } from '@/types/api';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import Icon from '@components/icons/LineIcon';
 import SidebarItemsEditor from '@components/sidebar/SidebarItemsEditor';
-import { saveSettingsQuietly, selectSettings, SETTINGS_RECHECKED, SETTINGS_UNCONFIRMED, type SaveResult } from '@store/slices/settingsSlice';
+import { noticeOfSaveResult, saveSettingsQuietly, selectSettings, SETTINGS_RECHECKED, SETTINGS_UNCONFIRMED, type SaveResult } from '@store/slices/settingsSlice';
 import { isRequestIntercepted } from '@utils/api';
 import { useFocusTrap } from '@utils/hooks/useFocusTrap';
 import { COLOR_THEMES, type ColorThemeCode } from '@utils/theme/theme_color';
@@ -44,6 +44,13 @@ const PROBLEM_TEXT: Record<Problem, string> = {
   rechecked: SETTINGS_RECHECKED,
 };
 
+type ProblemItem = { name: SettingName; kind: Problem };
+const withoutNames = (problems: ProblemItem[], names: SettingName[]) => problems.filter(({ name }) => !names.includes(name));
+
+/** 지금 열려 있는 설정 화면 (없으면 null). 저장 결과가 화면을 닫은 뒤에 올 수 있어 화면 밖에 둔다 */
+type ReportResult = (names: SettingName[], result: Problem | 'saved') => void;
+const openPanel: { report: ReportResult | null } = { report: null };
+
 /** 스위치 모양 (시안 calendar-settings, #504): 46×28 막대 + 22px 손잡이. 꺼짐·켜짐을 색과 손잡이 자리로 함께 알린다 */
 const SWITCH_CLASS =
   "relative h-7 w-[46px] shrink-0 cursor-pointer appearance-none rounded-full border border-tp-muted bg-tp-line transition-colors checked:border-tp-primary checked:bg-tp-primary " +
@@ -61,7 +68,7 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
   const dispatch = useAppDispatch();
   const settings = useAppSelector(selectSettings);
   // 저장되지 않았거나 확인이 필요한 항목은 다시 바꿀 때까지 남긴다. 다른 항목의 '저장했어요.'가 덮지 않는다 (D-149, #463)
-  const [status, setStatus] = useState<{ problems: { name: SettingName; kind: Problem }[]; saved: boolean }>({ problems: [], saved: false });
+  const [status, setStatus] = useState<{ problems: ProblemItem[]; saved: boolean }>({ problems: [], saved: false });
   const containerRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
@@ -86,21 +93,36 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [isScreen, onBack, onClose]);
 
+  // 결과는 열려 있는 화면이 받는다. 닫았다가 다시 열었으면 새로 연 화면이 받는다 (#521)
+  useEffect(() => {
+    const report: ReportResult = (names, result) =>
+      setStatus((prev) => {
+        if (result === 'saved') return { ...prev, saved: true };
+        const others = withoutNames(prev.problems, names).map((problem) =>
+          // 다시 읽었으면 전에 확인하지 못한 항목도 함께 맞춰졌다
+          result === 'rechecked' && problem.kind === 'unconfirmed' ? { ...problem, kind: result } : problem
+        );
+        return { problems: [...others, ...names.map((name) => ({ name, kind: result }))], saved: false };
+      });
+    openPanel.report = report;
+    return () => {
+      if (openPanel.report === report) openPanel.report = null;
+    };
+  }, []);
+
   const save = async (patch: SettingsUpdateRequest) => {
     const names = Object.keys(patch) as SettingName[];
-    const without = (problems: typeof status.problems) => problems.filter(({ name }) => !names.includes(name));
-    setStatus((prev) => (without(prev.problems).length < prev.problems.length ? { problems: without(prev.problems), saved: false } : prev));
+    setStatus((prev) => {
+      const problems = withoutNames(prev.problems, names);
+      return problems.length < prev.problems.length ? { problems, saved: false } : prev;
+    });
     const result: SaveResult = await dispatch(saveSettingsQuietly(patch)).unwrap();
     // 같은 항목을 또 바꿨으면 마지막 요청의 결과만 알린다
     if (result === 'superseded' || result === 'blocked') return;
-    setStatus((prev) => {
-      if (result === 'saved') return { ...prev, saved: true };
-      const others = without(prev.problems).map((problem) =>
-        // 다시 읽었으면 전에 확인하지 못한 항목도 함께 맞춰졌다
-        result === 'rechecked' && problem.kind === 'unconfirmed' ? { ...problem, kind: result } : problem
-      );
-      return { problems: [...others, ...names.map((name) => ({ name, kind: result }))], saved: false };
-    });
+    if (openPanel.report) return openPanel.report(names, result);
+    // 설정 화면을 떠났으면 화면 알림으로 (D-149, #521)
+    const notice = noticeOfSaveResult(result);
+    if (notice) dispatch(notice);
   };
 
   const head = (

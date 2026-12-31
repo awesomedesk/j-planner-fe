@@ -191,7 +191,7 @@ const runSave = async (
 
 /**
  * 설정 읽기. 저장을 기다리거나 결과를 모르는 항목, 읽는 동안 바꾸거나 저장이 끝난 항목은 지금 값을 둔다 —
- * 응답이 저장 전의 값일 수 있다 (#516). 읽는 동안 계정이 바뀌었거나 둘러보기를 드나들었으면 응답을 버린다
+ * 응답이 저장 전의 값일 수 있다 (#516). 남은 저장이 없을 때 시작한 읽기는 새로고침처럼 모두 읽은 값으로 (#521). 읽는 동안 계정이 바뀌었거나 둘러보기를 드나들었으면 응답을 버린다
  */
 export const fetchSettings = createAsyncThunk<Settings, void, { state: SaveState; rejectValue: string }>(
   'settings/fetch',
@@ -199,14 +199,23 @@ export const fetchSettings = createAsyncThunk<Settings, void, { state: SaveState
     const isDemo = isRequestIntercepted();
     const account = accountOf(getState);
     const isStale = () => isRequestIntercepted() !== isDemo || accountOf(getState) !== account;
-    const { latest, confirmed } = queueOf(getState);
+    const queue = queueOf(getState);
+    const { latest, confirmed, lost } = queue;
+    const isIdleAtStart = !queue.tail && !queue.recheck;
+    const versionAtStart = queue.version;
     const savingAtStart = new Set(confirmed.keys());
     const latestAtStart = new Map(latest);
     try {
       const value = { ...DEFAULT_SETTINGS, ...(await settingsApi.get()) };
       if (isStale()) return rejectWithValue('');
       const current = getState().settings.value;
-      const kept = isDemo
+      // 남은 저장 없이 시작해 그대로 끝난 읽기는 새로고침과 같다 → 저장 여부를 모르던 항목도 읽은 값으로 (#521)
+      const isLikeReload = isIdleAtStart && queue.version === versionAtStart;
+      if (isLikeReload && !isDemo) {
+        confirmed.clear();
+        lost.clear();
+      }
+      const kept = isDemo || isLikeReload
         ? []
         : keysOf(current).filter((key) => savingAtStart.has(key) || confirmed.has(key) || latest.get(key) !== latestAtStart.get(key));
       const next: Settings = { ...value, ...pick(current, kept) };
@@ -222,12 +231,19 @@ export const fetchSettings = createAsyncThunk<Settings, void, { state: SaveState
   }
 );
 
+/** 저장됐다고 할 수 없는 결과를 화면 알림으로 (사이드바, 달력 설정 화면을 떠난 뒤 #521) */
+export const noticeOfSaveResult = (result: SaveResult) => {
+  if (result === 'failed') return showNotice(SETTINGS_SAVE_FAILED, 'error');
+  if (result === 'unconfirmed') return showNotice(SETTINGS_UNCONFIRMED, 'error');
+  if (result === 'rechecked') return showNotice(SETTINGS_RECHECKED, 'info');
+  return null;
+};
+
 /** 설정 바꾸기 (사이드바 등): 실패하면 알림으로 안내. 둘러보기는 막힘 안내만 (D-093) */
 export const saveSettings = createAsyncThunk<void, SettingsUpdateRequest, ThunkApi>('settings/save', async (patch, api) => {
   const result = await runSave(patch, api);
-  if (result === 'failed') api.dispatch(showNotice(SETTINGS_SAVE_FAILED, 'error'));
-  if (result === 'unconfirmed') api.dispatch(showNotice(SETTINGS_UNCONFIRMED, 'error'));
-  if (result === 'rechecked') api.dispatch(showNotice(SETTINGS_RECHECKED, 'info'));
+  const notice = noticeOfSaveResult(result);
+  if (notice) api.dispatch(notice);
 });
 
 /** 달력 설정 패널용: 결과를 돌려주고 알림은 띄우지 않는다 (패널 위 안내 줄이 알린다, #396 v1.3) */
