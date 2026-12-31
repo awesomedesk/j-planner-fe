@@ -41,7 +41,7 @@ const setup = async (width = 390) => {
 const mobileHeader = () => screen.getByRole('banner', { name: '모바일 머리' });
 const mobileTitle = () => within(mobileHeader()).getByRole('heading').textContent;
 const pickView = async (user: Awaited<ReturnType<typeof setup>>['user'], label: string) => {
-  await user.click(within(mobileHeader()).getByRole('button', { name: '화면 선택' }));
+  await user.click(within(mobileHeader()).getByRole('button', { name: /^화면 선택: / }));
   await user.click(within(screen.getByRole('listbox', { name: '화면 선택' })).getByRole('option', { name: label }));
 };
 const swipe = (dx: number) => {
@@ -56,7 +56,7 @@ describe('모바일 3일 보기 (US-29, D-025 · MO-20)', () => {
     await pickView(user, '3일');
     expect(store.getState().calendar.viewMode).toBe('THREE_DAY');
     expect(mobileTitle()).toBe('9월 25일 – 27일');
-    expect(within(mobileHeader()).getByRole('button', { name: '화면 선택' })).toHaveTextContent('3일');
+    expect(within(mobileHeader()).getByRole('button', { name: /^화면 선택: / })).toHaveTextContent('3일');
 
     const timetable = screen.getByLabelText('3일 시간표');
     const columns = within(timetable)

@@ -1,0 +1,113 @@
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { CATEGORIES } from '@/test/fixtures';
+import { json, mockApi, problem } from '@/test/mockApi';
+import { renderWithStore } from '@/test/render';
+import { SEED_SCHEDULES } from '@/test/seed';
+import { setViewportWidth } from '@/test/viewport';
+import AboutPage from '@components/public/AboutPage';
+import { fetchCategories } from '@store/slices/categorySlice';
+import { setMobileDayTab, setViewMode } from '@store/slices/calendarSlice';
+import { makeStore } from '@store/store';
+
+import AppShell from './AppShell';
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(2026, 8, 25, 10, 0));
+});
+afterEach(() => vi.useRealTimers());
+
+const setup = async (width: number) => {
+  setViewportWidth(width);
+  mockApi({
+    'GET /schedules': () => json(200, SEED_SCHEDULES),
+    'GET /categories': () => json(200, CATEGORIES),
+    'GET /todos': () => json(200, []),
+    'GET /memos': () => json(200, []),
+    'GET /ddays': () => json(200, []),
+    'GET /dday-marks': () => json(200, []),
+    'GET /diaries': () => json(200, []),
+    'GET /diaries/2026-09-25': () => problem(404, 'NOT_FOUND', '일기가 없어요'),
+  });
+  const store = makeStore();
+  await store.dispatch(fetchCategories());
+  return renderWithStore(<AppShell />, { store });
+};
+
+describe('달력의 역할과 이름 (US-44, #523)', () => {
+  it('부모 표가 없는 columnheader 역할을 쓰지 않고, 월간·주간·일간은 이름이 읽히는 묶음', async () => {
+    const { store } = await setup(1440);
+    expect(screen.getByRole('group', { name: '월간 달력' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader')).not.toBeInTheDocument();
+    act(() => void store.dispatch(setViewMode('WEEK')));
+    expect(screen.getByRole('group', { name: '주간 시간표' })).toBeInTheDocument();
+    act(() => void store.dispatch(setViewMode('DAY')));
+    expect(screen.getByRole('group', { name: '일간 시간표' })).toBeInTheDocument();
+  });
+
+  it('주차 칸은 보이는 숫자 대신 ‘39주차’라는 글자로 읽힌다', async () => {
+    await setup(1440);
+    const text = screen.getByText('39주차');
+    expect(text).toHaveClass('sr-only');
+    expect(text.previousElementSibling).toHaveAttribute('aria-hidden', 'true');
+    expect(text.previousElementSibling).toHaveTextContent('39');
+  });
+
+  it.each([
+    ['목록 보기', 'LIST', 'TIMETABLE'],
+    ['일간 Todo 탭', 'DAY', 'TODO'],
+    ['일간 일기 탭', 'DAY', 'DIARY'],
+  ] as const)('%s: 제목 단계가 h1 다음 h2', async (_name, viewMode, tab) => {
+    const { store } = await setup(390);
+    act(() => {
+      store.dispatch(setViewMode(viewMode));
+      store.dispatch(setMobileDayTab(tab));
+    });
+    const main = within(screen.getByRole('main'));
+    expect((await main.findAllByRole('heading', { level: 2 })).length).toBeGreaterThan(0);
+    expect(main.queryAllByRole('heading', { level: 3 })).toEqual([]);
+  });
+
+  it('소개 화면의 묶음은 모두 제목과 이어져 이름이 있다', () => {
+    renderWithStore(<AboutPage />);
+    expect(screen.getByRole('region', { name: '시간 배치' })).toBeInTheDocument();
+    for (const el of document.querySelectorAll('[aria-labelledby]')) expect(document.getElementById(el.getAttribute('aria-labelledby')!)).not.toBeNull();
+  });
+});
+
+describe('바뀐 기간을 화면 읽기에 한 번 알린다 (US-44, #523)', () => {
+  const regions = () => [...document.querySelectorAll('[aria-live]')].filter((el) => el.textContent);
+  const messages = () => regions().map((el) => el.textContent);
+
+  it('PC: 처음에는 말이 없고, 이전·다음·오늘로 바뀐 기간을 한 곳에서만', async () => {
+    const { user } = await setup(1440);
+    const tools = within(screen.getByRole('banner', { name: '달력 도구' }));
+    expect(messages()).toEqual([]);
+    await user.click(tools.getByRole('button', { name: '다음' }));
+    expect(messages()).toEqual(['2026년 10월']);
+    await user.click(tools.getByRole('button', { name: '이전' }));
+    expect(messages()).toEqual(['2026년 9월']);
+    await user.click(tools.getByRole('button', { name: '다음' }));
+    await user.click(tools.getByRole('button', { name: '오늘' }));
+    expect(messages()).toEqual(['2026년 9월']);
+  });
+
+  it('보기만 바꾸면 말하지 않고, 그 보기에서 옮기면 그 기간을 알린다', async () => {
+    const { user } = await setup(1440);
+    const tools = within(screen.getByRole('banner', { name: '달력 도구' }));
+    await user.click(tools.getByRole('button', { name: '주' }));
+    expect(messages()).toEqual([]);
+    await user.click(tools.getByRole('button', { name: '다음' }));
+    expect(messages()).toEqual(['9월 27일 – 10월 3일']);
+  });
+
+  it('모바일: 밀어서 옮겨도 알린다', async () => {
+    await setup(390);
+    const main = screen.getByRole('main');
+    fireEvent.touchStart(main, { touches: [{ clientX: 200, clientY: 300 }] });
+    fireEvent.touchEnd(main, { changedTouches: [{ clientX: 80, clientY: 300 }] });
+    expect(messages()).toEqual(['2026년 10월']);
+  });
+});

@@ -206,7 +206,7 @@ describe('보기 전환 (PC-01, US-07)', () => {
     act(() => { store.dispatch(setViewMode('WEEK')); });
     const weekly = screen.getByLabelText('주간 시간표');
     expect(within(weekly).getByText('0')).toBeInTheDocument(); // 모바일 눈금은 시만
-    expect(screen.getByRole('button', { name: '화면 선택' })).toHaveTextContent('주간'); // 지금 보기 (D-022)
+    expect(screen.getByRole('button', { name: /^화면 선택: / })).toHaveTextContent('주간'); // 지금 보기 (D-022)
   });
 });
 
@@ -261,7 +261,7 @@ describe('날짜 이동 — 모바일 (US-09, D-022·D-025)', () => {
 
   it('화면 선택: 월간/주간/3일/일간/목록, 모두 고를 수 있다 (US-29)', async () => {
     const { user, store } = await setup(390);
-    await user.click(screen.getByRole('button', { name: '화면 선택' }));
+    await user.click(screen.getByRole('button', { name: /^화면 선택: / }));
     const list = screen.getByRole('listbox', { name: '화면 선택' });
     expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['월간', '주간', '3일', '일간', '목록']);
     for (const option of within(list).getAllByRole('option')) expect(option).not.toHaveAttribute('aria-disabled');

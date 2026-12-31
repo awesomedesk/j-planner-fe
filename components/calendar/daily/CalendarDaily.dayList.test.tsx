@@ -98,7 +98,7 @@ describe('PC 일간 날짜별 일정 목록 (D-131·132)', () => {
     expect(onOpenTodo).toHaveBeenCalledTimes(1);
     expect(check).toBeChecked();
     expect(within(row).getByText('완료')).toBeInTheDocument();
-    const block = within(screen.getByRole('group', { name: /시간표$/ }));
+    const block = within(screen.getByRole('group', { name: /\) 시간표$/ }));
     expect(block.getByRole('checkbox', { name: /자료 정리/ })).toBeChecked();
   });
 
@@ -128,7 +128,7 @@ describe('PC 일간 날짜별 일정 목록 (D-131·132)', () => {
     await waitFor(() => expect(rows()).toHaveLength(4));
     expect(api.calls('GET /schedules')).toHaveLength(2);
     expect(api.calls('GET /todos').length).toBeGreaterThan(todoCalls);
-    expect(within(screen.getByRole('group', { name: /시간표$/ })).getByRole('button', { name: /팀 미팅/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: /\) 시간표$/ })).getByRole('button', { name: /팀 미팅/ })).toBeInTheDocument();
   });
 });
 

@@ -163,9 +163,9 @@ describe('둘러보기와 마지막에 본 화면 (US-27·40, D-093, #443)', () 
     expect(await screen.findByLabelText(label)).toBeInTheDocument();
   };
   const mobileView = async (user: ReturnType<typeof openDemo>['user'], name: string) => {
-    await user.click(await screen.findByRole('button', { name: '화면 선택' }));
+    await user.click(await screen.findByRole('button', { name: /^화면 선택: / }));
     await user.click(within(screen.getByRole('listbox', { name: '화면 선택' })).getByRole('option', { name }));
-    expect(screen.getByRole('button', { name: '화면 선택' })).toHaveTextContent(name);
+    expect(screen.getByRole('button', { name: /^화면 선택: / })).toHaveTextContent(name);
   };
 
   it.each([

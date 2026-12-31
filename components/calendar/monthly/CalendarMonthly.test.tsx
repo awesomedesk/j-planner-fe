@@ -43,7 +43,7 @@ describe('월간 달력 (US-06)', () => {
 
   it('주차 열: ISO 주차 36~40 (CAL-05, D-041)', async () => {
     await setup();
-    for (const week of [36, 37, 38, 39, 40]) expect(screen.getByLabelText(`${week}주차`)).toBeInTheDocument();
+    for (const week of [36, 37, 38, 39, 40]) expect(screen.getByText(`${week}주차`)).toBeInTheDocument();
   });
 
   it('요일 머리글: 일요일 빨강·토요일 파랑', async () => {

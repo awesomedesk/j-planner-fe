@@ -55,7 +55,7 @@ const setup = async (
   return { api, onOpenSchedule, ...view };
 };
 
-const timetable = () => screen.getByRole('group', { name: /시간표$/ });
+const timetable = () => screen.getByRole('group', { name: /\) 시간표$/ });
 const blockBox = (el: HTMLElement) => el.closest('[data-block]') as HTMLElement;
 
 describe('일간 시간표 (US-08, PC-03)', () => {
@@ -336,11 +336,11 @@ describe('모바일 일간 탭 내용 (US-25 연결 지점, D-049)', () => {
     await user.click(within(tabs).getByRole('tab', { name: '메모' }));
     expect(within(tabs).getByRole('tab', { name: '메모' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel', { name: '메모' })).toHaveTextContent('메모 목록');
-    expect(screen.queryByRole('group', { name: /시간표$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: /\) 시간표$/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '종일' })).not.toBeInTheDocument();
     expect(store.getState().calendar.mobileDayTab).toBe('MEMO');
     await user.click(within(tabs).getByRole('tab', { name: '시간표' }));
-    expect(screen.getByRole('group', { name: /시간표$/ })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /\) 시간표$/ })).toBeInTheDocument();
   });
 });
 
