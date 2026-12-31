@@ -34,8 +34,15 @@ const BANNED: [string, RegExp][] = [
   ['href에 일정 url을 바로 (safeHttpUrl 거치기)', /href=\{[^}]*\.url\}/],
 ];
 
-/** localStorage 예외는 이 파일 하나: '마지막에 본 화면'은 서버에 없고 브라우저에만 기억한다 (D-029, 08 §9 · #432 FE 검토 ③) */
-const LOCAL_STORAGE_ALLOWED = 'utils/storage/lastViewStorage.ts';
+/**
+ * localStorage 예외와 쓰는 횟수. 이 두 파일뿐이다
+ * - '마지막에 본 화면'은 서버에 없고 브라우저에만 기억한다 (D-029, 08 §9 · #432 FE 검토 ③)
+ * - 공지 띠를 닫은 기억: 공지 식별값과 닫은 시각만 (D-142, #510)
+ */
+const LOCAL_STORAGE_ALLOWED: Record<string, number> = {
+  'utils/storage/lastViewStorage.ts': 3,
+  'utils/storage/noticeCloseStorage.ts': 2,
+};
 
 describe('정적 금지 검사 — HTML 주입·문자열 코드 실행·localStorage (#417 US-44 A05 · PO 결정 3)', () => {
   it('검사할 파일이 있다', () => {
@@ -44,7 +51,7 @@ describe('정적 금지 검사 — HTML 주입·문자열 코드 실행·localSt
 
   it.each(BANNED)('%s 를 쓰는 화면 코드가 없다', (name, pattern) => {
     const hits = sources()
-      .filter((file) => !(name === 'localStorage' && relative(root, file) === LOCAL_STORAGE_ALLOWED))
+      .filter((file) => !(name === 'localStorage' && relative(root, file) in LOCAL_STORAGE_ALLOWED))
       .filter((file) => pattern.test(readFileSync(file, 'utf8')));
     expect(hits.map((file) => relative(root, file))).toEqual([]);
   });
@@ -59,10 +66,10 @@ describe('브라우저 묶음에 들어가는 공개 변수 (#417 US-44 A02 · P
   });
 });
 
-describe('localStorage 예외 (D-029)', () => {
-  it('예외 파일 하나만 쓰고, 그 파일은 읽기·쓰기·지우기를 try로 감싼다', () => {
-    const text = readFileSync(join(root, LOCAL_STORAGE_ALLOWED), 'utf8');
-    expect(text.match(/localStorage\.(get|set|remove)Item/g)).toHaveLength(3);
-    expect(text.match(/try \{/g)).toHaveLength(3);
+describe('localStorage 예외 (D-029, D-142)', () => {
+  it.each(Object.entries(LOCAL_STORAGE_ALLOWED))('%s 는 읽기·쓰기·지우기를 모두 try로 감싼다', (file, count) => {
+    const text = readFileSync(join(root, file), 'utf8');
+    expect(text.match(/localStorage\.(get|set|remove)Item/g)).toHaveLength(count);
+    expect(text.match(/try \{/g)).toHaveLength(count);
   });
 });

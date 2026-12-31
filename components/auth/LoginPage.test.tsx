@@ -75,7 +75,7 @@ describe('로그인 화면 /login (US-34, D-072)', () => {
       const { user } = openLogin();
       await user.click(await screen.findByRole('button', { name }));
       expect(await screen.findByRole('status')).toHaveTextContent('준비 중이에요');
-      expect(api.all().map((r) => r.key)).toEqual(['GET /auth/csrf', 'GET /me']);
+      expect(api.all().map((r) => r.key).filter((key) => key !== 'GET /notice.json')).toEqual(['GET /auth/csrf', 'GET /me']); // 공지 파일은 화면을 열 때 받는다 (#510)
       expect(goTo).not.toHaveBeenCalled();
     }
   );

@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import NoticeCenter from '@components/notice/NoticeCenter';
 import { json, mockApi } from '@/test/mockApi';
+import { siteNotice } from '@/test/siteNotice';
 import { renderWithStore } from '@/test/render';
 import { checkSession } from '@store/slices/authSlice';
+import { loadSiteNotice } from '@store/slices/siteNoticeSlice';
 import { makeStore } from '@store/store';
 import { goTo } from '@utils/navigation';
 import { LAST_VIEW_KEY } from '@utils/storage/lastViewStorage';
@@ -307,5 +309,29 @@ describe('모바일 ≡ 메뉴 (MO-02 · D-109: 계정 기능은 "설정 및 계
     expect(onOpenSettings).toHaveBeenCalled();
     await user.click(within(menu).getByRole('button', { name: '메뉴 닫기' }));
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('설정 및 계정의 공지 링크 (D-142 · v1.10, #510)', () => {
+  const openWith = async (notice: ReturnType<typeof siteNotice> | null) => {
+    const store = signedInStore();
+    store.dispatch(loadSiteNotice.fulfilled(notice, 'test'));
+    const { user } = renderWithStore(<AccountMenuButton />, { store });
+    await user.click(screen.getByRole('button', { name: TRIGGER }));
+    return within(screen.getByRole('navigation', { name: '약관과 문의' }));
+  };
+
+  it('공지가 있을 때만 약관 링크 줄 맨 앞에 공지', async () => {
+    const links = await openWith(siteNotice({ startsAt: 0, endsAt: null }));
+    expect(links.getAllByRole('link')[0]).toHaveTextContent('공지');
+    expect(links.getByRole('link', { name: '공지' })).toHaveAttribute('href', '/notice');
+  });
+
+  it('공지가 없거나 게시 기간이 아니면 링크도 없다', async () => {
+    expect((await openWith(null)).queryByRole('link', { name: '공지' })).not.toBeInTheDocument();
+  });
+
+  it('게시가 끝난 공지는 링크도 없다', async () => {
+    expect((await openWith(siteNotice({ startsAt: 0, endsAt: 1 }))).queryByRole('link', { name: '공지' })).not.toBeInTheDocument();
   });
 });

@@ -169,3 +169,23 @@ describe('429 대기 시간 (US-34, D-072)', () => {
     expect(error).toMatchObject({ status: 429, retryAfterSeconds: 28 });
   });
 });
+
+describe('점검 중 503의 끝나는 시각 (D-142, #510)', () => {
+  const fail = async (retryAfter: string) => {
+    mockApi({ 'GET /me': () => ({ ...problem(503, 'MAINTENANCE', '점검 중'), headers: { 'Retry-After': retryAfter } }) });
+    return apiClient.get('/me').catch((e) => e) as Promise<ApiError>;
+  };
+
+  it('Retry-After가 GMT 날짜면 retryAt(ms)으로 주고, 대기 초는 비운다', async () => {
+    const error = await fail('Mon, 04 Jan 2027 21:00:00 GMT');
+    expect(error).toMatchObject({ code: 'MAINTENANCE', retryAt: Date.UTC(2027, 0, 4, 21) });
+    expect(error.retryAfterSeconds).toBeUndefined();
+  });
+
+  it('초·다른 날짜 형식·없는 날짜는 retryAt이 없다', async () => {
+    for (const value of ['60', '2027-01-04', 'Mon, 04 Jan 2027 21:00:00 +0900', 'Mon, 99 Jan 2027 21:00:00 GMT']) {
+      expect((await fail(value)).retryAt, value).toBeUndefined();
+    }
+    expect((await fail('60')).retryAfterSeconds).toBe(60);
+  });
+});

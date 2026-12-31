@@ -1,12 +1,12 @@
 import { act, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { json, mockApi } from '@/test/mockApi';
+import { json, mockApi, problem } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
 import { showNotice } from '@store/slices/noticeSlice';
 
 import NoticeCenter from './NoticeCenter';
-import ServerStatusCheck, { SERVER_UNREACHABLE_MESSAGE } from './ServerStatusCheck';
+import ServerStatusCheck, { SERVER_MAINTENANCE_MESSAGE, SERVER_UNREACHABLE_MESSAGE } from './ServerStatusCheck';
 
 const App = () => (
   <>
@@ -15,6 +15,9 @@ const App = () => (
     <main>달력</main>
   </>
 );
+
+beforeEach(() => window.history.replaceState(null, '', '/login'));
+afterEach(() => window.history.replaceState(null, '', '/'));
 
 describe('서버 상태 확인 (US-03)', () => {
   it('앱을 열 때 GET /health 를 한 번 부르고, 정상이면 안내가 없다', async () => {
@@ -35,6 +38,22 @@ describe('서버 상태 확인 (US-03)', () => {
     mockApi({ 'GET /health': () => json(503, { status: 'DOWN' }) });
     renderWithStore(<App />);
     expect(await screen.findByRole('alert')).toHaveTextContent(SERVER_UNREACHABLE_MESSAGE);
+  });
+
+  it('점검 중(503 MAINTENANCE)이면 점검 안내 (D-142, #510)', async () => {
+    mockApi({ 'GET /health': () => problem(503, 'MAINTENANCE', '점검 중') });
+    renderWithStore(<App />);
+    expect(SERVER_MAINTENANCE_MESSAGE).toBe('지금은 점검 중이에요.');
+    expect(await screen.findByRole('alert')).toHaveTextContent(SERVER_MAINTENANCE_MESSAGE);
+  });
+
+  it.each(['/', '/me'])('%s 는 화면이 직접 연결 안내를 하므로 따로 확인하지 않는다 (v1.10, #510)', async (path) => {
+    window.history.replaceState(null, '', path);
+    const api = mockApi({ 'GET /health': () => json(503) });
+    renderWithStore(<App />);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(api.all()).toHaveLength(0);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
 

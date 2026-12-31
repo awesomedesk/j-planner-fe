@@ -58,7 +58,7 @@ describe('로그인해야 앱 화면 (US-34, D-072)', () => {
       'GET /me': () => json(200, ME),
     });
     const { user } = openApp();
-    expect(await screen.findByText('서버에 연결할 수 없어요. 잠시 후 다시 시도하세요.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '서버에 연결할 수 없어요' })).toBeInTheDocument();
     expect(goTo).not.toHaveBeenCalled();
     up = true;
     await user.click(screen.getByRole('button', { name: '다시 시도' }));
