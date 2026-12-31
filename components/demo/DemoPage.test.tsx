@@ -1,11 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import AppDataLoader from '@components/app/AppDataLoader';
+import AppShell from '@components/layouts/app/AppShell';
 import NoticeCenter from '@components/notice/NoticeCenter';
 import { json, mockApi } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
 import { resetViewport, setViewportWidth } from '@/test/viewport';
+import { DEFAULT_SETTINGS } from '@store/slices/settingsSlice';
 import { apiClient } from '@utils/api';
+import { LAST_VIEW_KEY } from '@utils/storage/lastViewStorage';
 
 import DemoPage from './DemoPage';
 
@@ -138,5 +142,84 @@ describe('둘러보기의 ⚙ 설정 및 계정 (D-109 · D-093 실계정 메뉴
     expect(within(menu).queryByRole('button', { name: '로그아웃' })).not.toBeInTheDocument();
     expect(within(menu).queryByText(/@/)).not.toBeInTheDocument();
     expect(api.all()).toHaveLength(0);
+  });
+});
+
+describe('둘러보기와 마지막에 본 화면 (US-27·40, D-093, #443)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  /** jp.lastView를 읽고 쓰고 지운 일 */
+  const watchStorage = () => {
+    const spies = (['getItem', 'setItem', 'removeItem'] as const).map((method) => vi.spyOn(Storage.prototype, method));
+    return () => {
+      const touched = spies.flatMap((spy) => spy.mock.calls.filter(([key]) => key === LAST_VIEW_KEY).map(() => spy.getMockName()));
+      spies.forEach((spy) => spy.mockRestore());
+      return touched;
+    };
+  };
+  const pcView = async (user: ReturnType<typeof openDemo>['user'], name: string, label: string) => {
+    const header = await screen.findByRole('banner', { name: '달력 도구' });
+    await user.click(within(header).getByRole('button', { name }));
+    expect(await screen.findByLabelText(label)).toBeInTheDocument();
+  };
+  const mobileView = async (user: ReturnType<typeof openDemo>['user'], name: string) => {
+    await user.click(await screen.findByRole('button', { name: '화면 선택' }));
+    await user.click(within(screen.getByRole('listbox', { name: '화면 선택' })).getByRole('option', { name }));
+    expect(screen.getByRole('button', { name: '화면 선택' })).toHaveTextContent(name);
+  };
+
+  it.each([
+    ['빈 저장소', null],
+    ['회원이 남긴 값', 'LIST'],
+  ])('PC에서 보기를 바꿔도 읽거나 쓰거나 지우지 않는다: %s', async (_, saved) => {
+    if (saved) localStorage.setItem(LAST_VIEW_KEY, saved);
+    const touched = watchStorage();
+    realServer();
+    const { user } = openDemo();
+    expect(await screen.findByLabelText('월간 달력')).toBeInTheDocument(); // 남은 값이 아니라 늘 월간으로 시작
+    await pcView(user, '주', '주간 시간표');
+    await pcView(user, '일', '일간 시간표');
+    expect(touched()).toEqual([]);
+    expect(localStorage.getItem(LAST_VIEW_KEY)).toBe(saved);
+  });
+
+  it.each([
+    ['빈 저장소', null],
+    ['회원이 남긴 값', 'DAY'],
+  ])('모바일에서 3일·목록으로 바꿔도 그대로: %s', async (_, saved) => {
+    setViewportWidth(390);
+    if (saved) localStorage.setItem(LAST_VIEW_KEY, saved);
+    const touched = watchStorage();
+    realServer();
+    const { user } = openDemo();
+    await mobileView(user, '3일');
+    await mobileView(user, '목록');
+    expect(touched()).toEqual([]);
+    expect(localStorage.getItem(LAST_VIEW_KEY)).toBe(saved);
+  });
+
+  it('둘러보기를 떠난 뒤 회원 달력은 남은 값으로 시작하고, 바꾼 보기를 기억한다', async () => {
+    localStorage.setItem(LAST_VIEW_KEY, 'WEEK');
+    realServer();
+    const demo = openDemo();
+    await pcView(demo.user, '일', '일간 시간표');
+    demo.unmount();
+    await Promise.resolve();
+
+    mockApi({
+      'GET /settings': () => json(200, { ...DEFAULT_SETTINGS, startView: 'LAST' }),
+      'GET /categories': () => json(200, []),
+      'GET /schedules': () => json(200, []),
+      'GET /todos': () => json(200, []),
+      'GET /memos': () => json(200, []),
+    });
+    const member = renderWithStore(
+      <AppDataLoader>
+        <AppShell />
+      </AppDataLoader>
+    );
+    expect(await screen.findByLabelText('주간 시간표')).toBeInTheDocument();
+    await pcView(member.user, '월', '월간 달력');
+    expect(localStorage.getItem(LAST_VIEW_KEY)).toBe('MONTH');
   });
 });
