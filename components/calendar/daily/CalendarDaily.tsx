@@ -23,6 +23,7 @@ import DraftBlock from '../common/DraftBlock';
 import HourLabels from '../common/HourLabels';
 import NowLine from '../common/NowLine';
 import TimetableBlock from '../common/TimetableBlock';
+import TimetableScrollArea from '../common/TimetableScrollArea';
 import TimetableTodoBlock from '../common/TimetableTodoBlock';
 
 import DayListPanel from './DayListPanel';
@@ -231,11 +232,9 @@ export default function CalendarDaily({ variant, onOpenSchedule, onOpenTodo = NO
 
         {/* 시간표 */}
         <div className="relative flex min-h-0 flex-1 flex-col">
-        <div
+        <TimetableScrollArea
           ref={scrollRef}
-          data-testid="timetable-scroll"
           onScroll={handleScroll}
-          className="min-h-0 flex-1 overflow-y-auto pt-2"
           style={visibleDraft && coverBottom ? { paddingBottom: coverBottom } : isMobile && timetableNotice ? { paddingBottom: MOBILE_NOTICE_SPACE } : undefined}
         >
           <div className="relative grid" style={{ ...gridColumns, height: hourLabels.length * size.hourHeight }}>
@@ -284,7 +283,7 @@ export default function CalendarDaily({ variant, onOpenSchedule, onOpenTodo = NO
               {nowMinutes !== null && <NowLine minutes={nowMinutes} hourHeight={size.hourHeight} now={now} />}
             </div>
           </div>
-        </div>
+        </TimetableScrollArea>
         {timetableNotice}
         </div>
       </div>

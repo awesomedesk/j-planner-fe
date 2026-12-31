@@ -18,6 +18,7 @@ import DraftBlock from '../common/DraftBlock';
 import HourLabels from '../common/HourLabels';
 import NowLine from '../common/NowLine';
 import TimetableBlock from '../common/TimetableBlock';
+import TimetableScrollArea from '../common/TimetableScrollArea';
 import TimetableTodoBlock from '../common/TimetableTodoBlock';
 import { useRevealDraft, useTimetableQuickAdd, type TimetableSlot } from '../hooks/useQuickAddSlot';
 import { useDdayMarks } from '../hooks/useDdayMarks';
@@ -205,11 +206,9 @@ export default function CalendarWeekly({ variant, span = 'week', onOpenSchedule,
       />
 
       {/* 시간표 */}
-      <div
+      <TimetableScrollArea
         ref={scrollRef}
-        data-testid="timetable-scroll"
         onScroll={handleScroll}
-        className="min-h-0 flex-1 overflow-y-auto pt-2"
         style={weekDraft && coverBottom ? { paddingBottom: coverBottom } : undefined}
       >
         <div className="relative grid" style={{ ...gridColumns, height: hourLabels.length * size.hourHeight }}>
@@ -260,7 +259,7 @@ export default function CalendarWeekly({ variant, span = 'week', onOpenSchedule,
             </div>
           ))}
         </div>
-      </div>
+      </TimetableScrollArea>
     </div>
   );
 }
