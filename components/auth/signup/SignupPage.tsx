@@ -280,7 +280,7 @@ function MailSent({ email, onRestart }: { email: string; onRestart: () => void }
     <>
       <AuthHeading>메일을 확인해 주세요</AuthHeading>
       <AuthText>
-        <b className="font-semibold break-all">{email}</b>로 인증 메일을 보냈어요. 24시간 안에 메일의 링크를 눌러 주세요.
+        <b className="font-semibold break-all">{email}</b>로 인증 메일을 보냈어요. 24시간 안에 메일의 링크를 열고 [인증 끝내기]를 눌러 주세요.
       </AuthText>
 
       {email && (
