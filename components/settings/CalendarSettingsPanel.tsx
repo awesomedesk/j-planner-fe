@@ -6,7 +6,7 @@ import type { Settings, SettingsUpdateRequest } from '@/types/api';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import Icon from '@components/icons/LineIcon';
 import SidebarItemsEditor from '@components/sidebar/SidebarItemsEditor';
-import { saveSettingsQuietly, selectSettings, type SaveResult } from '@store/slices/settingsSlice';
+import { saveSettingsQuietly, selectSettings, SETTINGS_RECHECKED, SETTINGS_UNCONFIRMED, type SaveResult } from '@store/slices/settingsSlice';
 import { isRequestIntercepted } from '@utils/api';
 import { useFocusTrap } from '@utils/hooks/useFocusTrap';
 import { COLOR_THEMES, type ColorThemeCode } from '@utils/theme/theme_color';
@@ -36,6 +36,14 @@ const SETTING_LABEL: Record<keyof SettingsUpdateRequest, string> = {
 };
 type SettingName = keyof SettingsUpdateRequest;
 
+/** 항목 이름을 붙여 남기는 안내 (D-149) */
+type Problem = Extract<SaveResult, 'failed' | 'unconfirmed' | 'rechecked'>;
+const PROBLEM_TEXT: Record<Problem, string> = {
+  failed: '저장하지 못해 이전 값으로 되돌렸어요. 다시 바꿔 주세요.',
+  unconfirmed: SETTINGS_UNCONFIRMED,
+  rechecked: SETTINGS_RECHECKED,
+};
+
 /** 스위치 모양 (시안 calendar-settings, #504): 46×28 막대 + 22px 손잡이. 꺼짐·켜짐을 색과 손잡이 자리로 함께 알린다 */
 const SWITCH_CLASS =
   "relative h-7 w-[46px] shrink-0 cursor-pointer appearance-none rounded-full border border-tp-muted bg-tp-line transition-colors checked:border-tp-primary checked:bg-tp-primary " +
@@ -47,14 +55,13 @@ const COLOR_THEME_LABEL: Record<ColorThemeCode, string> = { GREEN: '녹색', BRO
  * CalendarSettingsPanel - 달력 설정 (US-26·27, #396 승인 3dbb81f · 규칙 v1.3·1.3.1)
  * 머리 ‹ 설정 및 계정으로 · 제목(열면 초점) · × 닫기(PC·태블릿만) → 안내 '바꾸면 바로 저장되고 달력에 적용돼요.' + 결과 줄
  * 항목: 주 시작 요일 · 주차 표시 · 처음 화면 · 시간 표시 · 시간표 칸(눈금선) · 다크 모드 · 색 테마 · 사이드바 섹션(섹션 편집과 같은 행) · 카테고리 관리 ›
- * 바꾸면 그 항목만 바로 저장(SET-05), 실패하면 값이 되돌아가고 결과 줄에 항목 이름과 함께 알린다. 둘러보기는 바꿀 수 없다고 안내하고(#443) 누르면 가입 안내(allowWrite)만
+ * 바꾸면 그 항목만 바로 저장(SET-05), 거절되면 값이 되돌아가고, 응답이 없으면 다시 읽어 결과 줄에 항목 이름과 함께 알린다 (D-149). 둘러보기는 바꿀 수 없다고 안내하고(#443) 누르면 가입 안내(allowWrite)만
  */
 export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpenCategories }: CalendarSettingsPanelProps) {
   const dispatch = useAppDispatch();
   const settings = useAppSelector(selectSettings);
-  // 실패한 항목은 그 항목을 다시 바꿀 때까지 남긴다. 다른 항목의 '저장했어요.'가 덮지 않는다 (D-149, #463)
-  const [status, setStatus] = useState<{ failed: SettingName[]; saved: boolean }>({ failed: [], saved: false });
-  const hasFailed = status.failed.length > 0;
+  // 저장되지 않았거나 확인이 필요한 항목은 다시 바꿀 때까지 남긴다. 다른 항목의 '저장했어요.'가 덮지 않는다 (D-149, #463)
+  const [status, setStatus] = useState<{ problems: { name: SettingName; kind: Problem }[]; saved: boolean }>({ problems: [], saved: false });
   const containerRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
@@ -81,12 +88,19 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
 
   const save = async (patch: SettingsUpdateRequest) => {
     const names = Object.keys(patch) as SettingName[];
-    const without = (failed: SettingName[]) => failed.filter((name) => !names.includes(name));
-    setStatus((prev) => (names.some((name) => prev.failed.includes(name)) ? { failed: without(prev.failed), saved: false } : prev));
+    const without = (problems: typeof status.problems) => problems.filter(({ name }) => !names.includes(name));
+    setStatus((prev) => (without(prev.problems).length < prev.problems.length ? { problems: without(prev.problems), saved: false } : prev));
     const result: SaveResult = await dispatch(saveSettingsQuietly(patch)).unwrap();
     // 같은 항목을 또 바꿨으면 마지막 요청의 결과만 알린다
     if (result === 'superseded' || result === 'blocked') return;
-    setStatus((prev) => (result === 'failed' ? { failed: [...without(prev.failed), ...names], saved: false } : { ...prev, saved: true }));
+    setStatus((prev) => {
+      if (result === 'saved') return { ...prev, saved: true };
+      const others = without(prev.problems).map((problem) =>
+        // 다시 읽었으면 전에 확인하지 못한 항목도 함께 맞춰졌다
+        result === 'rechecked' && problem.kind === 'unconfirmed' ? { ...problem, kind: result } : problem
+      );
+      return { problems: [...others, ...names.map((name) => ({ name, kind: result }))], saved: false };
+    });
   };
 
   const head = (
@@ -111,11 +125,18 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
         <p className="text-[13px] text-tp-muted">
           {isRequestIntercepted() ? '둘러보기에서는 달력 설정을 바꿀 수 없어요.' : '바꾸면 바로 저장되고 달력에 적용돼요.'}
         </p>
-        <p role="status" aria-live="polite" className={`text-[13px] font-semibold empty:hidden ${hasFailed ? 'text-danger' : 'text-tp-primary'}`}>
-          {hasFailed
-            ? `${status.failed.map((name) => SETTING_LABEL[name]).join(', ')}: 저장하지 못해 이전 값으로 되돌렸어요. 다시 바꿔 주세요.`
-            : status.saved && '저장했어요.'}
-        </p>
+        <div role="status" aria-live="polite" className="flex flex-col gap-1 text-[13px] font-semibold text-tp-primary empty:hidden">
+          {status.problems.length === 0 && status.saved && '저장했어요.'}
+          {(Object.keys(PROBLEM_TEXT) as Problem[]).map((kind) => {
+            const names = status.problems.filter((problem) => problem.kind === kind).map(({ name }) => SETTING_LABEL[name]);
+            if (names.length === 0) return null;
+            return (
+              <p key={kind} className={kind === 'rechecked' ? undefined : 'text-danger'}>
+                {`${names.join(', ')}: ${PROBLEM_TEXT[kind]}`}
+              </p>
+            );
+          })}
+        </div>
       </div>
       <Choices
         legend="주 시작 요일"

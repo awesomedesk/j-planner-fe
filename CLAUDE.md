@@ -191,9 +191,10 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
 - **Calendar settings (US-26·27, #396 3dbb81f)**: `components/settings/CalendarSettingsPanel` (panel = PC sidebar place / tablet overlay with
   `calendar-settings-backdrop`, screen = mobile full screen). Opened via `CalendarSettingsContext.open(entry)` from the account menu row
   '달력 설정 ›' (`data-calendar-settings-entry`); × / Esc → ⚙ focus, ‹ → PC menu reopens (`menuReopenKey`) / mobile account screen
-  (`focusCalendarSettings`) with focus on that row. Each change → `saveSettingsQuietly` (result 'saved'|'failed'|'blocked'|'superseded', panel status line,
+  (`focusCalendarSettings`) with focus on that row. Each change → `saveSettingsQuietly` (`SaveResult`, panel status line,
   no notice; a failure names the item and stays until that item is changed again). All settings PATCHes go through one queue, one at a time in order;
-  failure → last saved value, an item changed again meanwhile = 'superseded' (D-149, #463). `themeSlice` follows settings darkMode/colorTheme. Start view: `AppDataLoader` → `resolveStartView`; LAST = `utils/storage/
+  failure → last saved value, an item changed again meanwhile = 'superseded'. No reply (timeout · network · 502/504) → never resent, chosen value kept, one `GET /settings` when the
+  queue is empty fixes only those items ('rechecked', never called saved; a change meanwhile discards it and reads again after), read failed → 'unconfirmed'; account change / demo → dropped (D-149, #463). `themeSlice` follows settings darkMode/colorTheme. Start view: `AppDataLoader` → `resolveStartView`; LAST = `utils/storage/
   lastViewStorage` (localStorage; the only other user is `noticeCloseStorage`, both static-ban exceptions), AppShell saves each view change, `/demo` never touches it (D-093, #443), withdrawal success clears it (`clearLastView`, #486; logout keeps it). Week start = `selectWeekStartDay`
   (month grid + headers, week, list, mini calendar, header title, weekly Todo range). Narrow rows (#443): titles keep `basis-[5em]` and the tail (tag/time/place) wraps below; 12H time stays on one line below 768 (`max-tablet:`); a linked row in the date sheet uses a container query (`NARROW_LINKED_ROW`) to move the link up to the time line when narrow. Every mobile scroll area under the + button keeps `pb-24 scroll-pb-24` (list, day tabs, month dots #483); the small date sheet keeps `pr-[60px]` instead, and the mobile header row grows with a wrapped title (#443).
   12H: `formatTimeOfDay`/`formatHourLabel` +

@@ -1,15 +1,16 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
-import type { Settings, SettingsUpdateRequest } from '@/types/api';
+import type { Me, Settings, SettingsUpdateRequest } from '@/types/api';
 
-import { settingsApi, toErrorMessage } from '@utils/api';
+import { isApiError, isRequestIntercepted, settingsApi, toErrorMessage } from '@utils/api';
 import { allowWrite } from '@utils/api/demo/demoBackend';
 
 import { showNotice } from './noticeSlice';
 
 /**
  * 설정 (08 §9 `/settings`, D-024·029). 사이드바 순서·표시·열림(US-19~21)과 달력 설정(US-26)이 같이 쓴다.
- * 바꾸면 화면에 먼저 반영하고 바뀐 항목만 PATCH, 실패하면 그 항목만 마지막에 저장된 값으로 되돌린다 (SET-05).
+ * 바꾸면 화면에 먼저 반영하고 바뀐 항목만 PATCH, 거절되면 그 항목만 마지막에 저장된 값으로 되돌린다 (SET-05).
+ * 응답을 못 받으면 줄이 빈 뒤 한 번 다시 읽는다 (D-149).
  */
 
 /** 서버 기본값과 같다 (08 §9 표) */
@@ -41,6 +42,8 @@ const initialState: SettingsState = { value: DEFAULT_SETTINGS, status: 'idle' };
 
 type SettingsKey = keyof Settings;
 const keysOf = (patch: SettingsUpdateRequest) => Object.keys(patch) as SettingsKey[];
+const pick = (settings: Settings, keys: SettingsKey[]): SettingsUpdateRequest =>
+  Object.fromEntries(keys.map((key) => [key, settings[key]])) as SettingsUpdateRequest;
 
 export const fetchSettings = createAsyncThunk<Settings, void, { rejectValue: string }>(
   'settings/fetch',
@@ -55,30 +58,82 @@ export const fetchSettings = createAsyncThunk<Settings, void, { rejectValue: str
   }
 );
 
-/** superseded = 답을 받기 전에 같은 항목을 또 바꿈. 화면과 안내는 뒤 요청이 맡는다 (#463) */
-export type SaveResult = 'saved' | 'failed' | 'blocked' | 'superseded';
+/**
+ * 저장 결과 (#463, D-149)
+ * - superseded: 답을 받기 전에 같은 항목을 또 바꿈(뒤 요청이 화면·안내를 맡음), 또는 계정이 바뀌거나 둘러보기로 가서 버림
+ * - rechecked: 응답을 못 받아 설정을 다시 읽음. 읽은 시점의 값일 뿐이라 저장됐다고 하지 않는다
+ * - unconfirmed: 다시 읽기도 실패해 저장 여부를 모름
+ */
+export type SaveResult = 'saved' | 'failed' | 'blocked' | 'superseded' | 'rechecked' | 'unconfirmed';
 
-type ThunkApi = { state: { settings: SettingsState } };
-type GetState = () => { settings: SettingsState };
+export const SETTINGS_UNCONFIRMED = '저장 여부를 확인하지 못했어요. 새로고침해서 확인해 주세요.';
+export const SETTINGS_RECHECKED = '응답이 없어 설정을 다시 불러왔어요. 불러온 때의 값이라 새로고침하면 달라질 수 있어요.';
+
+/** auth는 계정이 바뀌었는지 볼 때만 쓴다 (settings만 있는 store에서도 쓸 수 있게 선택) */
+type SaveState = { settings: SettingsState; auth?: { me: Me | null } };
+type ThunkApi = { state: SaveState };
+type GetState = () => SaveState;
 
 /** 저장 대기열 (D-149, #463). 설정 PATCH는 항목과 상관없이 바꾼 순서대로 한 번에 하나만 보낸다 */
 interface SaveQueue {
+  account: string | undefined;
   /** 맨 뒤 요청이 끝나는 때. 비어 있으면 null */
   tail: Promise<void> | null;
-  /** 답을 기다리는 항목: 마지막에 저장된 값과 가장 최근 변경 */
-  waiting: Map<SettingsKey, { saved: unknown; latest: symbol }>;
+  /** 바꿀 때마다 1씩. 다시 읽는 동안 새 변경이 있었는지 본다 */
+  version: number;
+  latest: Map<SettingsKey, symbol>;
+  /** 답을 기다리거나 저장 여부를 모르는 항목의, 마지막으로 저장이 확인된 값 */
+  confirmed: Map<SettingsKey, unknown>;
+  /** 응답을 못 받아 저장 여부를 모르는 항목 */
+  lost: Set<SettingsKey>;
+  /** 줄이 비면 할 다시 읽기의 결과. 할 일이 없으면 null */
+  recheck: { promise: Promise<SaveResult>; resolve: (result: SaveResult) => void } | null;
 }
 /** store마다 하나 (Promise는 store에 넣을 수 없음) */
 const saveQueues = new WeakMap<GetState, SaveQueue>();
+
+const accountOf = (getState: GetState) => getState().auth?.me?.email.trim().toLowerCase();
+
+/** 계정이 바뀌었으면 새 줄로 시작한다 (앞 요청이 끝나기를 기다리는 것만 이어받음) */
 const queueOf = (getState: GetState): SaveQueue => {
-  const queue = saveQueues.get(getState) ?? { tail: null, waiting: new Map() };
+  const account = accountOf(getState);
+  const before = saveQueues.get(getState);
+  if (before && before.account === account) return before;
+  const queue: SaveQueue = { account, tail: before?.tail ?? null, version: 0, latest: new Map(), confirmed: new Map(), lost: new Set(), recheck: null };
   saveQueues.set(getState, queue);
   return queue;
 };
 
+/** 서버가 처리했는지 알 수 없는 실패: 시간 초과·연결 끊김·읽을 수 없는 응답, 중간 서버가 대신 답한 502·504 */
+const isResultUnknown = (error: unknown) => !isApiError(error) || error.status === 0 || error.status === 502 || error.status === 504;
+
+const newRecheck = (): NonNullable<SaveQueue['recheck']> => {
+  let resolve: (result: SaveResult) => void = () => undefined;
+  const promise = new Promise<SaveResult>((done) => (resolve = done));
+  return { promise, resolve };
+};
+const finishRecheck = (queue: SaveQueue, result: SaveResult) => {
+  queue.recheck?.resolve(result);
+  queue.recheck = null;
+};
+
+/** 줄이 빈 뒤 한 번 읽어 저장 여부를 모르는 항목만 맞춘다. 그사이 새로 바꿨으면 버리고, 그 변경이 끝난 뒤 다시 읽는다 */
+const runRecheck = async (queue: SaveQueue, isStale: () => boolean, dispatch: (action: unknown) => unknown) => {
+  const { version, lost, confirmed } = queue;
+  const value = await settingsApi.get().catch(() => null);
+  if (isStale()) return finishRecheck(queue, 'superseded');
+  if (queue.version !== version) return;
+  if (!value) return finishRecheck(queue, 'unconfirmed');
+  dispatch(applySettings(pick({ ...DEFAULT_SETTINGS, ...value }, [...lost])));
+  lost.forEach((key) => confirmed.delete(key));
+  lost.clear();
+  finishRecheck(queue, 'rechecked');
+};
+
 /**
  * 먼저 화면에 반영 → 앞 요청이 끝나면 PATCH(바뀐 항목만).
- * 실패하면 그사이 다시 바뀌지 않은 항목만 마지막에 저장된 값으로 (마지막 값이 이김)
+ * - 거절: 그사이 다시 바뀌지 않은 항목만 마지막에 저장된 값으로 (마지막 값이 이김)
+ * - 응답을 못 받음: 다시 보내지 않고 고른 값을 둔 채, 줄이 비면 한 번 읽어 맞춘다
  */
 const runSave = async (
   patch: SettingsUpdateRequest,
@@ -87,36 +142,67 @@ const runSave = async (
   if (!allowWrite()) return 'blocked';
   const keys = keysOf(patch);
   const queue = queueOf(getState);
-  const { waiting } = queue;
+  const { latest, confirmed, lost } = queue;
+  const isStale = () => isRequestIntercepted() || accountOf(getState) !== queue.account;
   const id = Symbol('save');
+  const mine = () => keys.filter((key) => latest.get(key) === id);
+
+  queue.version += 1;
   const current = getState().settings.value;
-  keys.forEach((key) => waiting.set(key, { saved: waiting.has(key) ? waiting.get(key)?.saved : current[key], latest: id }));
+  keys.forEach((key) => {
+    if (!confirmed.has(key)) confirmed.set(key, current[key]);
+    latest.set(key, id);
+  });
   dispatch(applySettings(patch));
 
-  const send = () => settingsApi.update(patch).then(
-    () => true,
-    () => false
-  );
+  const send = async (): Promise<'saved' | 'rejected' | 'lost' | 'stale'> => {
+    if (isStale()) return 'stale';
+    try {
+      await settingsApi.update(patch);
+      return isStale() ? 'stale' : 'saved';
+    } catch (error) {
+      if (isStale()) return 'stale';
+      return isResultUnknown(error) ? 'lost' : 'rejected';
+    }
+  };
   const sending = queue.tail ? queue.tail.then(send) : send();
   const tail = sending.then(() => undefined);
   queue.tail = tail;
-  const ok = await sending;
+  const outcome = await sending;
   if (queue.tail === tail) queue.tail = null;
 
-  if (ok) keys.forEach((key) => waiting.set(key, { latest: id, ...waiting.get(key), saved: patch[key] }));
-  const settled = keys.filter((key) => waiting.get(key)?.latest === id);
-  if (!ok && settled.length > 0) {
-    dispatch(applySettings(Object.fromEntries(settled.map((key) => [key, waiting.get(key)?.saved])) as SettingsUpdateRequest));
+  if (outcome === 'stale') {
+    finishRecheck(queue, 'superseded');
+    return 'superseded';
   }
-  settled.forEach((key) => waiting.delete(key));
-  if (settled.length === 0) return 'superseded';
-  return ok ? 'saved' : 'failed';
+  if (outcome === 'lost') {
+    keys.forEach((key) => lost.add(key));
+    queue.recheck ??= newRecheck();
+  }
+  if (outcome === 'saved') {
+    keys.forEach((key) => confirmed.set(key, patch[key]));
+    if (!queue.recheck) keys.forEach((key) => lost.delete(key));
+  }
+  if (outcome === 'rejected' && mine().length > 0) {
+    dispatch(applySettings(Object.fromEntries(mine().map((key) => [key, confirmed.get(key)])) as SettingsUpdateRequest));
+  }
+
+  const isUnsure = keys.some((key) => lost.has(key));
+  const recheck = isUnsure ? queue.recheck?.promise : undefined;
+  if (queue.recheck && !queue.tail) void runRecheck(queue, isStale, dispatch);
+  mine().forEach((key) => {
+    if (!lost.has(key)) confirmed.delete(key);
+  });
+  const result = recheck ? await recheck : outcome === 'saved' ? 'saved' : isUnsure ? 'unconfirmed' : 'failed';
+  return mine().length > 0 ? result : 'superseded';
 };
 
 /** 설정 바꾸기 (사이드바 등): 실패하면 알림으로 안내. 둘러보기는 막힘 안내만 (D-093) */
 export const saveSettings = createAsyncThunk<void, SettingsUpdateRequest, ThunkApi>('settings/save', async (patch, api) => {
   const result = await runSave(patch, api);
   if (result === 'failed') api.dispatch(showNotice(SETTINGS_SAVE_FAILED, 'error'));
+  if (result === 'unconfirmed') api.dispatch(showNotice(SETTINGS_UNCONFIRMED, 'error'));
+  if (result === 'rechecked') api.dispatch(showNotice(SETTINGS_RECHECKED, 'info'));
 });
 
 /** 달력 설정 패널용: 결과를 돌려주고 알림은 띄우지 않는다 (패널 위 안내 줄이 알린다, #396 v1.3) */
