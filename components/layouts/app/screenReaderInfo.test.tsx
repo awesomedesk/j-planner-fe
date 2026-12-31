@@ -19,10 +19,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const setup = async (width: number) => {
+const setup = async (width: number, schedules = SEED_SCHEDULES) => {
   setViewportWidth(width);
   mockApi({
-    'GET /schedules': () => json(200, SEED_SCHEDULES),
+    'GET /schedules': () => json(200, schedules),
     'GET /categories': () => json(200, CATEGORIES),
     'GET /todos': () => json(200, []),
     'GET /memos': () => json(200, []),
@@ -109,5 +109,34 @@ describe('바뀐 기간을 화면 읽기에 한 번 알린다 (US-44, #523)', ()
     fireEvent.touchStart(main, { touches: [{ clientX: 200, clientY: 300 }] });
     fireEvent.touchEnd(main, { changedTouches: [{ clientX: 80, clientY: 300 }] });
     expect(messages()).toEqual(['2026년 10월']);
+  });
+});
+
+describe('시간표 스크롤 칸은 키보드로 갈 수 있다 (US-44, #523)', () => {
+  const scroller = () => screen.getByRole('group', { name: '시간대별 일정' });
+
+  it.each([
+    ['1440px 주간', 1440, 'WEEK'],
+    ['1440px 일간', 1440, 'DAY'],
+    ['390px 주간', 390, 'WEEK'],
+    ['390px 3일', 390, 'THREE_DAY'],
+    ['390px 일간', 390, 'DAY'],
+  ] as const)('%s: 일정이 없어도 Tab으로 초점을 받고, 이름이 바깥·날짜 칸과 겹치지 않는다', async (_name, width, viewMode) => {
+    const { user, store } = await setup(width, []);
+    act(() => void store.dispatch(setViewMode(viewMode)));
+    const area = scroller();
+    expect(area).toBe(screen.getByTestId('timetable-scroll'));
+    for (let i = 0; i < 60 && document.activeElement !== area; i += 1) await user.tab();
+    expect(area).toHaveFocus();
+    const names = screen.getAllByRole('group').map((el) => el.getAttribute('aria-label')).filter(Boolean);
+    expect(names.filter((name) => name === '시간대별 일정')).toHaveLength(1);
+  });
+
+  it('일정이 있어도 똑같이 초점을 받아서, 일정이 늦게 나와도 초점이 사라지지 않는다', async () => {
+    const { store } = await setup(1440);
+    act(() => void store.dispatch(setViewMode('WEEK')));
+    act(() => scroller().focus());
+    expect((await within(scroller()).findAllByRole('button')).length).toBeGreaterThan(0);
+    expect(scroller()).toHaveFocus();
   });
 });
