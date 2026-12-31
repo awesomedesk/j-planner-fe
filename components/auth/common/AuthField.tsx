@@ -19,7 +19,7 @@ export interface AuthFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
 }
 
 /** 오류 칸 테두리 빨강 */
-const ERROR_INPUT_CLASS = INPUT_CLASS.replace('border-tp-line', 'border-danger');
+const ERROR_INPUT_CLASS = INPUT_CLASS.replace('border-tp-field-line', 'border-danger');
 
 /** 칸 아래 오류·도움말을 화면 읽기에 이어 준다 (aria-describedby) */
 export const describedBy = (...ids: (string | false | undefined)[]) => ids.filter(Boolean).join(' ') || undefined;
@@ -50,7 +50,7 @@ export default function AuthField({ id, label, value, onChange, error, hint, hin
         {trailing}
       </div>
       {error && (
-        <p id={errorId} className="text-xs text-danger">
+        <p id={errorId} className="text-xs text-tp-danger">
           {error}
         </p>
       )}

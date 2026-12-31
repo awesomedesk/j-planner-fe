@@ -1,4 +1,4 @@
-import type { ThemePalette } from '@utils/theme/theme_color';
+import { resolveThemePalette, type ColorThemeCode, type ThemePalette } from '@utils/theme/theme_color';
 
 /**
  * 테마 5색 → CSS 변수 (`--tp-*`)
@@ -23,10 +23,16 @@ export const toThemeCssVariables = (palette: ThemePalette): Record<string, strin
   [THEME_CSS_VARIABLE.light]: palette.Light,
 });
 
+/** 같은 테마의 밝은 모드 5색 (`--l-*`): 늘 흰 바탕인 영역(`white-area`, app/globals.css)이 다크 모드에서도 쓴다 (D-150) */
+const toLightCssVariables = (code: ColorThemeCode) =>
+  Object.fromEntries(Object.entries(toThemeCssVariables(resolveThemePalette(code, false))).map(([name, value]) => [name.replace('--tp-', '--l-'), value]));
+
 /** 문서 전체(html)에 테마 변수를 적용한다 */
-export const applyThemeToDocument = (palette: ThemePalette, isDark: boolean) => {
+export const applyThemeToDocument = (code: ColorThemeCode, isDark: boolean) => {
   const root = document.documentElement;
-  Object.entries(toThemeCssVariables(palette)).forEach(([name, value]) => root.style.setProperty(name, value));
+  const variables = { ...toThemeCssVariables(resolveThemePalette(code, isDark)), ...toLightCssVariables(code) };
+  Object.entries(variables).forEach(([name, value]) => root.style.setProperty(name, value));
+  root.dataset.color = code;
   root.dataset.theme = isDark ? 'dark' : 'light';
   root.style.colorScheme = isDark ? 'dark' : 'light';
 };

@@ -58,7 +58,7 @@ export default function DiaryEditor({ date, form, isLoading, textareaRef }: Diar
             {todos.map((todo) => {
               const category = categoriesById.get(todo.categoryId);
               return (
-                <li key={todo.id} className="flex items-center gap-2 rounded-lg border border-tp-line bg-white px-2 py-1.5 text-[13px] text-ink">
+                <li key={todo.id} className="flex items-center gap-2 rounded-lg border border-tp-line white-area bg-white px-2 py-1.5 text-[13px] text-ink">
                   <span
                     aria-hidden="true"
                     className="h-4 w-1 shrink-0 rounded-full"
@@ -73,7 +73,7 @@ export default function DiaryEditor({ date, form, isLoading, textareaRef }: Diar
       </section>
 
       {form.formError && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-sm text-tp-danger">
           {form.formError}
         </p>
       )}

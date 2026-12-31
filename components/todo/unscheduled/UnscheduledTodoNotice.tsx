@@ -62,7 +62,7 @@ export default function UnscheduledTodoNotice({ date, variant, onPick }: Unsched
         type="button"
         aria-label={`${countText}, 시간 지정하기`}
         onClick={() => (items.length === 1 ? onPick(items[0]) : setIsSheetOpen(true))}
-        className="fixed bottom-5 left-3 right-[84px] z-10 flex h-14 items-center justify-between gap-2 rounded-xl border border-tp-line bg-white px-3 text-[13px] text-ink shadow-[0_4px_12px_rgba(0,0,0,0.08)]"
+        className="fixed bottom-5 left-3 right-[84px] z-10 flex h-14 items-center justify-between gap-2 rounded-xl border border-tp-line white-area bg-white px-3 text-[13px] text-ink shadow-[0_4px_12px_rgba(0,0,0,0.08)]"
       >
         <span className="truncate">{countText}</span>
         <span className="shrink-0 font-semibold text-tp-primary">시간 지정하기</span>

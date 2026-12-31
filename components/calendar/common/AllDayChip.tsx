@@ -36,7 +36,7 @@ export default function AllDayChip({ schedule, category, compact = false, contin
       onClick={() => onOpen(schedule)}
       data-continues-before={continuesBefore || undefined}
       data-continues-after={continuesAfter || undefined}
-      className={`min-w-0 overflow-hidden whitespace-nowrap rounded pl-[11px] text-left ${radius} ${
+      className={`min-w-0 overflow-hidden whitespace-nowrap rounded pl-[11px] text-left shadow-stripe-ring ${radius} ${
         compact ? 'text-clip py-px pr-0.5 text-[9px] font-semibold' : 'truncate py-0.5 pr-1.5 text-[11px] font-medium'
       }`}
       style={{ ...style, background: blockBackground(category, schedule.color), color: readableTextColor(schedule.color) }}

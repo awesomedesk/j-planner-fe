@@ -61,7 +61,7 @@ export default function ModalShell({ role = 'dialog', title, description, onCanc
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        className="relative flex w-full flex-col gap-3 rounded-t-2xl bg-white p-5 text-ink shadow-2xl fold:max-w-[400px] fold:rounded-2xl fold:p-6"
+        className="relative flex w-full flex-col gap-3 rounded-t-2xl white-area bg-white p-5 text-ink shadow-2xl fold:max-w-[400px] fold:rounded-2xl fold:p-6"
       >
         <h2 id={titleId} className="text-lg font-bold">
           {title}

@@ -23,12 +23,12 @@ export function AuthFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-white fold:bg-tp-bg">
+    <div className="flex min-h-dvh flex-col white-area bg-white fold:bg-tp-bg">
       {topBanner}
       <main id="main" className="flex flex-1 items-start justify-center outline-none fold:items-center fold:px-4 fold:py-10">
         <div className="flex w-full flex-col gap-3 fold:max-w-[400px]">
           {notice}
-          <section className="flex w-full flex-col gap-4 bg-white px-5 py-8 text-ink fold:rounded-2xl fold:border fold:border-tp-line fold:px-8 fold:shadow-sm">
+          <section className="flex w-full flex-col gap-4 white-area bg-white px-5 py-8 text-ink fold:rounded-2xl fold:border fold:border-tp-line fold:px-8 fold:shadow-sm">
             {homeLink && (
               <Link
                 href="/"
@@ -98,7 +98,7 @@ export function OrDivider() {
  * 자리를 비워 두어 문구가 생겨도 카드가 덜 흔들리게.
  */
 export function CardError({ message }: { message: string | null }) {
-  return <div className="min-h-5 text-center text-[13px] text-danger">{message && <p role="alert">{message}</p>}</div>;
+  return <div className="min-h-5 text-center text-[13px] text-tp-danger">{message && <p role="alert">{message}</p>}</div>;
 }
 
 /** 버튼 모양 링크 (다른 화면으로 가기: [로그인]·[다시 가입하기]·[다시 찾기]…) */

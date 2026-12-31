@@ -150,7 +150,7 @@ function DdayRow({ dday, variant, dropMark, canMoveUp, canMoveDown, onOpen, onMo
   const isTab = variant === 'tab';
   return (
     <div
-      className={`group relative flex items-center gap-1 border border-tp-line bg-white text-ink ${isTab ? 'rounded-xl px-3 py-2.5' : 'rounded-lg px-2 py-1.5'}`}
+      className={`group relative flex items-center gap-1 border border-tp-line white-area bg-white text-ink ${isTab ? 'rounded-xl px-3 py-2.5' : 'rounded-lg px-2 py-1.5'}`}
     >
       {dropMark && (
         <span

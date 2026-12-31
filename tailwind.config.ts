@@ -57,24 +57,37 @@ const config: Config = {
           secondary: "var(--tp-theme3)",
           "secondary-line": "var(--tp-theme2)",
           "on-secondary": "var(--tp-theme1)",
+          /** 쓰임별 색 (v1.11, D-150). 값은 app/globals.css */
+          "on-theme2": "var(--tp-on-theme2)",
+          /** 오류 글자·삭제 버튼 글자·지금 시각 선 (빨간 채움·입력칸 오류 테두리는 `danger`) */
+          danger: "var(--tp-danger-text)",
+          "draft-line": "var(--tp-draft-line)",
+          "draft-text": "var(--tp-draft-text)",
+          "field-line": "var(--tp-field-line)",
+          "field-focus": "var(--tp-field-focus)",
+          focus: "var(--tp-focus)",
         },
-        /** 삭제·경고 */
+        /** 삭제·경고의 채움과 입력칸 오류 테두리. 글자는 `tp-danger` */
         danger: "#B42318",
         /** 지난 미완료 Todo 줄 테두리 (연한 빨강, US-16) */
         "danger-line": "#F2B8B5",
         /** 흰 바탕(입력칸·말풍선) 위 글자 — 테마와 관계없이 같은 진한 색 */
         ink: "#26301F",
         /** 요일 글자색: 일요일 빨강, 토요일 파랑 (월간·모바일 주간) */
-        sunday: "#A6323F",
-        saturday: "#2F62A8",
+        sunday: "var(--tp-sunday)",
+        saturday: "var(--tp-saturday)",
         /** 잘 끝났다는 초록 안내 (로그인 화면 '인증이 끝났어요' 등, D-079) */
         success: "#2F6B3F",
         "success-bg": "#E3F0E4",
         /** 구글 로그인 버튼 — 구글 브랜드 가이드 '중립' 모양 (US-39, D-022 예외 #340 ③) */
         "google-neutral": "#F2F2F2",
         "google-ink": "#1F1F1F",
-        /** 켜고 끄는 스위치의 꺼짐 색 */
-        "switch-off": "#BDB79B",
+      },
+      boxShadow: {
+        /** 다크 모드 테마 바탕 위 카테고리 점의 바깥 선 (밝은 모드·흰 영역은 투명, D-150) */
+        "dot-ring": "0 0 0 1px var(--tp-dot-ring)",
+        /** 같은 선을 블록·막대 왼쪽 띠에 */
+        "stripe-ring": "inset 1px 0 0 var(--tp-dot-ring)",
       },
       fontFamily: {
         /** 구글 로그인 버튼 — 가이드 글꼴 Google Sans Medium, 한글은 서비스 글꼴 (#341, D-097) */

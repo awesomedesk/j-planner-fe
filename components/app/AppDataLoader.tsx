@@ -4,10 +4,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { fetchCategories } from '@store/slices/categorySlice';
-import { setViewMode } from '@store/slices/calendarSlice';
-import { fetchSettings } from '@store/slices/settingsSlice';
-import { loadLastView, resolveStartView } from '@utils/storage/lastViewStorage';
 import { showNotice } from '@store/slices/noticeSlice';
+
+import { loadSettings } from './loadSettings';
 
 /**
  * AppDataLoader - 앱을 열 때 공통으로 쓰는 데이터를 받는다 (08-api-design 11절)
@@ -26,11 +25,7 @@ export default function AppDataLoader({ children }: { children?: ReactNode }) {
       .unwrap()
       .catch((message: string) => dispatch(showNotice(message, 'error')));
     // 설정을 받으면 처음 화면으로 (US-27, D-029·030). 못 받으면 기본(월간) 그대로
-    void dispatch(fetchSettings())
-      .unwrap()
-      .then((settings) => dispatch(setViewMode(resolveStartView(settings.startView, loadLastView()))))
-      .catch(() => undefined)
-      .finally(() => setIsReady(true));
+    void loadSettings(dispatch).finally(() => setIsReady(true));
   }, [dispatch]);
 
   return isReady ? children : <div className="h-dvh bg-tp-bg" />;

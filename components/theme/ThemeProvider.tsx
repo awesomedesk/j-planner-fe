@@ -5,7 +5,6 @@ import { useEffect } from 'react';
 import { useAppSelector } from '@/app/hooks';
 import { selectColorTheme, selectDarkMode } from '@store/slices/themeSlice';
 
-import { resolveThemePalette } from '@utils/theme/theme_color';
 import { applyThemeToDocument } from './themeCssVariables';
 
 /**
@@ -16,7 +15,7 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
   const darkMode = useAppSelector(selectDarkMode);
 
   useEffect(() => {
-    applyThemeToDocument(resolveThemePalette(colorTheme, darkMode), darkMode);
+    applyThemeToDocument(colorTheme, darkMode);
   }, [colorTheme, darkMode]);
 
   return <>{children}</>;

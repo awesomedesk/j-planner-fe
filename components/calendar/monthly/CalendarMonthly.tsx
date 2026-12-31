@@ -63,7 +63,7 @@ const MAX_DOTS = 3;
 
 /**
  * CalendarMonthly - 월간 달력 (US-06, PC-01 · MO-01)
- * - 주차 열(CAL-05, ISO 주차), 오늘 강조(CAL-06), 고른 날짜 옅은 테두리 (D-041)
+ * - 주차 열(CAL-05, ISO 주차), 오늘 강조(CAL-06), 고른 날짜 테두리 (D-041, 또렷하게 D-150)
  * - PC·태블릿: 일정 막대, 칸을 넘으면 '+n 더보기'. 모바일: 카테고리 색 점
  * - 날짜를 한 번 누르면 그날 선택(사이드바·시트 기준). PC·태블릿에서 빈 칸을 두 번 누르면 그날 빠른 추가 (D-110, 일간은 보기 전환으로)
  *   칸 안의 버튼·링크·더보기 창을 두 번 눌러도 빠른 추가가 되지 않는다. 모바일(색 점)은 한 번 누르면 날짜 시트 그대로
@@ -139,7 +139,7 @@ export default function CalendarMonthly({ variant, onOpenSchedule, onTapDate, on
           <div key={week.weekNumber + week.days[0].date} className={`grid ${gridColumns} ${isDots ? '' : 'min-h-0 flex-1 border-b border-dashed border-tp-line'}`}>
             {showWeekNumbers && (
               <div
-                className={`flex justify-center bg-tp-theme2 font-bold text-ink ${isDots ? 'pt-[5px] text-[10px]' : 'pt-2 text-[11px]'}`}
+                className={`flex justify-center bg-tp-theme2 font-bold text-tp-on-theme2 ${isDots ? 'pt-[5px] text-[10px]' : 'pt-2 text-[11px]'}`}
                 aria-label={`${week.weekNumber}주차`}
               >
                 {week.weekNumber}
@@ -207,18 +207,18 @@ function DateLabel({ day, compact }: { day: CalendarDay; compact: boolean }) {
       </span>
     );
   }
-  return <span className={`text-xs font-semibold ${day.inMonth ? 'text-tp-text' : 'text-tp-muted opacity-70'}`}>{day.dayOfMonth}</span>;
+  return <span className={`text-xs font-semibold ${day.inMonth ? 'text-tp-text' : 'text-tp-muted'}`}>{day.dayOfMonth}</span>;
 }
 
 /** 오늘 칸: 밝은 바탕 + 진한 테마색 테두리 (화면기획서 PC-01) */
 const TODAY_CELL_STYLE = {
-  backgroundColor: 'color-mix(in srgb, var(--tp-light) 60%, #FFFFFF)',
+  backgroundColor: 'var(--tp-today-bg)',
   boxShadow: 'inset 0 0 0 2px var(--tp-theme1)',
 };
 
-/** 고른 날짜(오늘이 아닌 날): 옅은 테두리 (D-041) */
+/** 고른 날짜(오늘이 아닌 날): 테두리 (D-041, 또렷하게 D-150) */
 const SELECTED_CELL_STYLE = {
-  boxShadow: 'inset 0 0 0 2px var(--tp-theme2)',
+  boxShadow: 'inset 0 0 0 2px var(--tp-mark)',
 };
 
 const cellStyle = (day: CalendarDay, isSelected: boolean) =>
@@ -314,7 +314,7 @@ function BarCell({ day, schedules, ddayChips, hasDiary, onOpenDiary, categoriesB
         <div
           data-draft
           data-testid="month-quick-add-draft"
-          className="h-[18px] shrink-0 truncate rounded border-2 border-dashed border-tp-primary bg-white px-1 text-[11px] font-semibold leading-[14px] text-ink"
+          className="h-[18px] shrink-0 truncate rounded border-2 border-dashed border-tp-primary white-area bg-white px-1 text-[11px] font-semibold leading-[14px] text-ink"
         >
           {monthDraftLabel(draft.title, draft.startTime, draft.endTime, clock, draft.endDate ? { startDate: draft.date, endDate: draft.endDate } : undefined)}
         </div>
@@ -409,7 +409,7 @@ function DotCell({ day, schedules, ddayChips, hasDiary, categoriesById, isSelect
       )}
       <span className="flex gap-0.5" aria-hidden="true">
         {colors.map((color) => (
-          <span key={color} className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
+          <span key={color} className="h-1.5 w-1.5 rounded-full shadow-dot-ring" style={{ backgroundColor: color }} />
         ))}
       </span>
     </button>

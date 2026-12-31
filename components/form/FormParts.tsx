@@ -31,7 +31,7 @@ export function Field({ label, htmlFor, error, children }: FieldProps) {
 export function FieldError({ id, message }: { id?: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} className="text-xs text-danger">
+    <p id={id} className="text-xs text-tp-danger">
       {message}
     </p>
   );
@@ -84,7 +84,7 @@ function ColorSwatch({ label, color, selected, onSelect }: ColorSwatchProps) {
       aria-label={label}
       aria-pressed={selected}
       onClick={onSelect}
-      className={`h-6 w-6 rounded-full ${color ? '' : 'border border-dashed border-tp-muted bg-white'}`}
+      className={`h-6 w-6 rounded-full shadow-dot-ring ${color ? '' : 'border border-dashed border-tp-muted white-area bg-white'}`}
       style={{
         backgroundColor: color ?? undefined,
         boxShadow: selected ? `0 0 0 2px #FFFFFF, 0 0 0 4px ${ringColor}` : undefined,

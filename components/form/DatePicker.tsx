@@ -81,7 +81,7 @@ export default function DatePicker({ label, value, onSelect, onClose }: DatePick
   };
 
   return (
-    <div ref={rootRef} role="dialog" aria-label={label} className="rounded-xl border border-tp-line bg-white p-2 text-ink shadow-lg" onKeyDown={handleKeyDown}>
+    <div ref={rootRef} role="dialog" aria-label={label} className="rounded-xl border border-tp-line white-area bg-white p-2 text-ink shadow-lg" onKeyDown={handleKeyDown}>
       <div className="mb-1 flex items-center justify-between">
         <button type="button" aria-label="이전 달" onClick={() => setFocusDate(shiftDate(focusDate, 'month', -1))} className="inline-flex h-9 w-9 items-center justify-center rounded-lg">
           <Icon name="chevronLeft" size={16} />

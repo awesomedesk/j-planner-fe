@@ -80,7 +80,7 @@ export default function CategoryFilterSheet({ categories, filter, onChange, onOp
             aria-modal="true"
             aria-label="카테고리 필터"
             {...revealed.panelProps}
-            className="absolute inset-x-0 bottom-0 flex max-h-[min(560px,90dvh)] flex-col gap-2.5 rounded-t-[18px] bg-white px-4 pb-4 pt-2 text-ink shadow-[0_-6px_18px_rgba(0,0,0,0.14)]"
+            className="absolute inset-x-0 bottom-0 flex max-h-[min(560px,90dvh)] flex-col gap-2.5 rounded-t-[18px] white-area bg-white px-4 pb-4 pt-2 text-ink shadow-[0_-6px_18px_rgba(0,0,0,0.14)]"
           >
             <div className="mx-auto h-1 w-10 shrink-0 rounded-full bg-tp-line" aria-hidden="true" />
             <div className="flex items-center justify-between">

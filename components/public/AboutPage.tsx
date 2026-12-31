@@ -23,7 +23,7 @@ export default function AboutPage() {
 
       <div className="grid grid-cols-1 gap-3 fold:grid-cols-2 pc:grid-cols-3">
         {FEATURES.map((feature) => (
-          <section key={feature.name} aria-labelledby={`about-${feature.name}`} className="flex flex-col gap-2 rounded-2xl border border-tp-line bg-white p-5 text-ink">
+          <section key={feature.name} aria-labelledby={`about-${feature.name}`} className="flex flex-col gap-2 rounded-2xl border border-tp-line white-area bg-white p-5 text-ink">
             <h2 id={`about-${feature.name}`} className="text-base font-bold">
               {feature.name}
             </h2>

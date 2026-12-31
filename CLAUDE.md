@@ -79,8 +79,14 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
 - **Breakpoints** (tailwind `screens`): mobile default, `fold:` 600, `tablet:` 768, `pc:` 1024, `wide:` 1920. JS: `utils/hooks/useMediaQuery.ts`.
 - **Theme** (D-024, D-038): `utils/theme/theme_color.ts` holds the 3 palettes and `resolveThemePalette` (dark mode swaps Dark↔Light, Theme1↔Theme3).
   `ThemeProvider` writes CSS variables `--tp-*` from `themeSlice`; defaults are also in `app/globals.css`.
+  **White areas & usage colors (v1.11, D-150, #521)**: every `bg-white` carries `white-area` (`app/globals.css`) = the theme's light-mode values even in
+  dark mode (`--l-*`, set by `applyThemeToDocument`); mixed variables are redeclared there, so a new mixed/usage variable goes in both blocks. Error text
+  `text-tp-danger` (`danger` = fill / field error border only), weekday `text-sunday`/`text-saturday`, field border/focus `tp-field-line`/`tp-field-focus`,
+  themed control focus `tp-focus`, text on Theme2 `tp-on-theme2`, picked day `--tp-mark`, dots/stripes `shadow-dot-ring`/`shadow-stripe-ring`. No opacity on
+  block text. On/off switch = `components/form/Switch`. Guards: `test/theme/` (contrast of 6 combinations computed from globals.css, `white-area` static check).
+  `/me` opened directly loads settings with `components/app/SettingsLoader` (shares `loadSettings` with `AppDataLoader`).
   Use Tailwind `tp-*` colors (`bg-tp-primary`, `text-tp-muted`, `border-tp-line`, …). Fixed colors have names too: `ink` (text on white),
-  `sunday`/`saturday` (weekday text), `danger`, `switch-off`. Never write `text-[#…]`. Inline style only for data colors (category/item colors).
+  `sunday`/`saturday` (weekday text), `danger`. Never write `text-[#…]`. Inline style only for data colors (category/item colors).
 - **Buttons**: `components/button/ThemeButton.tsx` — primary / secondary / danger. No white buttons (D-022). Inputs stay white.
 - **Dialogs**: `components/dialog/DialogFrame.tsx` — centered at ≥600px, full screen below. Pass `isDirty`; outside click / Esc / close / back /
   cancel all go through one close request and show "작성을 취소할까요?" when dirty (D-037). Buttons inside use `useDialogRequestClose()`.

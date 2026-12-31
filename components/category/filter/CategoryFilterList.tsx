@@ -45,7 +45,7 @@ export default function CategoryFilterList({ categories, checkedIds, onChange, s
         placeholder="카테고리 검색"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        className={`w-full border border-tp-line bg-white text-ink outline-none focus:ring-2 focus:ring-tp-theme2 ${
+        className={`w-full border border-tp-field-line white-area bg-white text-ink outline-none focus:ring-2 focus:ring-inset focus:ring-tp-field-focus ${
           isPc ? 'rounded-lg px-2.5 py-[7px] text-[13px]' : 'rounded-[10px] px-3 py-2.5 text-sm'
         }`}
       />
@@ -77,7 +77,7 @@ export default function CategoryFilterList({ categories, checkedIds, onChange, s
                 />
                 <span
                   aria-hidden="true"
-                  className={`shrink-0 rounded-full ${isPc ? 'h-2.5 w-2.5' : 'h-3 w-3'}`}
+                  className={`shrink-0 rounded-full shadow-dot-ring ${isPc ? 'h-2.5 w-2.5' : 'h-3 w-3'}`}
                   style={{ backgroundColor: getCategoryListColor(category) }}
                 />
                 <span className="truncate">{category.name}</span>

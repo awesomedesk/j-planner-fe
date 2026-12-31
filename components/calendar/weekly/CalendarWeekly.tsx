@@ -152,7 +152,7 @@ export default function CalendarWeekly({ variant, span = 'week', onOpenSchedule,
         {showWeekNumber ? (
           <div
             aria-label={`${weekNumber}주차`}
-            className="m-1 flex items-center justify-center rounded-md bg-tp-theme2 text-[11px] font-bold text-ink"
+            className="m-1 flex items-center justify-center rounded-md bg-tp-theme2 text-[11px] font-bold text-tp-on-theme2"
           >
             {weekNumber}주
           </div>
@@ -171,7 +171,7 @@ export default function CalendarWeekly({ variant, span = 'week', onOpenSchedule,
               onClick={() => handleSelect(day)}
               onDoubleClick={() => dispatch(openDayView(day.date))}
               className={`flex items-center justify-center rounded-md ${isMobile ? 'flex-col gap-px py-1' : 'gap-1 py-2'}`}
-              style={isSelected ? { boxShadow: 'inset 0 0 0 2px var(--tp-theme2)' } : undefined}
+              style={isSelected ? { boxShadow: 'inset 0 0 0 2px var(--tp-mark)' } : undefined}
             >
               <span className={isMobile ? `text-[10px] ${weekdayTextClass(day.weekday) ?? 'text-tp-muted'}` : 'text-xs text-tp-muted'}>
                 {WEEKDAY_LABELS[day.weekday]}

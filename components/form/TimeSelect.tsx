@@ -21,7 +21,7 @@ const HOURS_12 = [12, ...Array.from({ length: 11 }, (_, i) => i + 1)];
 const MINUTES = Array.from({ length: 60 }, (_, m) => m);
 
 const SELECT_CLASS =
-  'h-10 min-w-0 rounded-lg border border-tp-line bg-white px-1.5 text-sm text-ink aria-[invalid=true]:border-danger';
+  'h-10 min-w-0 rounded-lg border border-tp-field-line white-area bg-white px-1.5 text-sm text-ink aria-[invalid=true]:border-danger';
 
 /**
  * TimeSelect - 시간 고르기 (D-040·127, US-26): 브라우저 선택 상자라 키보드·화면 읽기가 안정적이다.

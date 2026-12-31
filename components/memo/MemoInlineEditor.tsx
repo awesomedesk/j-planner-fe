@@ -19,7 +19,7 @@ export interface MemoInlineEditorHandle {
   finish: () => Promise<boolean>;
 }
 
-const INLINE_INPUT_CLASS = 'w-full rounded-md border border-tp-line bg-white px-2 py-1.5 text-[13px] text-ink outline-none focus:ring-2 focus:ring-tp-theme2';
+const INLINE_INPUT_CLASS = 'w-full rounded-md border border-tp-field-line white-area bg-white px-2 py-1.5 text-[13px] text-ink outline-none focus:ring-2 focus:ring-inset focus:ring-tp-field-focus';
 
 /**
  * MemoInlineEditor - 사이드바에서 펼친 메모의 제목·내용 칸 (D-057, D-058)
@@ -59,7 +59,7 @@ const MemoInlineEditor = forwardRef<MemoInlineEditorHandle, MemoInlineEditorProp
         className={`${INLINE_INPUT_CLASS} resize-y leading-relaxed`}
       />
       {errorMessage && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="text-xs text-tp-danger">
           {errorMessage}
         </p>
       )}

@@ -105,7 +105,7 @@ function MemoCard({ memo, now, onOpen }: MemoCardProps) {
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full flex-col gap-1 rounded-xl border border-tp-line bg-white px-3.5 py-3 text-left text-ink"
+      className="flex w-full flex-col gap-1 rounded-xl border border-tp-line white-area bg-white px-3.5 py-3 text-left text-ink"
     >
       <span className="flex w-full items-baseline justify-between gap-2">
         <span className="min-w-0 truncate text-[15px] font-bold">{getMemoHeading(memo)}</span>

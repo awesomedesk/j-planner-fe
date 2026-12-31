@@ -27,7 +27,7 @@ export default function CategorySelect({ id, ariaLabel, categories, value, onCha
     <div className={`relative ${className}`}>
       {selected && (
         <span
-          className="pointer-events-none absolute left-3 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full"
+          className="pointer-events-none absolute left-3 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full shadow-dot-ring"
           style={{ backgroundColor: getCategoryListColor(selected) }}
           aria-hidden="true"
         />
@@ -37,7 +37,7 @@ export default function CategorySelect({ id, ariaLabel, categories, value, onCha
         aria-label={ariaLabel}
         value={selectedId}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full appearance-none truncate rounded-lg border border-tp-secondary-line bg-tp-secondary py-2.5 pl-8 pr-9 text-sm font-medium text-tp-on-secondary outline-none focus:ring-2 focus:ring-tp-theme2"
+        className="w-full appearance-none truncate rounded-lg border border-tp-secondary-line bg-tp-secondary py-2.5 pl-8 pr-9 text-sm font-medium text-tp-on-secondary outline-none focus:ring-2 focus:ring-inset focus:ring-tp-focus"
       >
         {categories.length === 0 && <option value="">미지정</option>}
         {categories.map((category) => (

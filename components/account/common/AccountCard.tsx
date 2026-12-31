@@ -6,7 +6,7 @@ export function AccountCard({ title, danger = false, children }: { title: string
   return (
     <section
       aria-labelledby={titleId}
-      className={`flex w-full flex-col gap-3 rounded-2xl border bg-white p-5 text-ink fold:p-6 ${danger ? 'border-danger-line' : 'border-tp-line'}`}
+      className={`flex w-full flex-col gap-3 rounded-2xl border white-area bg-white p-5 text-ink fold:p-6 ${danger ? 'border-danger-line' : 'border-tp-line'}`}
     >
       <h2 id={titleId} className="text-base font-bold">
         {title}

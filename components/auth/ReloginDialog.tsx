@@ -56,7 +56,7 @@ export default function ReloginDialog({ email, onSignedIn, onCancel }: ReloginDi
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className="relative flex w-full max-w-[360px] flex-col gap-3 rounded-2xl bg-white p-6 text-ink shadow-2xl"
+        className="relative flex w-full max-w-[360px] flex-col gap-3 rounded-2xl white-area bg-white p-6 text-ink shadow-2xl"
       >
         <h2 id={titleId} className="text-lg font-bold">
           {RELOGIN_TEXT.title}
@@ -68,7 +68,7 @@ export default function ReloginDialog({ email, onSignedIn, onCancel }: ReloginDi
           구글로 계속하기
         </GoogleButton>
         {google.error && (
-          <p role="alert" className="text-center text-[13px] text-danger">
+          <p role="alert" className="text-center text-[13px] text-tp-danger">
             {google.error}
           </p>
         )}

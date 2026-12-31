@@ -9,6 +9,7 @@ import DialogFrame, { useDialogRequestClose } from '@components/dialog/DialogFra
 import CategorySelect from '@components/form/CategorySelect';
 import { ColorPicker, Field, FieldError, LaterFeature } from '@components/form/FormParts';
 import { INPUT_CLASS } from '@components/form/formStyles';
+import Switch from '@components/form/Switch';
 import TimeSelect from '@components/form/TimeSelect';
 
 import { selectWeekStartDay } from '@store/slices/settingsSlice';
@@ -89,16 +90,7 @@ export default function TodoFormDialog({ target, categories, onClose, onSaved, o
         {/* 시간 지정 → 시간표 블록 (TODO-10) */}
         <div className="flex flex-col gap-2.5 rounded-[10px] border border-tp-line bg-tp-panel p-3">
           <div className="flex w-fit items-center gap-2 text-sm">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={values.hasTime}
-              aria-label="시간 지정"
-              onClick={() => form.setField('hasTime', !values.hasTime)}
-              className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors ${values.hasTime ? 'bg-tp-primary' : 'bg-switch-off'}`}
-            >
-              <span className="absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white transition-all" style={{ left: values.hasTime ? 18 : 2 }} />
-            </button>
+            <Switch aria-label="시간 지정" checked={values.hasTime} onChange={(event) => form.setField('hasTime', event.target.checked)} />
             <span aria-hidden="true">시간 지정 → 시간표에 표시</span>
           </div>
           {values.hasTime && (
@@ -125,7 +117,7 @@ export default function TodoFormDialog({ target, categories, onClose, onSaved, o
         </div>
 
         {form.formError && (
-          <p role="alert" className="whitespace-pre-line text-sm text-danger">
+          <p role="alert" className="whitespace-pre-line text-sm text-tp-danger">
             {form.formError}
           </p>
         )}

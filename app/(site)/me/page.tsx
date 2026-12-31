@@ -1,4 +1,5 @@
 import MyAccountPage from "@components/account/MyAccountPage";
+import SettingsLoader from "@components/app/SettingsLoader";
 import RequireLogin from "@components/auth/RequireLogin";
 
 export const metadata = { title: "내 계정 · J's Planner" };
@@ -7,6 +8,7 @@ export const metadata = { title: "내 계정 · J's Planner" };
 export default function MyAccount() {
   return (
     <RequireLogin>
+      <SettingsLoader />
       <MyAccountPage />
     </RequireLogin>
   );

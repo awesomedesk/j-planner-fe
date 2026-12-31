@@ -30,7 +30,7 @@ export default function DiarySection({ header }: { header?: (actions?: ReactNode
         (preview ? (
           <>
             {/* 읽기 카드: Todo·D-Day 행과 같은 흰 카드·어두운 글자 (D-129, #447 승인 000467b diary-card.html) */}
-            <div data-diary-card className="rounded-lg border border-tp-line bg-white px-3 py-2.5 text-ink">
+            <div data-diary-card className="rounded-lg border border-tp-line white-area bg-white px-3 py-2.5 text-ink">
               <p data-testid="diary-preview" className="whitespace-pre-line break-words text-[13px] leading-relaxed">
                 {preview.text}
                 {preview.isCut && '…'}

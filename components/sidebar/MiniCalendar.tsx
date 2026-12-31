@@ -46,7 +46,7 @@ export default function MiniCalendar() {
                 className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full text-xs ${
                   day.isToday ? 'bg-tp-primary font-bold text-tp-on-primary' : (weekdayTextClass(day.weekday) ?? 'text-tp-text')
                 }`}
-                style={day.date === selectedDate && !day.isToday ? { boxShadow: 'inset 0 0 0 2px var(--tp-theme2)' } : undefined}
+                style={day.date === selectedDate && !day.isToday ? { boxShadow: 'inset 0 0 0 2px var(--tp-mark)' } : undefined}
               >
                 {day.dayOfMonth}
               </button>

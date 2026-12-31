@@ -8,6 +8,7 @@ import DialogFrame, { useDialogRequestClose } from '@components/dialog/DialogFra
 import CategorySelect from '@components/form/CategorySelect';
 import { ColorPicker, Field, FieldError, LaterFeature } from '@components/form/FormParts';
 import { INPUT_CLASS } from '@components/form/formStyles';
+import Switch from '@components/form/Switch';
 import TimeSelect from '@components/form/TimeSelect';
 
 import { useScheduleForm, type ScheduleFormTarget } from '../hooks/useScheduleForm';
@@ -119,16 +120,7 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
         </div>
 
         <div className="flex w-fit items-center gap-2 text-sm">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={values.allDay}
-            aria-label="종일"
-            onClick={() => form.setField('allDay', !values.allDay)}
-            className={`relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors ${values.allDay ? 'bg-tp-primary' : 'bg-switch-off'}`}
-          >
-            <span className="absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white transition-all" style={{ left: values.allDay ? 18 : 2 }} />
-          </button>
+          <Switch aria-label="종일" checked={values.allDay} onChange={(event) => form.setField('allDay', event.target.checked)} />
           <span aria-hidden="true">종일</span>
         </div>
 
@@ -187,7 +179,7 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
         </div>
 
         {form.formError && (
-          <p role="alert" className="whitespace-pre-line text-sm text-danger">
+          <p role="alert" className="whitespace-pre-line text-sm text-tp-danger">
             {form.formError}
           </p>
         )}

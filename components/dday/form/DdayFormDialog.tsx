@@ -156,7 +156,7 @@ export default function DdayFormDialog({ target, onClose, onSaved, onDeleted }: 
         </fieldset>
 
         {form.formError && (
-          <p role="alert" className="whitespace-pre-line text-sm text-danger">
+          <p role="alert" className="whitespace-pre-line text-sm text-tp-danger">
             {form.formError}
           </p>
         )}

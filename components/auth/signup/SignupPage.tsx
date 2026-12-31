@@ -206,7 +206,7 @@ function SignupForm({ onSent }: { onSent: (email: string) => void }) {
             만 14세 이상이에요
           </label>
           {errors.ageOver14 && (
-            <p id={`${ids.ageOver14}-error`} className="text-xs text-danger">
+            <p id={`${ids.ageOver14}-error`} className="text-xs text-tp-danger">
               {errors.ageOver14}
             </p>
           )}

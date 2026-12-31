@@ -91,7 +91,7 @@ export default function CategoryManagerDialog({ onClose }: CategoryManagerDialog
             className={NAME_INPUT_CLASS}
           />
           {manager.addError && (
-            <p id="category-add-error" className="text-xs text-danger">
+            <p id="category-add-error" className="text-xs text-tp-danger">
               {manager.addError}
             </p>
           )}
@@ -115,7 +115,7 @@ type Manager = ReturnType<typeof useCategoryManager>;
 const GROUP_CLASS = 'flex min-w-0 flex-col gap-2 rounded-xl border border-tp-line bg-tp-panel p-3';
 const LABEL_CLASS = 'text-[13px] font-semibold';
 const NAME_INPUT_CLASS =
-  'w-full min-w-0 rounded-lg border border-tp-line bg-white px-3 py-2.5 text-sm text-ink outline-none focus:ring-2 focus:ring-tp-theme2 aria-[invalid=true]:border-danger';
+  'w-full min-w-0 rounded-lg border border-tp-field-line white-area bg-white px-3 py-2.5 text-sm text-ink outline-none focus:ring-2 focus:ring-inset focus:ring-tp-field-focus aria-[invalid=true]:border-danger';
 
 const ROW_CLASS = 'flex min-h-[46px] items-center gap-2 rounded-[10px] border border-tp-line px-2.5 py-2 fold:gap-2.5 fold:px-3';
 
@@ -132,7 +132,7 @@ function ManagerFooter() {
 }
 
 function ColorDot({ color }: { color: HexColor }) {
-  return <span className="h-4 w-4 shrink-0 rounded-full fold:h-[18px] fold:w-[18px]" style={{ backgroundColor: color }} aria-hidden="true" />;
+  return <span className="h-4 w-4 shrink-0 rounded-full shadow-dot-ring fold:h-[18px] fold:w-[18px]" style={{ backgroundColor: color }} aria-hidden="true" />;
 }
 
 function NameAndCount({ category }: { category: Category }) {
@@ -275,7 +275,7 @@ function EditingRow({ category, manager, onSaving }: { category: Category; manag
           className={NAME_INPUT_CLASS}
         />
         {manager.editError && (
-          <p id={`${nameId}-error`} className="text-xs text-danger">
+          <p id={`${nameId}-error`} className="text-xs text-tp-danger">
             {manager.editError}
           </p>
         )}
@@ -325,7 +325,7 @@ function ColorPicker({ value, onChange, allowDeselect = false, stateId }: ColorP
               aria-label={itemColorName(color)}
               title={itemColorName(color)}
               onClick={() => onChange(isSelected ? (allowDeselect ? null : color) : color)}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-base font-bold text-white"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-base font-bold text-white shadow-dot-ring"
               style={{ backgroundColor: color, boxShadow: isSelected ? `0 0 0 2px #FFFFFF, 0 0 0 4px ${color}` : undefined }}
             >
               {isSelected ? '✓' : ''}
@@ -340,7 +340,7 @@ function ColorPicker({ value, onChange, allowDeselect = false, stateId }: ColorP
 /** 미리보기: 색점 + 이름 (빈 이름은 '새 카테고리') */
 function Preview({ color, name }: { color: HexColor; name: string }) {
   return (
-    <div role="img" aria-label={`미리보기: ${itemColorName(color)} ${name}`} className="flex min-w-0 items-center gap-2 rounded-lg bg-white px-3 py-2">
+    <div role="img" aria-label={`미리보기: ${itemColorName(color)} ${name}`} className="flex min-w-0 items-center gap-2 rounded-lg white-area bg-white px-3 py-2">
       <span className="shrink-0 text-xs text-tp-muted" aria-hidden="true">
         미리보기
       </span>

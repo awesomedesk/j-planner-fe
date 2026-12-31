@@ -64,15 +64,15 @@ export default function AgendaRows({ label, items, onOpenSchedule }: AgendaRowsP
               <button
                 type="button"
                 onClick={() => (item.kind === 'todo' ? openTodo(item.todo) : onOpenSchedule(item.schedule))}
-                className={`flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-2 rounded-md py-[5px] pl-[11px] text-left text-[13px] font-semibold ${
+                className={`flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-2 rounded-md py-[5px] pl-[11px] text-left text-[13px] font-semibold shadow-stripe-ring ${
                   isTodo ? 'text-ink' : ''
                 }`}
                 style={blockStyle}
               >
-                <span className={`min-w-0 flex-1 basis-[5em] truncate ${isTodo && item.todo.completed ? 'line-through opacity-60' : ''}`}>
+                <span className={`min-w-0 flex-1 basis-[5em] truncate ${isTodo && item.todo.completed ? 'text-ink/70 line-through' : ''}`}>
                   {source.title}
                 </span>
-                {side && <span className="ml-auto max-w-full shrink-0 truncate pr-2 text-[11px] font-medium opacity-80">{side}</span>}
+                {side && <span className={`ml-auto max-w-full shrink-0 truncate pr-2 text-[11px] font-medium ${isTodo ? 'opacity-80' : ''}`}>{side}</span>}
               </button>
               {item.kind === 'schedule' && linkUrl && (
                 <a

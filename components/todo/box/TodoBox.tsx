@@ -139,7 +139,7 @@ export default function TodoBox({ date, header, collapseAfter }: TodoBoxProps) {
             <>
               <span>{`더 보기 ${picked.hidden.length}개`}</span>
               {hiddenOverdue > 0 && (
-                <span className="inline-flex items-center gap-1 text-danger">
+                <span className="inline-flex items-center gap-1 text-tp-danger">
                   <span aria-hidden="true" className="text-tp-muted">
                     ·
                   </span>
@@ -203,7 +203,7 @@ function TodoRow({ todo, category, rowProps, dropMark = null, onTitleKeyDown }: 
   return (
     <li
       {...rowProps}
-      className={`relative flex select-none flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg border ${overdue ? 'border-danger-line' : 'border-tp-line'} bg-white px-2 py-1.5 text-[13px] text-ink [-webkit-touch-callout:none] ${
+      className={`relative flex select-none flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg border ${overdue ? 'border-danger-line' : 'border-tp-line'} white-area bg-white px-2 py-1.5 text-[13px] text-ink [-webkit-touch-callout:none] ${
         rowProps?.['data-dragging'] !== undefined ? 'cursor-grabbing shadow-lg ring-1 ring-tp-primary' : ''
       }`}
     >
@@ -240,7 +240,7 @@ function TodoRow({ todo, category, rowProps, dropMark = null, onTitleKeyDown }: 
         data-todo-title=""
         onClick={() => openTodo(todo)}
         onKeyDown={onTitleKeyDown}
-        className={`min-w-0 flex-1 basis-[5em] truncate text-left ${todo.completed ? 'text-tp-muted line-through' : ''} ${overdue ? 'font-semibold text-danger' : ''}`}
+        className={`min-w-0 flex-1 basis-[5em] truncate text-left ${todo.completed ? 'text-tp-muted line-through' : ''} ${overdue ? 'font-semibold text-tp-danger' : ''}`}
       >
         {todo.title}
       </button>
@@ -252,7 +252,7 @@ function TodoRow({ todo, category, rowProps, dropMark = null, onTitleKeyDown }: 
             </span>
           )}
           {trailing && (
-            <span className={`shrink-0 whitespace-nowrap text-[11px] ${overdue ? 'text-danger' : 'text-tp-muted'}`}>{trailing}</span>
+            <span className={`shrink-0 whitespace-nowrap text-[11px] ${overdue ? 'text-tp-danger' : 'text-tp-muted'}`}>{trailing}</span>
           )}
         </span>
       )}

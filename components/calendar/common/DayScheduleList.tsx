@@ -91,7 +91,7 @@ export default function DayScheduleList({ date, schedules, categoriesById, onOpe
             <div className="relative flex items-center gap-2">
               <button type="button" onClick={() => onOpen(schedule)} className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left text-[13px] max-tablet:flex-wrap max-tablet:gap-y-0 max-tablet:py-1">
                 <span
-                  className="h-[18px] w-1 shrink-0 rounded-sm"
+                  className="h-[18px] w-1 shrink-0 rounded-sm shadow-dot-ring"
                   style={{ backgroundColor: stripeColorOf(category) }}
                   aria-hidden="true"
                 />

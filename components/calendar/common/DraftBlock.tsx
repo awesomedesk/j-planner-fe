@@ -43,7 +43,7 @@ const DraftBlock = forwardRef<HTMLDivElement, DraftBlockProps>(function DraftBlo
       style={{ top: `${toPx(top)}px`, height: `${toPx(height)}px` }}
     >
       <div
-        className="h-full overflow-hidden rounded border-2 border-dashed border-[#3B4A35] bg-[rgba(59,74,53,0.06)] px-1.5 py-0.5 font-semibold leading-tight text-ink"
+        className="h-full overflow-hidden rounded border-2 border-dashed border-tp-draft-line bg-[color-mix(in_srgb,var(--tp-draft-line)_6%,transparent)] px-1.5 py-0.5 font-semibold leading-tight text-tp-draft-text"
         style={{ fontSize }}
       >
         {draftBlockLabel(draft.title, draft.startTime, draft.endTime, clock)}
@@ -66,7 +66,7 @@ function Handle({ position, onPointerDown, testId }: { position: 'top' | 'bottom
       onPointerDown={onPointerDown}
       className={`absolute inset-x-0 flex h-3 cursor-ns-resize touch-none justify-center ${position === 'top' ? '-top-1.5' : '-bottom-1.5'}`}
     >
-      <span className="mt-[3px] h-1.5 w-6 rounded-full border border-[#3B4A35] bg-white" />
+      <span className="mt-[3px] h-1.5 w-6 rounded-full border border-tp-draft-line white-area bg-white" />
     </div>
   );
 }

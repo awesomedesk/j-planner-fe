@@ -17,10 +17,10 @@ export default function NowLine({ minutes, hourHeight, now, showDot = true }: No
     <div
       role="separator"
       aria-label={`현재 시각 ${clock(formatClock(now))}`}
-      className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-danger"
+      className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-tp-danger"
       style={{ top: `${(minutes / 60) * hourHeight}px` }}
     >
-      {showDot && <span className="absolute -left-[5px] -top-[6px] h-2.5 w-2.5 rounded-full bg-danger" />}
+      {showDot && <span className="absolute -left-[5px] -top-[6px] h-2.5 w-2.5 rounded-full bg-tp-danger" />}
     </div>
   );
 }

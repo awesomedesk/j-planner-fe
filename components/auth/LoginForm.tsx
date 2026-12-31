@@ -111,7 +111,7 @@ export default function LoginForm({ initialEmail = '', onSignedIn, onEmailChange
       </div>
 
       {/* 오류 한 줄 자리 (D-072) — 자리를 비워 두어 문구가 생겨도 카드가 덜 흔들리게 */}
-      <div className="min-h-5 text-[13px] text-danger">
+      <div className="min-h-5 text-[13px] text-tp-danger">
         {error && (
           <p id={errorId} role="alert">
             {error}

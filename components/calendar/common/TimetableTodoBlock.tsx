@@ -59,7 +59,7 @@ export default function TimetableTodoBlock({ layout, category, hourHeight, fontS
     >
       <div
         data-todo-block
-        className="relative flex h-full items-start overflow-hidden rounded border text-ink"
+        className="relative flex h-full items-start overflow-hidden rounded border text-ink shadow-stripe-ring"
         style={{
           background: `linear-gradient(to right, ${stripeColorOf(category)} 0 ${stripe}px, #ffffff ${stripe}px)`,
           borderColor: todo.color ?? THEME2,
@@ -72,7 +72,7 @@ export default function TimetableTodoBlock({ layout, category, hourHeight, fontS
           onChange={() => void dispatch(setTodoCompleted({ id: todo.id, completed: !todo.completed }))}
           onClick={(event) => event.stopPropagation()}
           onDoubleClick={(event) => event.stopPropagation()}
-          className={`m-0 shrink-0 accent-tp-primary ${compact ? 'ml-[6px] mt-[3px] h-[10px] w-[10px]' : 'ml-[9px] mt-[4px] h-[13px] w-[13px]'}`}
+          className={`white-area m-0 shrink-0 accent-tp-primary ${compact ? 'ml-[6px] mt-[3px] h-[10px] w-[10px]' : 'ml-[9px] mt-[4px] h-[13px] w-[13px]'}`}
         />
         <button
           type="button"
@@ -83,7 +83,7 @@ export default function TimetableTodoBlock({ layout, category, hourHeight, fontS
             onOpen(todo);
           }}
           onDoubleClick={(event) => event.stopPropagation()}
-          className="flex h-full min-w-0 flex-1 items-start overflow-hidden pl-1 pr-0.5 pt-0.5 text-left font-semibold"
+          className="white-area flex h-full min-w-0 flex-1 items-start overflow-hidden pl-1 pr-0.5 pt-0.5 text-left font-semibold"
           style={{ fontSize: `${fontSize}px` }}
         >
           <span

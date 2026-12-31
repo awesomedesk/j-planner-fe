@@ -91,7 +91,7 @@ export default function MyAccountPage() {
           {result && (
             <p
               role={result.tone === 'ok' ? 'status' : 'alert'}
-              className={`rounded-lg px-4 py-3 text-sm ${result.tone === 'ok' ? 'bg-success-bg text-success' : 'border border-danger-line bg-white text-danger'}`}
+              className={`rounded-lg px-4 py-3 text-sm ${result.tone === 'ok' ? 'bg-success-bg text-success' : 'border border-danger-line white-area bg-white text-tp-danger'}`}
             >
               {result.text}
             </p>

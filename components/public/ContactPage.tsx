@@ -10,7 +10,7 @@ import PublicShell from './PublicShell';
 export default function ContactPage({ email = CONTACT_EMAIL }: { email?: string | null }) {
   return (
     <PublicShell>
-      <article className="flex max-w-[640px] flex-col gap-4 rounded-2xl border border-tp-line bg-white p-5 text-ink fold:p-8">
+      <article className="flex max-w-[640px] flex-col gap-4 rounded-2xl border border-tp-line white-area bg-white p-5 text-ink fold:p-8">
         <h1 className="text-xl font-bold">문의</h1>
         {email ? (
           <p className="text-sm leading-relaxed">

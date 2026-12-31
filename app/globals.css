@@ -7,17 +7,77 @@
  * 기본값 = 녹색·라이트 (components/theme/theme_color.ts greenColorTheme).
  * ThemeProvider가 테마·다크 모드에 맞춰 --tp-dark ~ --tp-light를 바꾼다.
  * 나머지(--tp-muted 등)는 5색을 섞어 만들어서 따라 바뀐다.
+ *
+ * --l-*: 같은 테마의 밝은 모드 5색 (다크 모드에서도 그대로, ThemeProvider가 함께 넣는다)
  */
 :root {
+  --l-dark: #243119;
+  --l-theme1: #40543B;
+  --l-theme2: #CCD5AE;
+  --l-theme3: #E9EDC9;
+  --l-light: #FEFAE0;
+
   --tp-dark: #243119;
   --tp-theme1: #40543B;
   --tp-theme2: #CCD5AE;
   --tp-theme3: #E9EDC9;
   --tp-light: #FEFAE0;
 
+  /* 흰 입력칸의 테두리·초점: 모드와 관계없이 밝은 모드 값 */
+  --tp-field-line: color-mix(in srgb, var(--l-dark) 55%, var(--l-light));
+  --tp-field-focus: var(--l-theme1);
+  /* Theme2 바탕(주차 칸, 색 없는 블록) 위 글자 */
+  --tp-on-theme2: #26301F;
+}
+
+:root[data-color='GRAY'] {
+  --tp-on-theme2: #000000;
+}
+
+/*
+ * 쓰임별 색 (design-system v1.11, D-150). 섞어 만든 값은 선언한 자리의 5색으로 굳으므로 흰 영역에서 다시 선언한다.
+ */
+:root,
+.white-area {
   --tp-muted: color-mix(in srgb, var(--tp-dark) 68%, var(--tp-light));
   --tp-panel: color-mix(in srgb, var(--tp-theme3) 45%, var(--tp-light));
   --tp-line: color-mix(in srgb, var(--tp-theme2) 70%, var(--tp-light));
+  --tp-mark: color-mix(in srgb, var(--tp-theme1) 70%, var(--tp-light));
+  --tp-focus: var(--tp-theme1);
+  --tp-sunday: #A6323F;
+  --tp-saturday: #2F62A8;
+  --tp-danger-text: #B42318;
+  --tp-today-bg: color-mix(in srgb, var(--tp-light) 60%, #FFFFFF);
+  --tp-draft-line: #3B4A35;
+  --tp-draft-text: #26301F;
+  --tp-dot-ring: transparent;
+}
+
+:root[data-theme='dark'] {
+  --tp-sunday: #FFB3AD;
+  --tp-saturday: #A9C8FF;
+  --tp-danger-text: #FFB4A8;
+  --tp-today-bg: var(--tp-panel);
+  --tp-draft-line: var(--tp-dark);
+  --tp-draft-text: var(--tp-dark);
+  --tp-dot-ring: var(--tp-dark);
+}
+
+/*
+ * 늘 흰 바탕인 영역(카드·시트·확인 창·날짜 선택·입력칸·흰 행): 다크 모드에서도 같은 테마의 밝은 모드 값으로 되돌린다.
+ * `bg-white`를 쓰는 요소에는 늘 함께 붙인다 (test/theme/whiteArea.test.ts가 확인)
+ */
+.white-area {
+  --tp-dark: var(--l-dark);
+  --tp-theme1: var(--l-theme1);
+  --tp-theme2: var(--l-theme2);
+  --tp-theme3: var(--l-theme3);
+  --tp-light: var(--l-light);
+  color-scheme: light;
+}
+
+.white-area::placeholder {
+  color: var(--tp-muted);
 }
 
 html,

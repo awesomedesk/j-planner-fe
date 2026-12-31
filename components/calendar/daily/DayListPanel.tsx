@@ -101,7 +101,7 @@ const DayListPanel = forwardRef<HTMLButtonElement, DayListPanelProps>(function D
             if (item.kind === 'schedule') {
               return (
                 <li key={`s${source.id}`}>
-                  <button type="button" onClick={() => onOpenSchedule(item.schedule)} className={`${ITEM_CLASS} border border-tp-line bg-white text-ink`}>
+                  <button type="button" onClick={() => onOpenSchedule(item.schedule)} className={`${ITEM_CLASS} border border-tp-line white-area bg-white text-ink`}>
                     <span className="block font-semibold">{source.title}</span>
                     {details}
                   </button>
@@ -110,7 +110,7 @@ const DayListPanel = forwardRef<HTMLButtonElement, DayListPanelProps>(function D
             }
             const { todo } = item;
             return (
-              <li key={`t${todo.id}`} className="flex items-start gap-1 rounded-lg border border-tp-line bg-white p-1 text-ink">
+              <li key={`t${todo.id}`} className="flex items-start gap-1 rounded-lg border border-tp-line white-area bg-white p-1 text-ink">
                 <input
                   type="checkbox"
                   aria-label={`${todo.title} 완료`}

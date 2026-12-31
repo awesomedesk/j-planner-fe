@@ -60,7 +60,7 @@ export default function TimetableBlock({ layout, category, hourHeight, fontSize,
     >
       <div
         data-block-body
-        className="relative flex h-full overflow-hidden rounded"
+        className="relative flex h-full overflow-hidden rounded shadow-stripe-ring"
         style={{ background: blockBackground(category, schedule.color), color: readableTextColor(schedule.color) }}
       >
         <button
@@ -83,7 +83,7 @@ export default function TimetableBlock({ layout, category, hourHeight, fontSize,
             {schedule.title}
           </span>
           {hasDetail && (
-            <span className="truncate text-[11px] font-normal leading-[1.25] opacity-90" style={{ maxWidth: '100%' }}>
+            <span className="truncate text-[11px] font-normal leading-[1.25]" style={{ maxWidth: '100%' }}>
               {blockDetailText(schedule, clock)}
             </span>
           )}
@@ -97,7 +97,7 @@ export default function TimetableBlock({ layout, category, hourHeight, fontSize,
             title="링크 열기"
             onClick={(event) => event.stopPropagation()}
             onDoubleClick={(event) => event.stopPropagation()}
-            className="shrink-0 pr-1 pt-1 opacity-85 hover:opacity-100"
+            className="shrink-0 pr-1 pt-1"
           >
             <Icon name="link" size={11} strokeWidth={2.4} />
           </a>

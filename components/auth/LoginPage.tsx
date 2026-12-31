@@ -100,7 +100,7 @@ function LoginCard() {
 /** 구글 결과 안내 한 줄 (06 SITE-05a). 같은 이메일 계정이 있으면 [비밀번호 찾기]도 */
 function GoogleResultLine({ code }: { code: GoogleResultCode }) {
   return (
-    <div role="alert" className="flex flex-col items-center gap-1 text-center text-[13px] text-danger">
+    <div role="alert" className="flex flex-col items-center gap-1 text-center text-[13px] text-tp-danger">
       <p>{googleResultMessage(code)}</p>
       {code === 'GOOGLE_EMAIL_ACCOUNT_EXISTS' && (
         <a href="/password/forgot" className="font-medium text-ink underline">

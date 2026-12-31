@@ -127,12 +127,14 @@ export const listTimeLabel = (schedule: Schedule, date: LocalDate) => {
 
 /**
  * 막대 몸통 색에 맞는 글자색 (D-019: 흰색/검은색 자동)
- * 색이 없으면(null) 테마 Theme2라 밝은 색 → 어두운 글자
+ * 색이 없으면(null) 테마 Theme2 바탕의 글자색
  */
 export const DARK_TEXT = '#26301F'; // tailwind 'ink'와 같은 색
 export const LIGHT_TEXT = '#FFFFFF';
+/** Theme2 바탕 위 글자: 진한 글자, 회색 테마만 검정 (D-150) */
+const ON_THEME2 = 'var(--tp-on-theme2)';
 export const readableTextColor = (hex: string | null) => {
-  if (!hex) return DARK_TEXT;
+  if (!hex) return ON_THEME2;
   const value = hex.replace('#', '');
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(value.slice(i, i + 2), 16));
   const brightness = (r * 299 + g * 587 + b * 114) / 1000 / 255;

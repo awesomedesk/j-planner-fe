@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import type { Settings, SettingsUpdateRequest } from '@/types/api';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
+import Switch from '@components/form/Switch';
 import Icon from '@components/icons/LineIcon';
 import SidebarItemsEditor from '@components/sidebar/SidebarItemsEditor';
 import { noticeOfSaveResult, saveSettingsQuietly, selectSettings, SETTINGS_RECHECKED, SETTINGS_UNCONFIRMED, type SaveResult } from '@store/slices/settingsSlice';
@@ -52,10 +53,6 @@ type ReportResult = (names: SettingName[], result: Problem | 'saved') => void;
 const openPanel: { report: ReportResult | null } = { report: null };
 
 /** 스위치 모양 (시안 calendar-settings, #504): 46×28 막대 + 22px 손잡이. 꺼짐·켜짐을 색과 손잡이 자리로 함께 알린다 */
-const SWITCH_CLASS =
-  "relative h-7 w-[46px] shrink-0 cursor-pointer appearance-none rounded-full border border-tp-muted bg-tp-line transition-colors checked:border-tp-primary checked:bg-tp-primary " +
-  "after:absolute after:left-0.5 after:top-0.5 after:h-[22px] after:w-[22px] after:rounded-full after:border after:border-tp-muted after:bg-tp-bg after:transition-[left] after:content-[''] checked:after:left-5 checked:after:border-transparent";
-
 const COLOR_THEME_LABEL: Record<ColorThemeCode, string> = { GREEN: '녹색', BROWN: '갈색', GRAY: '무채색' };
 
 /**
@@ -153,7 +150,7 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
             const names = status.problems.filter((problem) => problem.kind === kind).map(({ name }) => SETTING_LABEL[name]);
             if (names.length === 0) return null;
             return (
-              <p key={kind} className={kind === 'rechecked' ? undefined : 'text-danger'}>
+              <p key={kind} className={kind === 'rechecked' ? undefined : 'text-tp-danger'}>
                 {`${names.join(', ')}: ${PROBLEM_TEXT[kind]}`}
               </p>
             );
@@ -217,12 +214,9 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
       />
       <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-semibold">
         다크 모드
-        <input
-          type="checkbox"
-          role="switch"
+        <Switch
           checked={settings.darkMode}
           onChange={(event) => void save({ darkMode: event.target.checked })}
-          className={SWITCH_CLASS}
         />
       </label>
       <Choices

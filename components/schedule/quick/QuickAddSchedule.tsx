@@ -207,8 +207,8 @@ export default function QuickAddSchedule({
         style={style}
         className={
           isSheet
-            ? 'fixed inset-x-0 bottom-0 z-50 flex flex-col overflow-y-auto rounded-t-[18px] bg-white px-4 pb-4 pt-2 text-ink shadow-[0_-8px_24px_rgba(0,0,0,0.15)]'
-            : 'fixed z-50 flex flex-col rounded-[14px] bg-white p-4 text-ink shadow-2xl'
+            ? 'fixed inset-x-0 bottom-0 z-50 flex flex-col overflow-y-auto rounded-t-[18px] white-area bg-white px-4 pb-4 pt-2 text-ink shadow-[0_-8px_24px_rgba(0,0,0,0.15)]'
+            : 'fixed z-50 flex flex-col rounded-[14px] white-area bg-white p-4 text-ink shadow-2xl'
         }
         {...(isSheet ? { 'data-swipe-ignore': true } : {})}
       >
@@ -293,7 +293,7 @@ export default function QuickAddSchedule({
               />
             )}
             {rangeError && (
-              <p id="quick-add-range-error" role="alert" className="text-xs font-semibold text-danger">
+              <p id="quick-add-range-error" role="alert" className="text-xs font-semibold text-tp-danger">
                 {rangeError}
               </p>
             )}
@@ -302,13 +302,13 @@ export default function QuickAddSchedule({
           <FieldError message={errors.startTime ?? errors.endTime ?? errors.endDate} />
 
           {form.formError && (
-            <p role="alert" className="whitespace-pre-line text-sm text-danger">
+            <p role="alert" className="whitespace-pre-line text-sm text-tp-danger">
               {form.formError}
             </p>
           )}
 
           {/* 모바일 시트: 저장 줄은 아래에 붙어 늘 보인다 (#369, 작은 높이·키보드에서도) */}
-          <div className={`mt-1 flex items-center justify-between gap-2 ${isSheet ? 'sticky bottom-0 -mx-4 border-t border-tp-line bg-white px-4 pt-2' : ''}`}>
+          <div className={`mt-1 flex items-center justify-between gap-2 ${isSheet ? 'sticky bottom-0 -mx-4 border-t border-tp-line white-area bg-white px-4 pt-2' : ''}`}>
             <button type="button" onClick={() => onOpenDetail(values)} className="text-[13px] font-semibold text-tp-primary underline-offset-2 hover:underline">
               자세히 입력
             </button>
@@ -361,7 +361,7 @@ function DateButton({ which, label, text, badge = null, invalid = false, expande
       aria-describedby={invalid ? 'quick-add-range-error' : undefined}
       data-invalid={invalid || undefined}
       onClick={onClick}
-      className="inline-flex h-10 min-w-0 items-center gap-1 rounded-lg border border-tp-line bg-white px-2 text-sm text-ink data-[invalid]:border-danger"
+      className="inline-flex h-10 min-w-0 items-center gap-1 rounded-lg border border-tp-field-line white-area bg-white px-2 text-sm text-ink data-[invalid]:border-danger"
     >
       <span className="truncate">{text}</span>
       {badge && <span className="shrink-0 rounded bg-tp-secondary px-1 text-[11px] font-semibold text-tp-on-secondary">{badge}</span>}
@@ -372,5 +372,5 @@ function DateButton({ which, label, text, badge = null, invalid = false, expande
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
-  return <p className="text-xs text-danger">{message}</p>;
+  return <p className="text-xs text-tp-danger">{message}</p>;
 }

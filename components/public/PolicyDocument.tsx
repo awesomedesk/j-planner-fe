@@ -23,7 +23,7 @@ const TOC_ID = 'policy-toc';
 const VERSIONS_ID = 'policy-versions';
 const CONTACT_ID = 'policy-contact';
 
-const FRAME = 'rounded-2xl border border-tp-line bg-white p-5 text-ink fold:p-8 print:border-0 print:p-0';
+const FRAME = 'rounded-2xl border border-tp-line white-area bg-white p-5 text-ink fold:p-8 print:border-0 print:p-0';
 /** 링크로 옮겨 온 제목에 초점 테두리 */
 const JUMP_TARGET = 'scroll-mt-4 focus:outline focus:outline-[3px] focus:outline-offset-[3px] focus:outline-tp-primary';
 const TITLE_CLASS = `text-[21px] font-bold leading-snug tablet:text-2xl ${JUMP_TARGET}`;

@@ -30,7 +30,7 @@ export default function ScheduleBar({ schedule, date, category, onOpen }: Schedu
   const linkUrl = safeHttpUrl(schedule.url);
   return (
     <div
-      className="flex h-[18px] min-w-0 shrink-0 items-center rounded text-[11px] font-medium leading-none"
+      className="flex h-[18px] min-w-0 shrink-0 items-center rounded text-[11px] shadow-stripe-ring font-medium leading-none"
       style={{ background: blockBackground(category, schedule.color), color: textColor }}
     >
       <button
@@ -43,7 +43,7 @@ export default function ScheduleBar({ schedule, date, category, onOpen }: Schedu
         title={schedule.title}
         className="h-full min-w-0 flex-1 truncate pl-[11px] pr-1.5 text-left"
       >
-        {time && <span className="mr-1 opacity-85">{time}</span>}
+        {time && <span className="mr-1">{time}</span>}
         {schedule.title}
       </button>
       {linkUrl && (
@@ -55,7 +55,7 @@ export default function ScheduleBar({ schedule, date, category, onOpen }: Schedu
           title="링크 열기"
           onClick={(event) => event.stopPropagation()}
           onDoubleClick={(event) => event.stopPropagation()}
-          className="inline-flex h-full shrink-0 items-center pr-1.5 opacity-85 hover:opacity-100"
+          className="inline-flex h-full shrink-0 items-center pr-1.5"
         >
           <Icon name="link" size={11} strokeWidth={2.4} />
         </a>

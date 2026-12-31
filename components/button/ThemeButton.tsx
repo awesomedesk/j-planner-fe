@@ -23,7 +23,7 @@ interface ThemeButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const VARIANT_CLASS: Record<ThemeButtonVariant, string> = {
   primary: 'border border-tp-primary bg-tp-primary text-tp-on-primary',
   secondary: 'border border-tp-secondary-line bg-tp-secondary text-tp-on-secondary',
-  danger: 'border border-transparent bg-transparent text-danger',
+  danger: 'border border-transparent bg-transparent text-tp-danger',
 };
 
 const SIZE_CLASS: Record<ThemeButtonSize, { text: string; icon: string }> = {

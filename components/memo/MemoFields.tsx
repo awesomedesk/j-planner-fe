@@ -9,7 +9,7 @@ import MemoTitleCounter from './MemoTitleCounter';
 import { MEMO_TITLE_MAX_LENGTH, formatMemoDate } from './utils/memoUtils';
 
 const MEMO_INPUT_CLASS =
-  'w-full rounded-lg border border-tp-line bg-white px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-tp-theme2 aria-[invalid=true]:border-danger';
+  'w-full rounded-lg border border-tp-field-line white-area bg-white px-3 py-2.5 text-ink outline-none focus:ring-2 focus:ring-inset focus:ring-tp-field-focus aria-[invalid=true]:border-danger';
 
 interface MemoFieldsProps {
   formId: string;
@@ -49,7 +49,7 @@ export default function MemoFields({ formId, form, footerAction }: MemoFieldsPro
           className={`${MEMO_INPUT_CLASS} text-base font-bold`}
         />
         <div id={`${formId}-title-help`} className="flex justify-between gap-2 text-xs">
-          <span className="text-danger">{errors.title}</span>
+          <span className="text-tp-danger">{errors.title}</span>
           <MemoTitleCounter title={values.title} />
         </div>
       </div>
@@ -65,14 +65,14 @@ export default function MemoFields({ formId, form, footerAction }: MemoFieldsPro
           className={`${MEMO_INPUT_CLASS} min-h-[240px] flex-1 resize-none text-sm leading-relaxed`}
         />
         {errors.content && (
-          <p id={`${formId}-content-error`} className="text-xs text-danger">
+          <p id={`${formId}-content-error`} className="text-xs text-tp-danger">
             {errors.content}
           </p>
         )}
       </div>
 
       {form.formError && (
-        <p role="alert" className="whitespace-pre-line text-sm text-danger">
+        <p role="alert" className="whitespace-pre-line text-sm text-tp-danger">
           {form.formError}
         </p>
       )}
