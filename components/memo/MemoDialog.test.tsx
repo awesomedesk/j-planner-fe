@@ -63,6 +63,18 @@ describe('메모 창 OV-06 (US-25)', () => {
     expect(screen.queryByLabelText(/날짜/)).not.toBeInTheDocument();
   });
 
+  it('고른 메모의 내용 줄은 보조 글자색을 쓰지 않고, 다른 줄은 그대로 쓴다 (D-150, #521)', async () => {
+    const { user } = open('list');
+    await waitFor(() => expect(titleInput()).toHaveValue('읽을 책 목록'));
+    const rowOf = (title: string) => within(memoList()).getByText(title).closest('button')!;
+    expect(rowOf('읽을 책 목록')).toHaveAttribute('aria-current', 'true');
+    expect(rowOf('읽을 책 목록').querySelector('.text-tp-muted')).toBeNull();
+    expect(rowOf('여행 준비물').querySelector('.text-tp-muted')).not.toBeNull();
+    await user.click(rowOf('여행 준비물'));
+    expect(rowOf('여행 준비물').querySelector('.text-tp-muted')).toBeNull();
+    expect(rowOf('읽을 책 목록').querySelector('.text-tp-muted')).not.toBeNull();
+  });
+
   it('검색 칸이 없다 (D-030)', async () => {
     open('list');
     await waitFor(() => expect(listTexts()).toHaveLength(4));
