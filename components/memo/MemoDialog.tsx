@@ -151,7 +151,8 @@ function MemoListButton({ memo, isSelected, onSelect }: MemoListButtonProps) {
       }`}
     >
       <span className="w-full truncate text-sm font-semibold">{getMemoHeading(memo)}</span>
-      {preview && <span className="w-full truncate text-xs text-tp-muted">{preview}</span>}
+      {/* 고른 줄은 바탕이 Theme3이라 보조 글자색(muted) 대신 버튼 글자색 그대로 (D-150, #521) */}
+      {preview && <span className={`w-full truncate text-xs ${isSelected ? '' : 'text-tp-muted'}`}>{preview}</span>}
     </button>
   );
 }
