@@ -53,7 +53,7 @@ export default function SiteNoticeBand() {
             <span aria-hidden="true" className="whitespace-nowrap rounded-full border border-tp-primary px-2 py-px text-xs font-bold">
               공지
             </span>
-            <p className="my-1 line-clamp-2 min-w-0 flex-[1_1_180px] font-semibold">{notice.title}</p>
+            <p className="my-1 line-clamp-2 min-w-0 flex-[1_1_120px] font-semibold">{notice.title}</p>
             <a
               href={NOTICE_PATH}
               className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-center whitespace-nowrap font-bold underline underline-offset-[3px]"
