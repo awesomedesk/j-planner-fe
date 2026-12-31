@@ -4,7 +4,7 @@ import type { components } from '@/types/api/schema';
 
 import { json, mockApi, problem } from '@/test/mockApi';
 
-import apiClient, { ApiError, isApiError } from './client';
+import apiClient, { ApiClient, ApiError, isApiError } from './client';
 import { toErrorMessage } from './errorMessage';
 import type { ApiErrorCode } from './types';
 
@@ -77,5 +77,55 @@ describe('오류 → ApiError (US-03, 08-api-design 2-6)', () => {
   it('화면 문구: ApiError면 그 메시지, 아니면 기본 문구', () => {
     expect(toErrorMessage(new ApiError({ message: '없어요', status: 404, code: 'NOT_FOUND' }))).toBe('없어요');
     expect(toErrorMessage(new Error('boom'))).toBe('요청을 처리하지 못했어요. 잠시 후 다시 시도하세요.');
+  });
+});
+
+describe('제한 시간은 본문을 다 읽을 때까지 (US-26, D-149, #516)', () => {
+  /** 머리글은 바로 오고 본문은 rest가 정하는 대로. 진짜 fetch처럼 요청을 멈추면 본문 읽기도 끊긴다 */
+  const bodyThat = (status: number, rest: (body: ReadableStreamDefaultController<Uint8Array>) => void) => {
+    const signals: AbortSignal[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      const signal = init.signal as AbortSignal;
+      signals.push(signal);
+      const stream = new ReadableStream<Uint8Array>({
+        start(body) {
+          body.enqueue(new TextEncoder().encode('{"a":'));
+          signal.addEventListener('abort', () => body.error(new DOMException('aborted', 'AbortError')));
+          rest(body);
+        },
+      });
+      return new Response(stream, { status, headers: { 'Content-Type': 'application/json' } });
+    });
+    return signals;
+  };
+  const client = new ApiClient({ baseURL: 'http://api.test', timeout: 40 });
+  const stall = () => undefined;
+
+  it.each([200, 400, 500])('%i 응답의 본문이 멈추면 시간 초과(TIMEOUT)로 끝낸다', async (status) => {
+    bodyThat(status, stall);
+    const error = await client.get('/settings').catch((e) => e);
+    expect(error).toMatchObject({ status: 0, code: 'TIMEOUT', message: '응답이 늦어 요청을 멈췄어요. 다시 시도하세요.' });
+  });
+
+  it('제한 시간 안에 늦게 끝난 본문은 그대로 돌려주고, 끝난 뒤에는 요청을 멈추지 않는다', async () => {
+    const signals = bodyThat(200, (body) =>
+      setTimeout(() => {
+        body.enqueue(new TextEncoder().encode('1}'));
+        body.close();
+      }, 10)
+    );
+    await expect(client.get('/settings')).resolves.toEqual({ a: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(signals[0].aborted).toBe(false);
+  });
+
+  it('정상 응답의 본문이 도중에 끊기면 연결 오류(NETWORK_ERROR)', async () => {
+    bodyThat(200, (body) => body.error(new TypeError('network error')));
+    expect(await client.get('/settings').catch((e) => e)).toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
+  });
+
+  it('오류 응답의 본문이 끊기면 받은 상태 코드를 그대로 알린다', async () => {
+    bodyThat(409, (body) => body.error(new TypeError('network error')));
+    expect(await client.get('/settings').catch((e) => e)).toMatchObject({ status: 409, code: 'UNKNOWN_ERROR' });
   });
 });

@@ -481,3 +481,178 @@ describe('설정 저장의 응답을 받지 못했을 때 (US-26, D-149, #463)',
     expect(selectNotices(store.getState()).map((notice) => notice.message)).toEqual([UNCONFIRMED]);
   });
 });
+
+describe('저장하는 동안 설정을 새로 읽을 때 (US-26, D-149, #516)', () => {
+  const ME = { email: 'qa-a@example.com', name: '가', hasPassword: true, loginMethods: ['EMAIL'] } as Me;
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  /** 답을 손으로 주는 서버. read(값) = GET 응답 */
+  const server = () => {
+    const patches: { ok: () => void; reject: () => void; lose: () => void }[] = [];
+    const reads: ((value: Partial<Settings>) => void)[] = [];
+    mockApi({
+      'PATCH /settings': (req) =>
+        new Promise((resolve, reject) =>
+          patches.push({
+            ok: () => resolve(json(200, { ...DEFAULT_SETTINGS, ...(req.body as object) })),
+            reject: () => resolve(problem(400, 'VALIDATION_FAILED', '거절')),
+            lose: () => reject(new TypeError('Failed to fetch')),
+          })
+        ),
+      'GET /settings': () => new Promise((resolve) => reads.push((value) => resolve(json(200, { ...DEFAULT_SETTINGS, ...value })))),
+    });
+    return { patches, reads };
+  };
+  const value = (store: ReturnType<typeof makeStore>) => selectSettings(store.getState());
+  const hide = (store: ReturnType<typeof makeStore>) => store.dispatch(saveSettingsQuietly({ showWeekNumbers: false })).unwrap();
+
+  it('저장을 기다리는 항목은 덮지 않고 나머지는 새 값을 쓴다 (돌려주는 값도 같음)', async () => {
+    const { patches, reads } = server();
+    const store = makeStore();
+    const saving = hide(store);
+    const reading = store.dispatch(fetchSettings()).unwrap();
+    await tick();
+    reads[0]({ showWeekNumbers: true, weekStartDay: 'MON', colorTheme: 'BROWN' });
+    const expected = { ...DEFAULT_SETTINGS, showWeekNumbers: false, weekStartDay: 'MON', colorTheme: 'BROWN' };
+    expect(await reading).toEqual(expected);
+    expect(value(store)).toEqual(expected);
+    expect(selectColorTheme(store.getState())).toBe('BROWN');
+    patches[0].ok();
+    expect(await saving).toBe('saved');
+    expect(value(store)).toEqual(expected);
+  });
+
+  it('다크 모드·색 테마를 저장하는 중이면 화면 테마도 옛 값으로 돌아가지 않는다', async () => {
+    const { patches, reads } = server();
+    const store = makeStore();
+    const saving = store.dispatch(saveSettings({ darkMode: true }));
+    const reading = store.dispatch(fetchSettings());
+    await tick();
+    reads[0]({ darkMode: false });
+    await reading;
+    expect(selectDarkMode(store.getState())).toBe(true);
+    patches[0].ok();
+    await saving;
+    expect(selectDarkMode(store.getState())).toBe(true);
+  });
+
+  it('새로 읽은 뒤 저장이 거절되면 마지막에 저장된 값으로 돌아간다', async () => {
+    const { patches, reads } = server();
+    const store = makeStore();
+    const saving = hide(store);
+    const reading = store.dispatch(fetchSettings());
+    await tick();
+    reads[0]({ weekStartDay: 'MON' });
+    await reading;
+    patches[0].reject();
+    expect(await saving).toBe('failed');
+    expect(value(store)).toEqual({ ...DEFAULT_SETTINGS, weekStartDay: 'MON' });
+  });
+
+  it('읽는 동안 저장이 먼저 끝나도, 저장 전에 읽은 옛 값으로 덮지 않는다', async () => {
+    const { patches, reads } = server();
+    const store = makeStore();
+    const saving = hide(store);
+    const reading = store.dispatch(fetchSettings());
+    await tick();
+    patches[0].ok();
+    await saving;
+    reads[0]({ showWeekNumbers: true });
+    await reading;
+    expect(value(store).showWeekNumbers).toBe(false);
+  });
+
+  it('읽기 시작한 뒤에 바꾼 항목도 덮지 않는다', async () => {
+    const { patches, reads } = server();
+    const store = makeStore();
+    const reading = store.dispatch(fetchSettings());
+    await tick();
+    const saving = hide(store);
+    patches[0].ok();
+    await saving;
+    reads[0]({ showWeekNumbers: true, slotMinutes: 30 });
+    await reading;
+    expect(value(store)).toEqual({ ...DEFAULT_SETTINGS, showWeekNumbers: false, slotMinutes: 30 });
+  });
+
+  it('저장 여부를 모르는 항목도 덮지 않고, 저장이 끝난 뒤 새로 읽으면 새 값을 쓴다', async () => {
+    const { patches, reads } = server();
+    const store = makeStore();
+    const saving = hide(store);
+    patches[0].lose();
+    await tick(); // reads[0] = 응답을 못 받은 뒤 한 번 다시 읽기
+    const reading = store.dispatch(fetchSettings());
+    await tick();
+    reads[1]({ showWeekNumbers: true, slotMinutes: 30 });
+    await reading;
+    expect(value(store)).toMatchObject({ showWeekNumbers: false, slotMinutes: 30 });
+    reads[0]({ showWeekNumbers: false });
+    expect(await saving).toBe('rechecked');
+    const later = store.dispatch(fetchSettings());
+    await tick();
+    reads[2]({ showWeekNumbers: true });
+    await later;
+    expect(value(store).showWeekNumbers).toBe(true);
+  });
+
+  it('계정이 바뀌면 새 회원의 설정을 그대로 쓰고, 이전 회원이 읽던 응답은 버린다', async () => {
+    const { patches, reads } = server();
+    const store = makeStore();
+    store.dispatch(sessionRenewed(ME));
+    const saving = hide(store);
+    const old = store.dispatch(fetchSettings());
+    await tick();
+    store.dispatch(sessionRenewed({ ...ME, email: 'qa-b@example.com' }));
+    const next = store.dispatch(fetchSettings());
+    await tick();
+    const NEXT = { ...DEFAULT_SETTINGS, showWeekNumbers: true, colorTheme: 'GRAY' as const };
+    reads[1](NEXT);
+    await next;
+    expect(value(store)).toEqual(NEXT);
+    reads[0]({ showWeekNumbers: false, colorTheme: 'BROWN' });
+    await old;
+    patches[0].reject();
+    expect(await saving).toBe('superseded');
+    expect(value(store)).toEqual(NEXT);
+    expect(selectColorTheme(store.getState())).toBe('GRAY');
+    expect(selectNotices(store.getState())).toHaveLength(0);
+  });
+
+  it('둘러보기에서는 회원이 저장하던 값이 아니라 예시 설정을 쓰고, 돌아와 읽으면 서버 값을 쓴다', async () => {
+    const { patches, reads } = server();
+    const store = makeStore();
+    const saving = hide(store);
+    installDemoMode(createDemoBackend(buildDemoData(new Date(2026, 10, 26)), () => undefined));
+    await store.dispatch(fetchSettings());
+    expect(value(store)).toEqual(DEFAULT_SETTINGS);
+    patches[0].ok();
+    expect(await saving).toBe('superseded');
+    installDemoMode(null);
+    const reading = store.dispatch(fetchSettings());
+    await tick();
+    reads[0]({ showWeekNumbers: false });
+    await reading;
+    expect(value(store).showWeekNumbers).toBe(false);
+  });
+
+  it('응답 본문이 멈춰도 10초 뒤 다음 변경을 보낸다', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const bodies: string[] = [];
+      vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+        if (init.method === 'PATCH') bodies.push(String(init.body));
+        if (bodies.length !== 1 || init.method !== 'PATCH') return new Response(JSON.stringify(DEFAULT_SETTINGS), { status: 200 });
+        const stream = new ReadableStream({ start: (body) => init.signal?.addEventListener('abort', () => body.error(new DOMException('aborted', 'AbortError'))) });
+        return new Response(stream, { status: 200 });
+      });
+      const store = makeStore();
+      const results = [hide(store), store.dispatch(saveSettingsQuietly({ weekStartDay: 'MON' })).unwrap()];
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(bodies).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(bodies).toEqual(['{"showWeekNumbers":false}', '{"weekStartDay":"MON"}']);
+      expect(await Promise.all(results)).toEqual(['rechecked', 'saved']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
