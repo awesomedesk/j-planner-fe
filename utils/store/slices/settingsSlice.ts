@@ -45,19 +45,6 @@ const keysOf = (patch: SettingsUpdateRequest) => Object.keys(patch) as SettingsK
 const pick = (settings: Settings, keys: SettingsKey[]): SettingsUpdateRequest =>
   Object.fromEntries(keys.map((key) => [key, settings[key]])) as SettingsUpdateRequest;
 
-export const fetchSettings = createAsyncThunk<Settings, void, { rejectValue: string }>(
-  'settings/fetch',
-  async (_, { dispatch, rejectWithValue }) => {
-    try {
-      return await settingsApi.get();
-    } catch (error) {
-      const message = toErrorMessage(error);
-      dispatch(showNotice(message, 'error'));
-      return rejectWithValue(message);
-    }
-  }
-);
-
 /**
  * 저장 결과 (#463, D-149)
  * - superseded: 답을 받기 전에 같은 항목을 또 바꿈(뒤 요청이 화면·안내를 맡음), 또는 계정이 바뀌거나 둘러보기로 가서 버림
@@ -77,6 +64,8 @@ type GetState = () => SaveState;
 /** 저장 대기열 (D-149, #463). 설정 PATCH는 항목과 상관없이 바꾼 순서대로 한 번에 하나만 보낸다 */
 interface SaveQueue {
   account: string | undefined;
+  /** 계정이 바뀌거나 둘러보기로 가서 버린 줄. 다시 쓰지 않는다 */
+  isDropped: boolean;
   /** 맨 뒤 요청이 끝나는 때. 비어 있으면 null */
   tail: Promise<void> | null;
   /** 바꿀 때마다 1씩. 다시 읽는 동안 새 변경이 있었는지 본다 */
@@ -94,12 +83,12 @@ const saveQueues = new WeakMap<GetState, SaveQueue>();
 
 const accountOf = (getState: GetState) => getState().auth?.me?.email.trim().toLowerCase();
 
-/** 계정이 바뀌었으면 새 줄로 시작한다 (앞 요청이 끝나기를 기다리는 것만 이어받음) */
+/** 계정이 바뀌었거나 버린 줄이면 새 줄로 시작한다 (앞 요청이 끝나기를 기다리는 것만 이어받음) */
 const queueOf = (getState: GetState): SaveQueue => {
   const account = accountOf(getState);
   const before = saveQueues.get(getState);
-  if (before && before.account === account) return before;
-  const queue: SaveQueue = { account, tail: before?.tail ?? null, version: 0, latest: new Map(), confirmed: new Map(), lost: new Set(), recheck: null };
+  if (before && before.account === account && !before.isDropped) return before;
+  const queue: SaveQueue = { account, isDropped: false, tail: before?.tail ?? null, version: 0, latest: new Map(), confirmed: new Map(), lost: new Set(), recheck: null };
   saveQueues.set(getState, queue);
   return queue;
 };
@@ -117,11 +106,17 @@ const finishRecheck = (queue: SaveQueue, result: SaveResult) => {
   queue.recheck = null;
 };
 
+const dropQueue = (queue: SaveQueue): SaveResult => {
+  queue.isDropped = true;
+  finishRecheck(queue, 'superseded');
+  return 'superseded';
+};
+
 /** 줄이 빈 뒤 한 번 읽어 저장 여부를 모르는 항목만 맞춘다. 그사이 새로 바꿨으면 버리고, 그 변경이 끝난 뒤 다시 읽는다 */
 const runRecheck = async (queue: SaveQueue, isStale: () => boolean, dispatch: (action: unknown) => unknown) => {
   const { version, lost, confirmed } = queue;
   const value = await settingsApi.get().catch(() => null);
-  if (isStale()) return finishRecheck(queue, 'superseded');
+  if (isStale()) return void dropQueue(queue);
   if (queue.version !== version) return;
   if (!value) return finishRecheck(queue, 'unconfirmed');
   dispatch(applySettings(pick({ ...DEFAULT_SETTINGS, ...value }, [...lost])));
@@ -143,7 +138,7 @@ const runSave = async (
   const keys = keysOf(patch);
   const queue = queueOf(getState);
   const { latest, confirmed, lost } = queue;
-  const isStale = () => isRequestIntercepted() || accountOf(getState) !== queue.account;
+  const isStale = () => queue.isDropped || isRequestIntercepted() || accountOf(getState) !== queue.account;
   const id = Symbol('save');
   const mine = () => keys.filter((key) => latest.get(key) === id);
 
@@ -171,10 +166,7 @@ const runSave = async (
   const outcome = await sending;
   if (queue.tail === tail) queue.tail = null;
 
-  if (outcome === 'stale') {
-    finishRecheck(queue, 'superseded');
-    return 'superseded';
-  }
+  if (outcome === 'stale') return dropQueue(queue);
   if (outcome === 'lost') {
     keys.forEach((key) => lost.add(key));
     queue.recheck ??= newRecheck();
@@ -196,6 +188,39 @@ const runSave = async (
   const result = recheck ? await recheck : outcome === 'saved' ? 'saved' : isUnsure ? 'unconfirmed' : 'failed';
   return mine().length > 0 ? result : 'superseded';
 };
+
+/**
+ * 설정 읽기. 저장을 기다리거나 결과를 모르는 항목, 읽는 동안 바꾸거나 저장이 끝난 항목은 지금 값을 둔다 —
+ * 응답이 저장 전의 값일 수 있다 (#516). 읽는 동안 계정이 바뀌었거나 둘러보기를 드나들었으면 응답을 버린다
+ */
+export const fetchSettings = createAsyncThunk<Settings, void, { state: SaveState; rejectValue: string }>(
+  'settings/fetch',
+  async (_, { dispatch, getState, rejectWithValue }) => {
+    const isDemo = isRequestIntercepted();
+    const account = accountOf(getState);
+    const isStale = () => isRequestIntercepted() !== isDemo || accountOf(getState) !== account;
+    const { latest, confirmed } = queueOf(getState);
+    const savingAtStart = new Set(confirmed.keys());
+    const latestAtStart = new Map(latest);
+    try {
+      const value = { ...DEFAULT_SETTINGS, ...(await settingsApi.get()) };
+      if (isStale()) return rejectWithValue('');
+      const current = getState().settings.value;
+      const kept = isDemo
+        ? []
+        : keysOf(current).filter((key) => savingAtStart.has(key) || confirmed.has(key) || latest.get(key) !== latestAtStart.get(key));
+      const next: Settings = { ...value, ...pick(current, kept) };
+      // 고르는 것과 반영을 한 번에 — 그 사이 저장 결과가 끼어들지 않게
+      dispatch(applySettings(next));
+      return next;
+    } catch (error) {
+      if (isStale()) return rejectWithValue('');
+      const message = toErrorMessage(error);
+      dispatch(showNotice(message, 'error'));
+      return rejectWithValue(message);
+    }
+  }
+);
 
 /** 설정 바꾸기 (사이드바 등): 실패하면 알림으로 안내. 둘러보기는 막힘 안내만 (D-093) */
 export const saveSettings = createAsyncThunk<void, SettingsUpdateRequest, ThunkApi>('settings/save', async (patch, api) => {
@@ -223,9 +248,8 @@ const settingsSlice = createSlice({
       .addCase(fetchSettings.pending, (state) => {
         state.status = 'loading';
       })
-      .addCase(fetchSettings.fulfilled, (state, action) => {
-        state.status = 'loaded';
-        state.value = { ...DEFAULT_SETTINGS, ...action.payload };
+      .addCase(fetchSettings.fulfilled, (state) => {
+        state.status = 'loaded'; // 값은 fetchSettings가 applySettings로 이미 반영
       })
       .addCase(fetchSettings.rejected, (state) => {
         state.status = 'failed';

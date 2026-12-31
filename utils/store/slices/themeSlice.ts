@@ -1,6 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
-import { applySettings, fetchSettings } from './settingsSlice';
+import { applySettings } from './settingsSlice';
 import {
   DEFAULT_COLOR_THEME,
   DEFAULT_DARK_MODE,
@@ -34,10 +34,6 @@ const themeSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchSettings.fulfilled, (state, action) => {
-        state.colorTheme = action.payload.colorTheme ?? state.colorTheme;
-        state.darkMode = action.payload.darkMode ?? state.darkMode;
-      })
       .addCase(applySettings, (state, action) => {
         if (action.payload.colorTheme !== undefined) state.colorTheme = action.payload.colorTheme;
         if (action.payload.darkMode !== undefined) state.darkMode = action.payload.darkMode;

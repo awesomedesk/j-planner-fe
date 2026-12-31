@@ -114,6 +114,12 @@ export function setUnauthenticatedHandler(handler: UnauthenticatedHandler | null
   unauthenticatedHandler = handler;
 }
 
+/** 받은 응답과 다 읽은 본문 */
+interface Reply {
+  response: Response;
+  text: string;
+}
+
 const isAuthCheck = (method: HttpMethod, path: string) => path.startsWith('/auth/') || (method === 'GET' && path === '/me');
 
 function parseRetryAfter(value: string | null): number | undefined {
@@ -165,8 +171,8 @@ export class ApiClient {
     if (requestInterceptor) return Promise.resolve(); // 둘러보기: 서버에 가지 않음
     if (!this.csrfRequest) {
       this.csrfRequest = this.send('GET', '/auth/csrf', {})
-        .then(async (response) => {
-          if (!response.ok) throw await this.toApiError(response);
+        .then((reply) => {
+          if (!reply.response.ok) throw this.toApiError(reply);
         })
         .finally(() => {
           this.csrfRequest = null;
@@ -181,37 +187,32 @@ export class ApiClient {
     options: { params?: QueryParams; body?: unknown } = {}
   ): Promise<T> {
     if (requestInterceptor) return (await requestInterceptor({ method, path, ...options })) as T;
-    let response = await this.send(method, path, options);
+    let reply = await this.send(method, path, options);
 
     // CSRF 토큰이 틀렸으면 새로 받아 한 번만 다시 (08 13-2)
-    if (response.status === 403) {
-      const error = await this.toApiError(response);
+    if (reply.response.status === 403) {
+      const error = this.toApiError(reply);
       if (error.code !== 'CSRF_INVALID') throw error;
       await this.fetchCsrfToken();
-      response = await this.send(method, path, options);
+      reply = await this.send(method, path, options);
     }
 
     // 로그인이 끝났으면 로그인 담당에게 묻고, 다시 로그인했으면 같은 요청을 한 번만 다시 (D-072)
-    if (response.status === 401 && unauthenticatedHandler && !isAuthCheck(method, path)) {
-      const error = await this.toApiError(response);
+    if (reply.response.status === 401 && unauthenticatedHandler && !isAuthCheck(method, path)) {
+      const error = this.toApiError(reply);
       const retry = await unauthenticatedHandler({ method, path });
       if (!retry) throw error;
-      response = await this.send(method, path, options);
+      reply = await this.send(method, path, options);
     }
 
-    if (!response.ok) {
-      throw await this.toApiError(response);
+    if (!reply.response.ok) {
+      throw this.toApiError(reply);
     }
-
-    if (response.status === 204) {
-      return undefined as T;
-    }
-    const text = await response.text();
-    return (text ? JSON.parse(text) : undefined) as T;
+    return (reply.text ? JSON.parse(reply.text) : undefined) as T;
   }
 
-  /** 요청 한 번 (바꾸는 요청이면 CSRF 헤더를 붙인다. 쿠키가 없으면 먼저 받는다) */
-  private async send(method: HttpMethod, path: string, options: { params?: QueryParams; body?: unknown }): Promise<Response> {
+  /** 요청 한 번 (바꾸는 요청이면 CSRF 헤더를 붙인다. 쿠키가 없으면 먼저 받는다). 제한 시간은 본문을 다 읽을 때까지 (#516) */
+  private async send(method: HttpMethod, path: string, options: { params?: QueryParams; body?: unknown }): Promise<Reply> {
     const url = `${this.baseURL}${API_PREFIX}${path}${buildQuery(options.params)}`;
     const hasBody = options.body !== undefined;
 
@@ -232,15 +233,21 @@ export class ApiClient {
     const timeoutId = setTimeout(() => controller.abort(), this.timeout);
 
     try {
-      return await fetch(url, {
+      const response = await fetch(url, {
         method,
         headers,
         body: hasBody ? JSON.stringify(options.body) : undefined,
         credentials: 'same-origin',
         signal: controller.signal,
       });
-    } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
+      const text = await response.text().catch((error: unknown) => {
+        // 오류 응답의 본문만 끊겼으면 받은 상태 코드로 알린다
+        if (response.ok || controller.signal.aborted) throw error;
+        return '';
+      });
+      return { response, text };
+    } catch {
+      if (controller.signal.aborted) {
         throw new ApiError({ message: '응답이 늦어 요청을 멈췄어요. 다시 시도하세요.', status: 0, code: 'TIMEOUT' });
       }
       throw new ApiError({ message: '서버에 연결할 수 없어요. 잠시 후 다시 시도하세요.', status: 0, code: 'NETWORK_ERROR' });
@@ -249,10 +256,9 @@ export class ApiClient {
     }
   }
 
-  private async toApiError(response: Response): Promise<ApiError> {
+  private toApiError({ response, text }: Reply): ApiError {
     let body: unknown;
     try {
-      const text = await response.text();
       body = text ? JSON.parse(text) : undefined;
     } catch {
       body = undefined;
