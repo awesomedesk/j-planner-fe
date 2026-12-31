@@ -73,6 +73,7 @@ import { saveLastView } from '@utils/storage/lastViewStorage';
 import { saveSettings, selectSidebarItems, selectSidebarOpenSetting, selectWeekStartDay } from '@store/slices/settingsSlice';
 import PaperPlane from './PaperPlane';
 import { useHiddenSaveNotice } from './useHiddenSaveNotice';
+import { usePeriodAnnouncement } from './usePeriodAnnouncement';
 import { useQuickAddState } from './useQuickAddState';
 import { getDayTabSlots } from './dayTabSlots';
 
@@ -370,6 +371,8 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
 
   /** 화면에 그릴 보기: 3일·목록은 모바일 보기라서 태블릿·PC 폭에서는 주간 (US-29) */
   const shownViewMode = displayedViewMode(viewMode, isTabletUp);
+  const viewTitle = formatViewTitle(shownViewMode, viewDate, weekStart);
+  const periodMessage = usePeriodAnnouncement(viewTitle, shownViewMode);
   const mainContent =
     shownViewMode === 'MONTH' ? (
       <CalendarMonthly
@@ -411,7 +414,7 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
       {topBanner}
       <PcHeader
         className="hidden tablet:flex"
-        title={formatViewTitle(shownViewMode, viewDate, weekStart)}
+        title={viewTitle}
         shortTitle={formatShortViewTitle(shownViewMode, viewDate, weekStart)}
         viewMode={shownViewMode}
         onChangeViewMode={changeViewMode}
@@ -543,6 +546,10 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
       <div role="status" aria-live="polite" className="sr-only">
         {hiddenSave.liveMessage}
       </div>
+      {/* 바뀐 기간도 화면 읽기로만 (#523) */}
+      <p aria-live="polite" data-period-message="" className="sr-only">
+        {periodMessage}
+      </p>
 
       {isCategoryManagerOpen && <CategoryManagerDialog onClose={closeCategoryManager} />}
 

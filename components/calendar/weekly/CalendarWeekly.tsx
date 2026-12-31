@@ -145,16 +145,16 @@ export default function CalendarWeekly({ variant, span = 'week', onOpenSchedule,
   };
 
   return (
-    <div className={`flex min-h-0 flex-1 flex-col ${isMobile ? 'px-2' : ''}`} aria-label={isThreeDays ? '3일 시간표' : '주간 시간표'}>
+    <div className={`flex min-h-0 flex-1 flex-col ${isMobile ? 'px-2' : ''}`} role="group" aria-label={isThreeDays ? '3일 시간표' : '주간 시간표'}>
       {/* 요일·날짜 머리글 */}
       <div className="grid border-b border-tp-line" style={headerStyle}>
         {/* PC 주간 주차: 시간 눈금 위, 월간 주차 칸과 같은 모양 (D-130·136, #458 v1.8). 모바일 주간·3일은 범위 밖 */}
         {showWeekNumber ? (
           <div
-            aria-label={`${weekNumber}주차`}
             className="m-1 flex items-center justify-center rounded-md bg-tp-theme2 text-[11px] font-bold text-tp-on-theme2"
           >
-            {weekNumber}주
+            <span aria-hidden="true">{weekNumber}주</span>
+            <span className="sr-only">{`${weekNumber}주차`}</span>
           </div>
         ) : (
           <div />

@@ -56,7 +56,7 @@ export default function CalendarList({ onOpenSchedule, onOpenDday }: CalendarLis
             aria-current={day.isToday ? 'date' : undefined}
             className="flex flex-col gap-1.5 border-b border-tp-line py-3 last:border-b-0"
           >
-            <h3 className="text-sm font-bold">
+            <h2 className="text-sm font-bold">
               <button
                 type="button"
                 aria-label={`${title} 하루 계획 보기`}
@@ -68,7 +68,7 @@ export default function CalendarList({ onOpenSchedule, onOpenDday }: CalendarLis
                   <span className="rounded-full bg-tp-primary px-1.5 py-px text-[11px] text-tp-on-primary">오늘</span>
                 )}
               </button>
-            </h3>
+            </h2>
             {chips.length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {chips.map((chip) => (

@@ -87,6 +87,10 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   `/me` opened directly loads settings with `components/app/SettingsLoader` (shares `loadSettings` with `AppDataLoader`).
   Use Tailwind `tp-*` colors (`bg-tp-primary`, `text-tp-muted`, `border-tp-line`, …). Fixed colors have names too: `ink` (text on white),
   `sunday`/`saturday` (weekday text), `danger`. Never write `text-[#…]`. Inline style only for data colors (category/item colors).
+- **Keyboard & screen reader (US-44, #523)**: a button that opens a listbox/menu uses `utils/hooks/usePopupKeys` (opens on the picked/first item, ↑↓ Home End,
+  Enter·Space, Esc and choosing → back to the button via `closeToTrigger()` **before** the action, Tab closes); items are `tabIndex={-1}`. No `aria-label` on a
+  `div`/`span` without a role (views are `role="group"`, week numbers use sr-only text), headings under the h1 start at h2, and the moved period is spoken once
+  by `layouts/app/usePeriodAnnouncement` (not on view change).
 - **Buttons**: `components/button/ThemeButton.tsx` — primary / secondary / danger. No white buttons (D-022). Inputs stay white.
 - **Dialogs**: `components/dialog/DialogFrame.tsx` — centered at ≥600px, full screen below. Pass `isDirty`; outside click / Esc / close / back /
   cancel all go through one close request and show "작성을 취소할까요?" when dirty (D-037). Buttons inside use `useDialogRequestClose()`.

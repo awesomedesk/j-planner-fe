@@ -162,7 +162,7 @@ export default function CalendarDaily({ variant, onOpenSchedule, onOpenTodo = NO
   const gridColumns = { gridTemplateColumns: `${size.timeColumn}px minmax(0, 1fr)` };
 
   return (
-    <div ref={rowRef} className={`flex min-h-0 flex-1 ${isMobile ? 'flex-col px-3' : 'gap-4 px-4 pt-4'}`} aria-label="일간 시간표">
+    <div ref={rowRef} className={`flex min-h-0 flex-1 ${isMobile ? 'flex-col px-3' : 'gap-4 px-4 pt-4'}`} role="group" aria-label="일간 시간표">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {isMobile ? (
         <div

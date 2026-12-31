@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import ThemeButton from '@components/button/ThemeButton';
 import Icon from '@components/icons/LineIcon';
+import { usePopupKeys } from '@utils/hooks/usePopupKeys';
 import type { CalendarViewMode } from '@/types/calendar';
 
 import { MOBILE_VIEW_MODE_LABEL, MOBILE_VIEW_OPTIONS } from './appLayoutUtils';
@@ -86,33 +87,31 @@ export default function MobileHeader({
   );
 }
 
-/** 화면 선택 드롭다운: 월간 / 주간 / 3일 / 일간 / 목록 (D-022, D-025). 바깥을 누르거나 Esc면 닫힌다 */
+/** 화면 선택 드롭다운: 월간 / 주간 / 3일 / 일간 / 목록 (D-022, D-025). 바깥을 누르거나 Esc면 닫힌다. 키보드는 usePopupKeys (#523) */
 function ViewModeSelect({ viewMode, onChange }: { viewMode: CalendarViewMode; onChange: (viewMode: CalendarViewMode) => void }) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popupRef = useRef<HTMLUListElement>(null);
+  const close = useCallback(() => setIsOpen(false), []);
+  const { popupProps, closeToTrigger } = usePopupKeys({ isOpen, onClose: close, triggerRef, popupRef });
 
   useEffect(() => {
     if (!isOpen) return;
     const handlePointerDown = (event: PointerEvent) => {
       if (!containerRef.current?.contains(event.target as Node)) setIsOpen(false);
     };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsOpen(false);
-    };
     document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [isOpen]);
 
   return (
     <div ref={containerRef} className="relative">
       <ThemeButton
+        ref={triggerRef}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        aria-label="화면 선택"
+        aria-label={`화면 선택: ${MOBILE_VIEW_MODE_LABEL[viewMode]}`}
         className="text-sm font-bold"
         onClick={() => setIsOpen((prev) => !prev)}
       >
@@ -122,6 +121,8 @@ function ViewModeSelect({ viewMode, onChange }: { viewMode: CalendarViewMode; on
 
       {isOpen && (
         <ul
+          ref={popupRef}
+          {...popupProps}
           role="listbox"
           aria-label="화면 선택"
           className="absolute left-0 top-full z-40 mt-1.5 flex w-32 flex-col gap-0.5 rounded-xl border border-tp-line bg-tp-bg p-1.5 text-tp-text shadow-lg"
@@ -132,9 +133,10 @@ function ViewModeSelect({ viewMode, onChange }: { viewMode: CalendarViewMode; on
               <li
                 key={option.label}
                 role="option"
+                tabIndex={-1}
                 aria-selected={isSelected}
                 onClick={() => {
-                  setIsOpen(false);
+                  closeToTrigger();
                   onChange(option.mode);
                 }}
                 className={`cursor-pointer rounded-lg px-3 py-2 text-sm hover:bg-tp-panel ${isSelected ? 'bg-tp-panel font-bold' : 'font-medium'}`}

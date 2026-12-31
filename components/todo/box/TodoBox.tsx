@@ -104,7 +104,7 @@ export default function TodoBox({ date, header, collapseAfter }: TodoBoxProps) {
         header(count)
       ) : (
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold">Todo</h3>
+          <h2 className="text-sm font-bold">Todo</h2>
           {count}
         </div>
       )}

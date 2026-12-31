@@ -120,13 +120,12 @@ export default function CalendarMonthly({ variant, onOpenSchedule, onTapDate, on
       : 'grid-cols-[40px_repeat(7,minmax(0,1fr))]';
 
   return (
-    <div className={`flex min-h-0 flex-1 flex-col ${isDots ? 'px-1.5' : ''}`} aria-label="월간 달력">
+    <div className={`flex min-h-0 flex-1 flex-col ${isDots ? 'px-1.5' : ''}`} role="group" aria-label="월간 달력">
       <div className={`grid ${gridColumns} ${isDots ? '' : 'border-b border-tp-line'}`}>
         {showWeekNumbers && <div className={`text-center text-tp-muted ${isDots ? 'py-1 text-[10px]' : 'py-2 text-[11px]'}`}>{isDots ? '' : '주차'}</div>}
         {getWeekdayLabels(weekStart).map(({ label, weekday }) => (
           <div
             key={weekday}
-            role="columnheader"
             className={`text-center ${isDots ? 'py-1 text-[11px]' : 'py-2 text-xs font-semibold'} ${weekdayTextClass(weekday) ?? 'text-tp-muted'}`}
           >
             {label}
@@ -139,10 +138,10 @@ export default function CalendarMonthly({ variant, onOpenSchedule, onTapDate, on
           <div key={week.weekNumber + week.days[0].date} className={`grid ${gridColumns} ${isDots ? '' : 'min-h-0 flex-1 border-b border-dashed border-tp-line'}`}>
             {showWeekNumbers && (
               <div
-                className={`flex justify-center bg-tp-theme2 font-bold text-tp-on-theme2 ${isDots ? 'pt-[5px] text-[10px]' : 'pt-2 text-[11px]'}`}
-                aria-label={`${week.weekNumber}주차`}
+                className={`relative flex justify-center bg-tp-theme2 font-bold text-tp-on-theme2 ${isDots ? 'pt-[5px] text-[10px]' : 'pt-2 text-[11px]'}`}
               >
-                {week.weekNumber}
+                <span aria-hidden="true">{week.weekNumber}</span>
+                <span className="sr-only">{`${week.weekNumber}주차`}</span>
               </div>
             )}
             {week.days.map((day) => {

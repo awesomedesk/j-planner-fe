@@ -18,12 +18,14 @@ interface DiaryEditorProps {
   /** 아직 그날 일기를 받는 중 (입력 잠금) */
   isLoading: boolean;
   textareaRef?: Ref<HTMLTextAreaElement>;
+  /** '이날 완료한 Todo' 제목 단계: 창(h2) 안은 h3, 화면(h1) 바로 아래인 모바일 탭은 h2 (#523) */
+  headingAs?: 'h2' | 'h3';
 }
 
 /**
  * 일기 창 본문 (OV-05 · MO-11 공통): 내용 → 이날 완료한 Todo(읽기 전용, DIARY-04) → 창 안 오류
  */
-export default function DiaryEditor({ date, form, isLoading, textareaRef }: DiaryEditorProps) {
+export default function DiaryEditor({ date, form, isLoading, textareaRef, headingAs: Heading = 'h3' }: DiaryEditorProps) {
   const { todos, isLoaded } = useCompletedTodos(date);
   const categoriesById = useAppSelector(selectCategoriesById);
   const errorId = `diary-${date}-error`;
@@ -48,9 +50,9 @@ export default function DiaryEditor({ date, form, isLoading, textareaRef }: Diar
       </div>
 
       <section aria-labelledby={`diary-${date}-done`} className="flex flex-col gap-1.5">
-        <h3 id={`diary-${date}-done`} className="text-[13px] font-semibold">
+        <Heading id={`diary-${date}-done`} className="text-[13px] font-semibold">
           이날 완료한 Todo
-        </h3>
+        </Heading>
         {!isLoaded ? null : todos.length === 0 ? (
           <p className="text-[13px] text-tp-muted">이날 완료한 Todo가 없어요.</p>
         ) : (

@@ -32,10 +32,10 @@ export default function DayAgendaList({ date, onOpenSchedule }: DayAgendaListPro
 
   return (
     <section className="flex flex-col gap-1.5" aria-label={title}>
-      <h3 className="flex items-center gap-1.5 text-sm font-bold">
+      <h2 className="flex items-center gap-1.5 text-sm font-bold">
         <Icon name="calendar" size={18} className="text-tp-primary" />
         {title}
-      </h3>
+      </h2>
       {items.length === 0 ? (
         <p className="py-2 text-[13px] text-tp-muted">이날 일정이 없어요</p>
       ) : (

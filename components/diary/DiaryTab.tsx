@@ -47,7 +47,7 @@ function LoadedDiaryTab({ date, diary }: { date: LocalDate; diary: Diary | null 
 
   return (
     <>
-      <DiaryEditor date={date} form={formForEditor} isLoading={false} />
+      <DiaryEditor date={date} form={formForEditor} isLoading={false} headingAs="h2" />
       <div className="flex items-center justify-between gap-2">
         <div>
           {form.saved && (
