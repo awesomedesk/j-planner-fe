@@ -17,12 +17,13 @@ const labelOf = (type: SidebarItem['type']) => SIDEBAR_SECTIONS.find((section) =
 const iconOf = (type: SidebarItem['type']) => SIDEBAR_SECTIONS.find((section) => section.type === type)?.icon ?? 'todo';
 
 const ARROW_CLASS =
-  'inline-flex h-9 w-9 items-center justify-center rounded-lg border border-tp-line bg-tp-panel text-tp-primary disabled:cursor-not-allowed disabled:opacity-40';
+  'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-tp-line bg-tp-panel text-tp-primary disabled:cursor-not-allowed disabled:opacity-40';
 
 /**
  * SidebarItemsEditor - 섹션 편집 행 (US-21, #394 v1.2 · FE 검토 ⑤)
  * 줄마다 체크박스(이름 'Todo 표시') + ▲▼(이름 'Todo 위로/아래로', 맨 끝은 막힘).
  * 누른 뒤에도 초점이 같은 버튼에 남고, 막혀서 누를 수 없게 되면 반대 버튼으로 옮긴다.
+ * 줄과 ▲▼는 누르는 자리 44px (#396).
  * 날짜 패널 '섹션 편집'과 달력 설정(US-26)이 같이 쓴다.
  */
 export default function SidebarItemsEditor({ items, onChange }: SidebarItemsEditorProps) {
@@ -53,7 +54,7 @@ export default function SidebarItemsEditor({ items, onChange }: SidebarItemsEdit
         const label = labelOf(item.type);
         return (
           <li key={item.type} className="flex items-center gap-1.5 rounded-xl border border-tp-line bg-tp-panel px-3 py-1.5">
-            <label className="flex min-h-9 flex-1 cursor-pointer items-center gap-2 text-sm font-semibold">
+            <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm font-semibold">
               <input
                 type="checkbox"
                 data-key={`${item.type}-cb`}

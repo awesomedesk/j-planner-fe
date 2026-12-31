@@ -7,6 +7,7 @@ import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import Icon from '@components/icons/LineIcon';
 import SidebarItemsEditor from '@components/sidebar/SidebarItemsEditor';
 import { saveSettingsQuietly, selectSettings, type SaveResult } from '@store/slices/settingsSlice';
+import { isRequestIntercepted } from '@utils/api';
 import { useFocusTrap } from '@utils/hooks/useFocusTrap';
 import { COLOR_THEMES, type ColorThemeCode } from '@utils/theme/theme_color';
 
@@ -37,7 +38,7 @@ const COLOR_THEME_LABEL: Record<ColorThemeCode, string> = { GREEN: '녹색', BRO
  * CalendarSettingsPanel - 달력 설정 (US-26·27, #396 승인 3dbb81f · 규칙 v1.3·1.3.1)
  * 머리 ‹ 설정 및 계정으로 · 제목(열면 초점) · × 닫기(PC·태블릿만) → 안내 '바꾸면 바로 저장되고 달력에 적용돼요.' + 결과 줄
  * 항목: 주 시작 요일 · 주차 표시 · 처음 화면 · 시간 표시 · 시간표 칸(눈금선) · 다크 모드 · 색 테마 · 사이드바 섹션(섹션 편집과 같은 행) · 카테고리 관리 ›
- * 바꾸면 그 항목만 바로 저장(SET-05), 실패하면 값이 되돌아가고 결과 줄에 알린다. 둘러보기는 가입 안내(allowWrite)만
+ * 바꾸면 그 항목만 바로 저장(SET-05), 실패하면 값이 되돌아가고 결과 줄에 알린다. 둘러보기는 바꿀 수 없다고 안내하고(#443) 누르면 가입 안내(allowWrite)만
  */
 export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpenCategories }: CalendarSettingsPanelProps) {
   const dispatch = useAppDispatch();
@@ -91,7 +92,9 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
   const body = (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div className="flex flex-col gap-1">
-        <p className="text-[13px] text-tp-muted">바꾸면 바로 저장되고 달력에 적용돼요.</p>
+        <p className="text-[13px] text-tp-muted">
+          {isRequestIntercepted() ? '둘러보기에서는 달력 설정을 바꿀 수 없어요.' : '바꾸면 바로 저장되고 달력에 적용돼요.'}
+        </p>
         <p role="status" aria-live="polite" className={`text-[13px] font-semibold empty:hidden ${status?.error ? 'text-danger' : 'text-tp-primary'}`}>
           {status?.text ?? ''}
         </p>
