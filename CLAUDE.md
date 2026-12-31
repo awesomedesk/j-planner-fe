@@ -90,7 +90,8 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
 - **Keyboard & screen reader (US-44, #523)**: a button that opens a listbox/menu uses `utils/hooks/usePopupKeys` (opens on the picked/first item, ↑↓ Home End,
   Enter·Space, Esc and choosing → back to the button via `closeToTrigger()` **before** the action, Tab closes); items are `tabIndex={-1}`. No `aria-label` on a
   `div`/`span` without a role (views are `role="group"`, week numbers use sr-only text), headings under the h1 start at h2, and the moved period is spoken once
-  by `layouts/app/usePeriodAnnouncement` (not on view change).
+  by `layouts/app/usePeriodAnnouncement` (not on view change). The week/3-day/day timetable scrolls in
+  `calendar/common/TimetableScrollArea` (always focusable, named '시간대별 일정'; its focus ring is a sibling overlay, because hour labels and blocks would cover an outline).
 - **Buttons**: `components/button/ThemeButton.tsx` — primary / secondary / danger. No white buttons (D-022). Inputs stay white.
 - **Dialogs**: `components/dialog/DialogFrame.tsx` — centered at ≥600px, full screen below. Pass `isDirty`; outside click / Esc / close / back /
   cancel all go through one close request and show "작성을 취소할까요?" when dirty (D-037). Buttons inside use `useDialogRequestClose()`.
