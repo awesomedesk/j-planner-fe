@@ -507,3 +507,59 @@ describe('설정을 응답 전에 연달아 바꿀 때 (SET-05, D-136, #463)', (
     );
   });
 });
+
+describe('설정 저장의 응답을 받지 못했을 때 안내 (US-26, D-149, #463)', () => {
+  const UNCONFIRMED = '저장 여부를 확인하지 못했어요. 새로고침해서 확인해 주세요.';
+  /** 첫 GET은 앱을 열 때, 그다음부터가 다시 읽기 */
+  const open = async (reread: () => MockResponse, patch: (body: object) => MockResponse) => {
+    const { user, api } = await setup();
+    const again = mockApi({
+      'PATCH /settings': (req) => patch(req.body as object),
+      'GET /settings': reread,
+      'GET /schedules': () => json(200, []),
+      'GET /todos': () => json(200, []),
+      'GET /dday-marks': () => json(200, []),
+      'GET /diaries': () => json(200, []),
+    });
+    expect(api.calls('GET /settings')).toHaveLength(1);
+    return { user, api: again, panel: within(await openFromPcMenu(user)) };
+  };
+  const lost = (): MockResponse => {
+    throw new TypeError('Failed to fetch');
+  };
+
+  it('다시 읽기도 실패하면 고른 값을 두고 저장 여부 미확인·새로고침을 안내하며, 다른 항목이 저장돼도 남는다', async () => {
+    const { user, api, panel } = await open(
+      () => problem(500, 'INTERNAL', '실패'),
+      (body) => ('showWeekNumbers' in body ? lost() : json(200, DEFAULT_SETTINGS))
+    );
+    await user.click(panel.getByRole('radio', { name: '숨김' }));
+    await waitFor(() => expect(panel.getByRole('status')).toHaveTextContent(`주차 표시: ${UNCONFIRMED}`));
+    expect(panel.getByRole('radio', { name: '숨김' })).toBeChecked();
+    await user.click(panel.getByRole('radio', { name: '월요일' }));
+    await waitFor(() => expect(api.calls('PATCH /settings')).toHaveLength(2));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(panel.getByRole('status').textContent).toBe(`주차 표시: ${UNCONFIRMED}`); // 저장했다·되돌렸다는 말 없음
+    expect(api.calls('GET /settings')).toHaveLength(1);
+  });
+
+  it('다시 읽으면 서버 값으로 맞추고, 저장됐다고 단정하지 않는 안내를 보인다', async () => {
+    const { user, api, panel } = await open(() => json(200, DEFAULT_SETTINGS), lost);
+    await user.click(panel.getByRole('radio', { name: '숨김' }));
+    await waitFor(() => expect(panel.getByRole('status').textContent).toBe('주차 표시: 응답이 없어 설정을 다시 불러왔어요. 불러온 때의 값이라 새로고침하면 달라질 수 있어요.'));
+    expect(panel.getByRole('radio', { name: '표시' })).toBeChecked();
+    expect(api.calls('PATCH /settings')).toHaveLength(1);
+    expect(api.calls('GET /settings')).toHaveLength(1);
+  });
+
+  it('거절된 항목과 확인하지 못한 항목은 안내를 나눠 함께 보인다', async () => {
+    const { user, panel } = await open(
+      () => problem(500, 'INTERNAL', '실패'),
+      (body) => ('showWeekNumbers' in body ? lost() : problem(400, 'VALIDATION_FAILED', '거절'))
+    );
+    await user.click(panel.getByRole('radio', { name: '숨김' }));
+    await user.click(panel.getByRole('radio', { name: '월요일' }));
+    await waitFor(() => expect(panel.getByRole('status')).toHaveTextContent(`주차 표시: ${UNCONFIRMED}`));
+    expect(panel.getByRole('status')).toHaveTextContent('주 시작 요일: 저장하지 못해 이전 값으로 되돌렸어요. 다시 바꿔 주세요.');
+  });
+});
