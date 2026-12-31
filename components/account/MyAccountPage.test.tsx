@@ -116,7 +116,7 @@ describe('내 계정 — 기본 정보: 이메일 바꾸기 (US-37 AC4, D-066 ·
     await user.type(dialog.getByLabelText('현재 비밀번호'), 'current-password-1');
     await user.click(dialog.getByRole('button', { name: '확인' }));
 
-    expect(await basic.findByText(/새 이메일로 인증 메일을 보냈어요\. 24시간 안에 메일의 링크를 눌러 주세요\. 기존 이메일에도 변경 요청을 알려 드렸어요\./)).toBeInTheDocument();
+    expect(await basic.findByText(/새 이메일로 인증 메일을 보냈어요\. 24시간 안에 새 주소로 받은 메일의 링크를 열고 \[이메일 변경 인증하기\]를 눌러 주세요\. 기존 이메일에도 변경 요청을 알려 드렸어요\./)).toBeInTheDocument();
     expect(api.calls('POST /me/reauth')[0].body).toEqual({ password: 'current-password-1' });
     expect(api.calls('PUT /me/email')[0].body).toEqual({ email: 'new@example.com' });
     expect(basic.getByRole('textbox', { name: '이메일' })).toHaveValue('qa-fe@example.com');

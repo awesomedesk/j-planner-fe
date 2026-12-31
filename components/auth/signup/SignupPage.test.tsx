@@ -99,7 +99,7 @@ describe('가입 화면 /signup (US-33, D-079 · SITE-05b)', () => {
     expect(api.calls('POST /auth/signup')[0].body).toEqual({ email: 'qa-fe-01@example.com', password: GOOD_PASSWORD, name: '검수', ageOver14: true });
     expect(api.calls('POST /auth/signup')[0].headers['x-xsrf-token']).toBe('test-csrf');
     expect(screen.getByText('qa-fe-01@example.com')).toBeInTheDocument();
-    expect(screen.getByText(/로 인증 메일을 보냈어요\. 24시간 안에 메일의 링크를 눌러 주세요\./)).toBeInTheDocument();
+    expect(screen.getByText(/로 인증 메일을 보냈어요\. 24시간 안에 메일의 링크를 열고 \[인증 끝내기\]를 눌러 주세요\./)).toBeInTheDocument();
     expect(window.location.pathname + window.location.search).toBe('/signup');
     expect(goTo).not.toHaveBeenCalled();
   });
