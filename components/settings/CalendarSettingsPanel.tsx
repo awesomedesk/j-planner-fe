@@ -22,10 +22,19 @@ interface CalendarSettingsPanelProps {
   onOpenCategories: () => void;
 }
 
-const STATUS: Record<Exclude<SaveResult, 'blocked'>, { text: string; error: boolean }> = {
-  saved: { text: '저장했어요.', error: false },
-  failed: { text: '저장하지 못해 이전 값으로 되돌렸어요. 다시 바꿔 주세요.', error: true },
+/** 저장 실패를 알릴 때 쓰는 항목 이름 (패널에 보이는 이름 그대로) */
+const SETTING_LABEL: Record<keyof SettingsUpdateRequest, string> = {
+  weekStartDay: '주 시작 요일',
+  showWeekNumbers: '주차 표시',
+  startView: '처음 화면',
+  timeFormat: '시간 표시',
+  slotMinutes: '시간표 칸',
+  darkMode: '다크 모드',
+  colorTheme: '색 테마',
+  sidebarOpen: '사이드바 열림',
+  sidebarItems: '사이드바 섹션',
 };
+type SettingName = keyof SettingsUpdateRequest;
 
 /** 스위치 모양 (시안 calendar-settings, #504): 46×28 막대 + 22px 손잡이. 꺼짐·켜짐을 색과 손잡이 자리로 함께 알린다 */
 const SWITCH_CLASS =
@@ -38,12 +47,14 @@ const COLOR_THEME_LABEL: Record<ColorThemeCode, string> = { GREEN: '녹색', BRO
  * CalendarSettingsPanel - 달력 설정 (US-26·27, #396 승인 3dbb81f · 규칙 v1.3·1.3.1)
  * 머리 ‹ 설정 및 계정으로 · 제목(열면 초점) · × 닫기(PC·태블릿만) → 안내 '바꾸면 바로 저장되고 달력에 적용돼요.' + 결과 줄
  * 항목: 주 시작 요일 · 주차 표시 · 처음 화면 · 시간 표시 · 시간표 칸(눈금선) · 다크 모드 · 색 테마 · 사이드바 섹션(섹션 편집과 같은 행) · 카테고리 관리 ›
- * 바꾸면 그 항목만 바로 저장(SET-05), 실패하면 값이 되돌아가고 결과 줄에 알린다. 둘러보기는 바꿀 수 없다고 안내하고(#443) 누르면 가입 안내(allowWrite)만
+ * 바꾸면 그 항목만 바로 저장(SET-05), 실패하면 값이 되돌아가고 결과 줄에 항목 이름과 함께 알린다. 둘러보기는 바꿀 수 없다고 안내하고(#443) 누르면 가입 안내(allowWrite)만
  */
 export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpenCategories }: CalendarSettingsPanelProps) {
   const dispatch = useAppDispatch();
   const settings = useAppSelector(selectSettings);
-  const [status, setStatus] = useState<{ text: string; error: boolean } | null>(null);
+  // 실패한 항목은 그 항목을 다시 바꿀 때까지 남긴다. 다른 항목의 '저장했어요.'가 덮지 않는다 (D-149, #463)
+  const [status, setStatus] = useState<{ failed: SettingName[]; saved: boolean }>({ failed: [], saved: false });
+  const hasFailed = status.failed.length > 0;
   const containerRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
@@ -69,8 +80,13 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
   }, [isScreen, onBack, onClose]);
 
   const save = async (patch: SettingsUpdateRequest) => {
-    const result = await dispatch(saveSettingsQuietly(patch)).unwrap();
-    setStatus(result === 'blocked' ? null : STATUS[result]);
+    const names = Object.keys(patch) as SettingName[];
+    const without = (failed: SettingName[]) => failed.filter((name) => !names.includes(name));
+    setStatus((prev) => (names.some((name) => prev.failed.includes(name)) ? { failed: without(prev.failed), saved: false } : prev));
+    const result: SaveResult = await dispatch(saveSettingsQuietly(patch)).unwrap();
+    // 같은 항목을 또 바꿨으면 마지막 요청의 결과만 알린다
+    if (result === 'superseded' || result === 'blocked') return;
+    setStatus((prev) => (result === 'failed' ? { failed: [...without(prev.failed), ...names], saved: false } : { ...prev, saved: true }));
   };
 
   const head = (
@@ -95,8 +111,10 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
         <p className="text-[13px] text-tp-muted">
           {isRequestIntercepted() ? '둘러보기에서는 달력 설정을 바꿀 수 없어요.' : '바꾸면 바로 저장되고 달력에 적용돼요.'}
         </p>
-        <p role="status" aria-live="polite" className={`text-[13px] font-semibold empty:hidden ${status?.error ? 'text-danger' : 'text-tp-primary'}`}>
-          {status?.text ?? ''}
+        <p role="status" aria-live="polite" className={`text-[13px] font-semibold empty:hidden ${hasFailed ? 'text-danger' : 'text-tp-primary'}`}>
+          {hasFailed
+            ? `${status.failed.map((name) => SETTING_LABEL[name]).join(', ')}: 저장하지 못해 이전 값으로 되돌렸어요. 다시 바꿔 주세요.`
+            : status.saved && '저장했어요.'}
         </p>
       </div>
       <Choices
