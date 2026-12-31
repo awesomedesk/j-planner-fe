@@ -656,3 +656,71 @@ describe('저장하는 동안 설정을 새로 읽을 때 (US-26, D-149, #516)',
     }
   });
 });
+
+describe('저장 여부를 끝내 모르는 항목을 나중에 새로 읽을 때 (US-26, D-149, #521)', () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  /** 첫 PATCH(숨김)와 다시 읽기를 모두 놓쳐 저장 여부를 모르는 상태에서 시작한다 */
+  const unconfirmed = async () => {
+    const reads: ((ok: boolean, value?: Partial<Settings>) => void)[] = [];
+    const patches: ((ok: boolean) => void)[] = [];
+    mockApi({
+      'PATCH /settings': (req) =>
+        new Promise((resolve) => patches.push((ok) => resolve(ok ? json(200, { ...DEFAULT_SETTINGS, ...(req.body as object) }) : json(504)))),
+      'GET /settings': () =>
+        new Promise((resolve) => reads.push((ok, value) => resolve(ok ? json(200, { ...DEFAULT_SETTINGS, ...value }) : problem(500, 'INTERNAL', '실패')))),
+    });
+    const store = makeStore();
+    const hide = store.dispatch(saveSettingsQuietly({ showWeekNumbers: false })).unwrap();
+    patches[0](false);
+    await tick();
+    reads[0](false);
+    expect(await hide).toBe('unconfirmed');
+    expect(selectSettings(store.getState()).showWeekNumbers).toBe(false);
+    return { store, reads, patches };
+  };
+
+  it('남은 저장이 없을 때 시작한 읽기가 성공하면 읽은 값으로 맞추고, 그 뒤 거절되면 그 값으로 돌아간다', async () => {
+    const { store, reads, patches } = await unconfirmed();
+    const reading = store.dispatch(fetchSettings());
+    await tick();
+    reads[1](true, { showWeekNumbers: true });
+    await reading;
+    expect(selectSettings(store.getState()).showWeekNumbers).toBe(true);
+    const again = store.dispatch(saveSettingsQuietly({ showWeekNumbers: false })).unwrap();
+    patches[1](true);
+    expect(await again).toBe('saved'); // 이제 저장 여부를 아는 항목
+  });
+
+  it('그 읽기가 실패하면 고른 값을 그대로 둔다', async () => {
+    const { store, reads } = await unconfirmed();
+    const reading = store.dispatch(fetchSettings());
+    await tick();
+    reads[1](false);
+    await reading;
+    expect(selectSettings(store.getState()).showWeekNumbers).toBe(false);
+  });
+
+  it('다른 저장이 남아 있을 때 시작한 읽기는 모르는 항목을 덮지 않는다', async () => {
+    const { store, reads, patches } = await unconfirmed();
+    const monday = store.dispatch(saveSettingsQuietly({ weekStartDay: 'MON' })).unwrap();
+    const reading = store.dispatch(fetchSettings());
+    await tick();
+    reads[1](true, { showWeekNumbers: true });
+    await reading;
+    patches[1](true);
+    await monday;
+    expect(selectSettings(store.getState())).toMatchObject({ showWeekNumbers: false, weekStartDay: 'MON' });
+  });
+
+  it('읽는 동안 새로 바꾸면 그 응답으로 덮지 않는다', async () => {
+    const { store, reads, patches } = await unconfirmed();
+    const reading = store.dispatch(fetchSettings());
+    await tick();
+    const monday = store.dispatch(saveSettingsQuietly({ weekStartDay: 'MON' })).unwrap();
+    reads[1](true, { showWeekNumbers: true });
+    await reading;
+    patches[1](true);
+    await monday;
+    expect(selectSettings(store.getState())).toMatchObject({ showWeekNumbers: false, weekStartDay: 'MON' });
+  });
+});

@@ -7,6 +7,7 @@ import { json, mockApi, problem, type MockResponse } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
 import { setViewportWidth } from '@/test/viewport';
 import { fetchCategories } from '@store/slices/categorySlice';
+import { selectNotices } from '@store/slices/noticeSlice';
 import { DEFAULT_SETTINGS, fetchSettings } from '@store/slices/settingsSlice';
 import { selectDarkMode } from '@store/slices/themeSlice';
 import { makeStore } from '@store/store';
@@ -28,10 +29,12 @@ const setup = async ({
   settings = DEFAULT_SETTINGS,
   patch,
   schedules = [],
-}: { width?: number; settings?: Settings; patch?: () => MockResponse | Promise<MockResponse>; schedules?: Schedule[] } = {}) => {
+  reread,
+}: { width?: number; settings?: Settings; patch?: () => MockResponse | Promise<MockResponse>; schedules?: Schedule[]; reread?: () => MockResponse } = {}) => {
   setViewportWidth(width);
+  let reads = 0; // 앱을 열 때 한 번, 그다음부터는 다시 읽기
   const api = mockApi({
-    'GET /settings': () => json(200, settings),
+    'GET /settings': () => (reread && reads++ > 0 ? reread() : json(200, settings)),
     'PATCH /settings': patch ?? ((req) => json(200, { ...settings, ...(req.body as object) })),
     'GET /schedules': () => json(200, schedules),
     'GET /categories': () => json(200, CATEGORIES),
@@ -561,5 +564,62 @@ describe('설정 저장의 응답을 받지 못했을 때 안내 (US-26, D-149, 
     await user.click(panel.getByRole('radio', { name: '월요일' }));
     await waitFor(() => expect(panel.getByRole('status')).toHaveTextContent(`주차 표시: ${UNCONFIRMED}`));
     expect(panel.getByRole('status')).toHaveTextContent('주 시작 요일: 저장하지 못해 이전 값으로 되돌렸어요. 다시 바꿔 주세요.');
+  });
+});
+
+describe('설정 화면을 떠난 뒤 온 저장 결과 (US-26, D-149, #521)', () => {
+  const FAILED = '설정을 저장하지 못해 이전 값으로 되돌렸어요. 다시 바꿔 주세요.';
+  const messages = (store: ReturnType<typeof makeStore>) => selectNotices(store.getState()).map((notice) => notice.message);
+  type Kind = 'ok' | 'reject' | 'lost';
+  /** 주차 숨김을 고른 상태. answer로 저장 답을 준다 */
+  const hidden = async (readOk = true, width = 1440) => {
+    let answer: (kind: Kind) => void = () => undefined;
+    const view = await setup({
+      width,
+      patch: () =>
+        new Promise<MockResponse>((resolve) => {
+          answer = (kind) => resolve(kind === 'ok' ? json(200, DEFAULT_SETTINGS) : kind === 'reject' ? problem(400, 'VALIDATION_FAILED', '거절') : json(504));
+        }),
+      reread: () => (readOk ? json(200, DEFAULT_SETTINGS) : problem(500, 'INTERNAL', '실패')),
+    });
+    const panel = await openFromPcMenu(view.user);
+    await view.user.click(within(panel).getByRole('radio', { name: '숨김' }));
+    return { ...view, panel, answer: (kind: Kind) => answer(kind) };
+  };
+  const close = (user: User) => user.click(screen.getByRole('button', { name: '달력 설정 닫기' }));
+
+  it.each([
+    ['거절되면', 'reject', true, FAILED],
+    ['다시 불러왔으면', 'lost', true, '응답이 없어 설정을 다시 불러왔어요. 불러온 때의 값이라 새로고침하면 달라질 수 있어요.'],
+    ['확인하지 못했으면', 'lost', false, '저장 여부를 확인하지 못했어요. 새로고침해서 확인해 주세요.'],
+  ] as const)('저장이 %s 화면 알림으로 알린다', async (_, kind, readOk, message) => {
+    const { user, store, answer } = await hidden(readOk);
+    await close(user);
+    answer(kind);
+    await waitFor(() => expect(messages(store)).toEqual([message]));
+  });
+
+  it('저장에 성공했으면 떠난 뒤에는 알리지 않는다', async () => {
+    const { user, store, answer } = await hidden();
+    await close(user);
+    answer('ok');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(messages(store)).toEqual([]);
+  });
+
+  it('설정 화면이 열려 있으면 화면 안에만 알린다', async () => {
+    const { store, panel, answer } = await hidden();
+    answer('reject');
+    await waitFor(() => expect(within(panel).getByRole('status')).toHaveTextContent('주차 표시: 저장하지 못해'));
+    expect(messages(store)).toEqual([]);
+  });
+
+  it('닫았다가 답이 오기 전에 다시 열었으면, 새로 연 화면 안에 알린다', async () => {
+    const { user, store, answer } = await hidden();
+    await close(user);
+    const again = await openFromPcMenu(user);
+    answer('reject');
+    await waitFor(() => expect(within(again).getByRole('status')).toHaveTextContent('주차 표시: 저장하지 못해'));
+    expect(messages(store)).toEqual([]);
   });
 });
