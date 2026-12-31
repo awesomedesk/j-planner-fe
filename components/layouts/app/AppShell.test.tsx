@@ -632,7 +632,7 @@ describe('일간 시간 미지정 Todo 안내 연결 (US-18)', () => {
     expect(within(notice).getByText('시간 미지정 Todo 1개')).toBeInTheDocument();
     await user.click(within(notice).getByRole('button', { name: '장보기 시간 지정' }));
     expect(screen.getByRole('dialog', { name: 'Todo 수정' })).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: '시간 지정' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('switch', { name: '시간 지정' })).toBeChecked();
   });
 
   it('390px 일간 시간표 탭: 아래 줄을 누르면(1개) 시간 지정을 켠 Todo 수정 창 (MO-03 ③)', async () => {
@@ -642,7 +642,7 @@ describe('일간 시간 미지정 Todo 안내 연결 (US-18)', () => {
     });
     await user.click(await screen.findByRole('button', { name: '시간 미지정 Todo 1개, 시간 지정하기' }));
     expect(screen.getByRole('dialog', { name: 'Todo 수정' })).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: '시간 지정' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('switch', { name: '시간 지정' })).toBeChecked();
   });
 
   it('390px 일간 Todo 탭에서는 줄이 보이지 않는다 (박스가 이미 보임, US-18 Q3)', async () => {

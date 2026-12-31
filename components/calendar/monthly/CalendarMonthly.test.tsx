@@ -86,11 +86,11 @@ describe('월간 달력 (US-06)', () => {
     expect(link).toHaveAttribute('target', '_blank');
   });
 
-  it('날짜를 한 번 누르면 선택 + 옅은 테두리, 날짜 번호를 두 번 눌러도 일간으로 가지 않는다 (D-015, D-041 · D-110)', async () => {
+  it('날짜를 한 번 누르면 선택 + 테두리, 날짜 번호를 두 번 눌러도 일간으로 가지 않는다 (D-015, D-041 · D-110 · D-150)', async () => {
     const { store, user } = await setup();
     await user.click(screen.getByRole('button', { name: '9월 23일 (수)' }));
     expect(store.getState().calendar.selectedDate).toBe('2026-09-23');
-    expect(dayCell('9월 23일 (수)').getAttribute('style')).toContain('var(--tp-theme2)');
+    expect(dayCell('9월 23일 (수)').getAttribute('style')).toContain('var(--tp-mark)');
     expect(dayCell('9월 25일 (금)').getAttribute('style')).toContain('var(--tp-theme1)'); // 오늘은 진한 강조 그대로
 
     await user.dblClick(screen.getByRole('button', { name: '9월 30일 (수)' }));

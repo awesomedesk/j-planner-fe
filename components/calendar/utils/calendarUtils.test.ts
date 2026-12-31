@@ -93,7 +93,7 @@ describe('일정이 보이는 날 (US-06, D-041)', () => {
 });
 
 describe('막대 글자색 자동 (D-019)', () => {
-  it('색이 없으면(Theme2) 어두운 글자', () => expect(readableTextColor(null)).toBe(DARK_TEXT));
+  it('색이 없으면 Theme2 바탕의 글자색 (회색 테마만 검정, D-150)', () => expect(readableTextColor(null)).toBe('var(--tp-on-theme2)'));
   it('어두운 몸통은 흰 글자', () => {
     expect(readableTextColor('#5B5F97')).toBe(LIGHT_TEXT);
     expect(readableTextColor('#A6323F')).toBe(LIGHT_TEXT);

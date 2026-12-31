@@ -55,7 +55,7 @@ describe('Todo 추가 (US-12, OV-02 · MO-09)', () => {
     expect(screen.getByRole('dialog', { name: 'Todo 추가' })).toBeInTheDocument();
     expect(typeRadio('하루')).toBeChecked();
     expect(screen.getByLabelText('날짜')).toHaveValue('2026-09-24');
-    expect(screen.getByRole('switch', { name: '시간 지정' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('switch', { name: '시간 지정' })).not.toBeChecked();
     expect(screen.queryByLabelText('시작 시간')).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: '카테고리' })).toHaveDisplayValue('미지정');
     expect(screen.getByRole('button', { name: '색 선택 안 함 (테마 기본색)' })).toHaveAttribute('aria-pressed', 'true');
@@ -210,7 +210,7 @@ describe('시간 미지정 Todo에 시간 정하기 (US-18 Q4)', () => {
   it("수정 창이 '시간 지정'을 켠 채 열리고, 시각은 지금 이후 가장 가까운 정각부터 1시간 (US-12 기본)", () => {
     openWithTime();
     expect(screen.getByRole('dialog', { name: 'Todo 수정' })).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: '시간 지정' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('switch', { name: '시간 지정' })).toBeChecked();
     expect(timeValue(screen, '시작 시간')).toBe('15:00');
     expect(timeValue(screen, '종료 시간')).toBe('16:00');
   });
