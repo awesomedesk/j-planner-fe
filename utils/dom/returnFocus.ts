@@ -93,6 +93,15 @@ export const focusMain = () => {
 let stopWatching: (() => void) | null = null;
 export const stopReturningFocus = () => stopWatching?.();
 
+/**
+ * 눌렀던 것이 화면과 함께 없어졌을 때 새 화면의 본문으로 (본문이 늦게 나와도 잠시 기다린다).
+ * 새 화면이 초점을 준 자리가 있거나, 기다리는 사이 사용자가 초점을 옮기거나 누르면 그만둔다
+ */
+export const focusMainWhenShown = () => {
+  if (document.activeElement && document.activeElement !== document.body) return;
+  returnFocus({ el: document.createElement('button'), path: [] });
+};
+
 export const returnFocus = (spot: FocusSpot | null) => {
   stopReturningFocus();
   if (!spot) return;

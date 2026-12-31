@@ -1,9 +1,12 @@
 "use client";
 
+import { useEffect, useRef } from 'react';
+
 import ThemeButton from '@components/button/ThemeButton';
 import PolicyLinks from '@components/public/PolicyLinks';
 import type { SessionError } from '@store/slices/authSlice';
 import { formatClock, formatDayTitle, formatTimeOfDay, toLocalDate } from '@utils/date/dateUtils';
+import { focusMainWhenShown } from '@utils/dom/returnFocus';
 import { useNow } from '@utils/hooks/useNow';
 
 import { NOTICE_CARD_CENTER, NOTICE_CARD_TITLE, RETRY_BUTTON } from './cardStyles';
@@ -21,11 +24,19 @@ interface ServerDownScreenProps {
 /**
  * ServerDownScreen - 연결 안내·점검 중 (D-142 · v1.10, #510)
  * 서버가 503 MAINTENANCE로 답하면 점검 중, 나머지는 연결 안내. 끝나는 시각은 날짜로 왔고 아직 안 지났을 때만 현지 시각으로.
- * 공지 파일도 [다시 시도]할 때 함께 다시 받는다.
+ * 공지 파일도 [다시 시도]할 때 함께 다시 받는다. 눌러서 성공하면 버튼이 화면과 함께 없어지므로 새 화면 본문으로 초점을 넘긴다.
  */
 export default function ServerDownScreen({ error, isRetrying, onRetry }: ServerDownScreenProps) {
   const { reload } = useSiteNotice();
+  const pressed = useRef(false);
+  useEffect(
+    () => () => {
+      if (pressed.current) focusMainWhenShown();
+    },
+    []
+  );
   const retry = useRetry(isRetrying, () => {
+    pressed.current = true;
     onRetry();
     reload();
   });
