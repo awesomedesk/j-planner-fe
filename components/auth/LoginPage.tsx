@@ -19,6 +19,7 @@ import { AuthFrame, AuthLinks, AuthNotice, OrDivider } from './common/AuthFrame'
 import GoogleStartButton from './common/GoogleStartButton';
 import LoginForm from './LoginForm';
 import PolicyLinks from '@components/public/PolicyLinks';
+import SiteNoticeBand from '@components/siteNotice/SiteNoticeBand';
 import { useSession } from './useSession';
 
 export { NOT_READY_MESSAGE } from './common/AuthFrame';
@@ -66,7 +67,7 @@ function LoginCard() {
   const emailRef = useRef(initialEmail);
 
   return (
-    <AuthFrame homeLink notice={notice && <AuthNotice>{LOGIN_NOTICE_TEXT[notice]}</AuthNotice>}>
+    <AuthFrame homeLink topBanner={<SiteNoticeBand />} notice={notice && <AuthNotice>{LOGIN_NOTICE_TEXT[notice]}</AuthNotice>}>
       {googleResult && <GoogleResultLine code={googleResult} />}
 
       <GoogleStartButton next={next} />

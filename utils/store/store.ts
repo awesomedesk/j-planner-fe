@@ -10,6 +10,7 @@ import ddayReducer from './slices/ddaySlice'
 import diaryReducer from './slices/diarySlice'
 import authReducer from './slices/authSlice'
 import settingsReducer from './slices/settingsSlice'
+import siteNoticeReducer from './slices/siteNoticeSlice'
 
 const reducer = {
   theme: themeReducer,
@@ -22,6 +23,7 @@ const reducer = {
   diary: diaryReducer,
   auth: authReducer,
   settings: settingsReducer,
+  siteNotice: siteNoticeReducer,
 };
 
 /** 새 store를 만든다. 앱은 아래 `store` 하나를 쓰고, 테스트는 매번 새로 만든다 */

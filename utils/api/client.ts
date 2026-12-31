@@ -33,6 +33,8 @@ export class ApiError extends Error {
   readonly problem?: ProblemDetail;
   /** 429일 때 다시 시도할 수 있기까지 남은 초 (Retry-After 헤더, US-34) */
   readonly retryAfterSeconds?: number;
+  /** Retry-After가 날짜일 때 그 시각 (ms). 점검이 끝나는 시각 (D-142) */
+  readonly retryAt?: number;
 
   constructor(params: {
     message: string;
@@ -41,6 +43,7 @@ export class ApiError extends Error {
     errors?: FieldErrorDetail[];
     problem?: ProblemDetail;
     retryAfterSeconds?: number;
+    retryAt?: number;
   }) {
     super(params.message);
     this.name = 'ApiError';
@@ -49,6 +52,7 @@ export class ApiError extends Error {
     this.errors = params.errors ?? [];
     this.problem = params.problem;
     this.retryAfterSeconds = params.retryAfterSeconds;
+    this.retryAt = params.retryAt;
   }
 }
 
@@ -116,6 +120,13 @@ function parseRetryAfter(value: string | null): number | undefined {
   if (!value) return undefined;
   const seconds = Number(value);
   return Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds) : undefined;
+}
+
+/** Retry-After의 날짜 형식 (`Mon, 04 Jan 2027 21:00:00 GMT`)만 읽는다. 초 단위는 위 parseRetryAfter */
+function parseRetryAt(value: string | null): number | undefined {
+  if (!value || !/^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(value)) return undefined;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? undefined : time;
 }
 
 /**
@@ -256,6 +267,7 @@ export class ApiClient {
         errors: body.errors ?? [],
         problem: body,
         retryAfterSeconds: parseRetryAfter(response.headers.get('Retry-After')),
+        retryAt: parseRetryAt(response.headers.get('Retry-After')),
       });
     }
 

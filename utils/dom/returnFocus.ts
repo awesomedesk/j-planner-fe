@@ -84,6 +84,12 @@ const focusOn = (el: HTMLElement) => {
   el.focus();
 };
 
+/** 본문으로 초점을 옮긴다 (본문 바로가기, 눌렀던 것이 없어졌을 때) */
+export const focusMain = () => {
+  const main = document.querySelector('main');
+  if (main) focusOn(main);
+};
+
 let stopWatching: (() => void) | null = null;
 export const stopReturningFocus = () => stopWatching?.();
 

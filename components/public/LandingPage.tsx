@@ -1,11 +1,13 @@
 import { themeButtonClass } from '@components/button/ThemeButton';
 
+import SiteNoticeBand from '@components/siteNotice/SiteNoticeBand';
+
 import PublicShell from './PublicShell';
 
 /** 비로그인 메인 `/` (US-39 AC1, 06 SITE-01) — 소개 + [시작하기]·[로그인]·[둘러보기] */
 export default function LandingPage() {
   return (
-    <PublicShell showLogin={false}>
+    <PublicShell showLogin={false} topBanner={<SiteNoticeBand />}>
       <section className="flex flex-col items-center gap-4 py-12 text-center fold:py-20">
         <h1 className="text-2xl font-bold fold:text-3xl">일정과 할 일을 한눈에</h1>
         <p className="max-w-[480px] text-base text-tp-muted">시간표로 하루를 계획하고, Todo와 기록을 함께 관리해요.</p>

@@ -455,6 +455,7 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
 
       <div className="relative flex min-h-0 flex-1">
         <main
+          id="main"
           className="flex min-w-0 flex-1 flex-col outline-none fold:w-[400px] fold:flex-none tablet:w-auto tablet:flex-1"
           {...(isTabletUp || !tabBehavior.swipe ? {} : swipe.handlers)}
         >

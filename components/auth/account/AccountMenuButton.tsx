@@ -50,6 +50,9 @@ export default function AccountMenuButton() {
   useEffect(() => {
     if (!isOpen) return;
     const row = openReason === 'reopen' ? panelRef.current?.querySelector<HTMLElement>('[data-calendar-settings-entry]') : null;
+    // 헤더 위에 띠(공지·둘러보기)가 있으면 그만큼 낮게 — 메뉴 아래쪽이 화면 밖으로 나가지 않게 (#510)
+    const top = Math.max(80, (triggerRef.current?.getBoundingClientRect().bottom ?? 0) + 20);
+    if (panelRef.current) panelRef.current.style.maxHeight = `calc(100dvh - ${Math.ceil(top)}px)`;
     (row ?? closeRef.current)?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close();
@@ -87,7 +90,7 @@ export default function AccountMenuButton() {
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-80px)] w-[300px] max-w-[calc(100vw-24px)] overflow-y-auto rounded-xl border border-tp-line bg-tp-bg p-3 text-tp-text shadow-lg"
+            className="absolute right-0 top-full z-50 mt-2 w-[300px] max-w-[calc(100vw-24px)] overflow-y-auto rounded-xl border border-tp-line bg-tp-bg p-3 text-tp-text shadow-lg"
           >
             <div className="flex items-center justify-between pb-2 pl-1">
               <h2 id={titleId} className="text-base font-bold">

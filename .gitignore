@@ -275,3 +275,6 @@ $RECYCLE.BIN/
 *.lnk
 
 # End of https://www.toptal.com/developers/gitignore/api/windows,macos,visualstudiocode,nextjs,react,intellij
+
+# 공지 파일은 배포한 서버에만 둔다 (공개 저장소에 문구를 남기지 않음, D-142)
+/public/notice.json

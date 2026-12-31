@@ -117,6 +117,12 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   their own numbers (no list numbers in the 목차). Tables with 3+ columns become cards under 680px of inner width (`doc-narrow:` container
   variant in `tailwind.config.ts`), so every table part keeps an explicit `role`. `PublicShell skipTo` = '본문 바로가기' on these two pages only.
   `POLICY_VERSIONS` stays empty until 대표님 approves; **this repo is public — never commit the draft text of planning doc 34**, tests use made-up text.
+- **Site notice / server down (D-142, #510, design 18c526b)**: `/notice.json` (served by the front proxy, contract + limits in `utils/siteNotice/siteNotice.ts`,
+  text only, never committed — `public/notice.json` is git-ignored) → store `siteNotice` (not `noticeSlice`, that is the toast). `components/siteNotice/`:
+  `SiteNoticeBand` goes **inside** each frame through `topBanner` (landing, `/login`, planner, `ServerDownScreen`; never `/demo` or mail-link pages), draws nothing
+  without a posted notice, [자세히] is a plain `<a>` so the unsaved-text warning still runs. Closing = `utils/storage/noticeCloseStorage` (id + time, 24h).
+  `NoticeLink` only reads the store (footer, account menu). `auth.error` keeps code + `retryAt` (`Retry-After` GMT date; 429 seconds stay `retryAfterSeconds`);
+  503 `MAINTENANCE` → 점검 중, others → 연결 안내; while retrying `status` stays `error` with `isRetrying`. `ServerStatusCheck` skips `/` and `/me`.
 - **App start** (`app/layout.tsx`): `ServerStatusCheck` (GET /api/v1/health) and `AppDataLoader` (categories + settings;
   wraps AppShell and draws it only after settings + start view are applied, or after settings fail — no SUN/month flash, #443).
 - **Dependency direction**: `types/`, `utils/` (date, theme, api, store, hooks) never import from `components/`. Features may import `utils/`,
@@ -187,7 +193,7 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   '달력 설정 ›' (`data-calendar-settings-entry`); × / Esc → ⚙ focus, ‹ → PC menu reopens (`menuReopenKey`) / mobile account screen
   (`focusCalendarSettings`) with focus on that row. Each change → `saveSettingsQuietly` (result 'saved'|'failed'|'blocked', panel status line,
   no notice). `themeSlice` follows settings darkMode/colorTheme. Start view: `AppDataLoader` → `resolveStartView`; LAST = `utils/storage/
-  lastViewStorage` (the only localStorage user, static-ban exception), AppShell saves each view change, withdrawal success clears it (`clearLastView`, #486; logout keeps it). Week start = `selectWeekStartDay`
+  lastViewStorage` (localStorage; the only other user is `noticeCloseStorage`, both static-ban exceptions), AppShell saves each view change, withdrawal success clears it (`clearLastView`, #486; logout keeps it). Week start = `selectWeekStartDay`
   (month grid + headers, week, list, mini calendar, header title, weekly Todo range). Narrow rows (#443): titles keep `basis-[5em]` and the tail (tag/time/place) wraps below; 12H time stays on one line below 768 (`max-tablet:`); a linked row in the date sheet uses a container query (`NARROW_LINKED_ROW`) to move the link up to the time line when narrow. Every mobile scroll area under the + button keeps `pb-24 scroll-pb-24` (list, day tabs, month dots #483); the small date sheet keeps `pr-[60px]` instead, and the mobile header row grows with a wrapped title (#443).
   12H: `formatTimeOfDay`/`formatHourLabel` +
   `useClockText()` at every time display (bars, blocks, lists, drafts, now line); 30-min = `HourLabels halfHourLines` dotted lines (height same,

@@ -17,7 +17,8 @@ export type ApiErrorCode = components['schemas']['Problem']['code'];
 
 /** 서버 응답을 받지 못했거나 Problem Details가 아닌 응답일 때 FE가 붙이는 코드 */
 /** DEMO_READ_ONLY: 둘러보기에서 바꾸는 요청을 막음 (US-40) */
-export type ClientErrorCode = 'TIMEOUT' | 'NETWORK_ERROR' | 'UNKNOWN_ERROR' | 'DEMO_READ_ONLY';
+/** MAINTENANCE: 점검 중에 앞단 프록시가 503으로 답하는 코드 (BE 명세에는 없음, D-142) */
+export type ClientErrorCode = 'MAINTENANCE' | 'TIMEOUT' | 'NETWORK_ERROR' | 'UNKNOWN_ERROR' | 'DEMO_READ_ONLY';
 
 /** 입력값 오류의 필드별 내용 */
 export interface FieldErrorDetail {
