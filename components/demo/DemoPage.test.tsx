@@ -223,3 +223,47 @@ describe('둘러보기와 마지막에 본 화면 (US-27·40, D-093, #443)', () 
     expect(localStorage.getItem(LAST_VIEW_KEY)).toBe('MONTH');
   });
 });
+
+describe('둘러보기의 달력 설정 (US-26·40, D-093, #443·#396)', () => {
+  const openSettings = async (user: ReturnType<typeof openDemo>['user']) => {
+    const header = await screen.findByRole('banner', { name: '달력 도구' });
+    await user.click(within(header).getByRole('button', { name: '설정 및 계정' }));
+    await user.click(within(screen.getByRole('dialog', { name: '설정 및 계정' })).getByRole('button', { name: /달력 설정/ }));
+    return within(await screen.findByRole('region', { name: '달력 설정' }));
+  };
+
+  it('바꿀 수 없다고 안내하고, 바로 저장된다는 회원 안내는 보이지 않는다', async () => {
+    realServer();
+    const { user } = openDemo();
+    const panel = await openSettings(user);
+    expect(panel.getByText('둘러보기에서는 달력 설정을 바꿀 수 없어요.')).toBeInTheDocument();
+    expect(panel.queryByText('바꾸면 바로 저장되고 달력에 적용돼요.')).not.toBeInTheDocument();
+  });
+
+  it('섹션 순서를 누르면 가입 안내, [계속 둘러보기]면 순서는 그대로이고 누르던 버튼으로 초점이 돌아온다', async () => {
+    const api = realServer();
+    const { user } = openDemo();
+    const panel = await openSettings(user);
+    const names = () => panel.getAllByRole('checkbox', { name: /표시$/ }).map((box) => box.getAttribute('aria-label'));
+    const before = names();
+    const down = panel.getByRole('button', { name: 'Todo 아래로' });
+    await user.click(down);
+    await user.click((await guide()).getByRole('button', { name: '계속 둘러보기' }));
+    expect(names()).toEqual(before);
+    await waitFor(() => expect(down).toHaveFocus());
+    expect(api.all()).toHaveLength(0);
+  });
+
+  it('섹션 ▲▼·표시 줄과 가입 안내의 세 버튼은 누르는 자리가 44px 이상이다', async () => {
+    realServer();
+    const { user } = openDemo();
+    const panel = await openSettings(user);
+    for (const button of panel.getAllByRole('button', { name: /(위로|아래로)$/ })) expect(button).toHaveClass('h-11', 'w-11');
+    for (const box of panel.getAllByRole('checkbox', { name: /표시$/ })) expect(box.closest('label')).toHaveClass('min-h-11');
+    await user.click(panel.getByRole('button', { name: 'Todo 아래로' }));
+    const dialog = await guide();
+    expect(dialog.getByRole('link', { name: '가입하기' })).toHaveClass('min-h-11');
+    expect(dialog.getByRole('button', { name: '계속 둘러보기' })).toHaveClass('min-h-11');
+    expect(dialog.getByRole('link', { name: '로그인' })).toHaveClass('min-h-11', 'min-w-11');
+  });
+});
