@@ -109,6 +109,8 @@ describe('설정을 받기 전에는 화면을 그리지 않는다 (#443 PO 8083
     expect(screen.queryByLabelText('월간 달력')).not.toBeInTheDocument();
     release();
     expect(await screen.findByLabelText('월간 달력')).toBeInTheDocument();
+    // 요청은 달력이 그려진 바로 다음에 나가므로 기다린다
+    await waitFor(() => expect(api.calls('GET /schedules')).not.toHaveLength(0));
     // 일요일 시작(8/30~) 범위로는 한 번도 묻지 않는다
     expect(api.calls('GET /schedules').map((call) => call.query.get('from')?.slice(0, 10))).toEqual(['2026-08-31']);
   });
