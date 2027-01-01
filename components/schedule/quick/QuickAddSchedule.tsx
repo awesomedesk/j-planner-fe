@@ -156,7 +156,7 @@ export default function QuickAddSchedule({
 
   /**
    * 바깥 누르기: 그 아래가 시간표 빈 칸이면 그 칸을 누른 것으로 넘긴다 (다른 빈 시간 → 팝업 옮기기, D-053 Q7).
-   * 그 밖이면 닫기 요청
+   * 블록의 띠·여백(#527)이나 그 밖이면 닫기 요청. Todo 체크칸은 그대로 완료로 넘긴다
    */
   const handleBackdropClick = (event: MouseEvent<HTMLDivElement>) => {
     if (picker) {
@@ -168,7 +168,7 @@ export default function QuickAddSchedule({
     const below = document.elementFromPoint?.(event.clientX, event.clientY) ?? null;
     backdrop.style.pointerEvents = '';
     const slot = below?.closest('[data-quick-add-slot]');
-    if (slot && !below?.closest('button, a')) {
+    if (slot && (below?.matches('input') || !below?.closest('button, a, [data-block]'))) {
       below?.dispatchEvent(new window.MouseEvent('click', { bubbles: true, clientX: event.clientX, clientY: event.clientY }));
       return;
     }

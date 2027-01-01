@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { MouseEvent, RefObject } from 'react';
 
 import type { LocalDate } from '@/types/api';
@@ -24,8 +24,8 @@ export interface TimetableSlot {
   anchorFor: (range: MinuteRange) => Rect;
 }
 
-/** 블록·링크·임시 블록 등 누를 수 있는 것을 누른 것은 빠른 추가가 아니다 */
-const INTERACTIVE = 'button, a, input, select, textarea, [data-draft]';
+/** 일정·Todo 블록(띠·여백 포함)과 임시 블록, 누를 수 있는 것을 누른 것은 빠른 추가가 아니다 (#527) */
+const INTERACTIVE = 'button, a, input, select, textarea, [data-block], [data-draft]';
 
 interface UseTimetableQuickAddOptions {
   hourHeight: number;
@@ -63,8 +63,18 @@ export function useTimetableQuickAdd({ hourHeight, enableDragCreate, onAddAt, dr
   );
   const { startDrag } = useDraftDrag(draft, hourHeight, onDraftChange);
 
+  // 블록을 누른 채 빈 시간에서 놓으면 브라우저는 날짜 칸에 click을 보낸다 → 누른 자리가 블록이면 그 click은 버린다 (#527)
+  const pressedOnBlock = useRef(false);
+  useEffect(() => {
+    const handlePress = (event: PointerEvent) => {
+      pressedOnBlock.current = event.target instanceof Element && event.target.closest('[data-block]') !== null;
+    };
+    window.addEventListener('pointerdown', handlePress, true);
+    return () => window.removeEventListener('pointerdown', handlePress, true);
+  }, []);
+
   const handleClick = (date: LocalDate) => (event: MouseEvent<HTMLElement>) => {
-    if (create.consumeClick() || !onAddAt || (event.target as HTMLElement).closest(INTERACTIVE)) return;
+    if (create.consumeClick() || pressedOnBlock.current || !onAddAt || (event.target as HTMLElement).closest(INTERACTIVE)) return;
     const column = event.currentTarget.getBoundingClientRect();
     const start = clockToMinutes(slotStartTime(event.clientY - column.top, hourHeight));
     onAddAt({

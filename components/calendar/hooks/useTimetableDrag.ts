@@ -112,7 +112,7 @@ export function useDragCreate(hourHeight: number, enabled: boolean, onCreate: (d
   const onPointerDown = useCallback(
     (date: string) => (event: ReactPointerEvent<HTMLElement>) => {
       if (!enabled || event.pointerType !== 'mouse' || event.button !== 0) return;
-      if ((event.target as HTMLElement).closest('button, a, [data-draft]')) return;
+      if ((event.target as HTMLElement).closest('button, a, [data-block], [data-draft]')) return;
       const column = event.currentTarget.getBoundingClientRect();
       drag.current = { date, fromMinutes: pxToMinutes(event.clientY - column.top, hourHeight), y: event.clientY, column, moved: false };
     },
