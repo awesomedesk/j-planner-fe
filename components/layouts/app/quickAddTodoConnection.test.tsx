@@ -50,8 +50,7 @@ const noticesOf = ({ store }: View) => selectNotices(store.getState()).map((noti
 
 describe('월간의 빠른 추가 Todo (D-167, #549)', () => {
   it('점선 표식 대신 팝업의 날짜 한 칸에만 테두리. 오늘이어도 보이고, 닫으면 되돌린다', async () => {
-    const view = await setup(1440, 'MONTH');
-    const { user } = view;
+    const { user } = await setup(1440, 'MONTH');
     await user.click(cellOf('9월 10일 (목)'));
     await user.dblClick(cellOf('9월 23일 (수)'));
     expect(screen.getByTestId('month-quick-add-draft')).toBeInTheDocument();
@@ -62,9 +61,9 @@ describe('월간의 빠른 추가 Todo (D-167, #549)', () => {
     await user.click(quickAdd().getByRole('button', { name: '날짜 9월 23일 (수)' }));
     await user.click(within(screen.getByRole('dialog', { name: '날짜 선택' })).getByRole('button', { name: /9월 25일/ }));
     expect(ringed()).toEqual(['9월 25일 (금)']);
-    const selected = view.store.getState().calendar.selectedDate;
     await user.click(quickAdd().getByRole('button', { name: '취소' }));
-    expect(ringed()).toEqual([`9월 ${Number(selected.slice(8))}일 (${selected.endsWith('23') ? '수' : '목'})`]);
+    await user.click(screen.getByRole('button', { name: '작성 취소' }));
+    expect(ringed()).toEqual(['9월 23일 (수)']);
   });
 
   it('저장하면 닫고 어느 날에 담겼는지 알린다. Todo를 다시 받고 일정은 만들지 않는다', async () => {

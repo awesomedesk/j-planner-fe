@@ -40,7 +40,7 @@ const openTodo = (post?: () => MockResponse) => {
 const openQuick = (post?: () => MockResponse) => {
   const api = mockApi(post ? { 'POST /schedules': post } : {});
   const view = renderWithStore(
-    <QuickAddSchedule variant="popover" date="2026-09-24" startTime="14:00" {...common} onOpenDetail={vi.fn()} onPreviewChange={vi.fn()} />
+    <QuickAddSchedule variant="popover" date="2026-09-24" startTime="14:00" {...common} onOpenDetail={vi.fn()} onTodoSaved={vi.fn()} onOpenTodoDetail={vi.fn()} onPreviewChange={vi.fn()} />
   );
   return { api, ...view };
 };

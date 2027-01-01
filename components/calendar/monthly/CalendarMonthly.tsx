@@ -42,6 +42,8 @@ interface CalendarMonthlyProps {
   quickAddDate?: LocalDate | null;
   /** 빠른 추가 중 입력한 값 → 그 날짜 칸의 점선 임시 표식 */
   draft?: TimetableDraft | null;
+  /** 빠른 추가의 Todo 탭에서 고른 날짜. 있으면 고른 날짜 테두리를 이 칸에만, 오늘이어도 (D-167) */
+  pickedDate?: LocalDate | null;
 }
 
 /** 칸 안에서 누를 수 있는 것(날짜 번호·막대·링크·칩·펜·+n·더보기 창)은 빈 칸 두 번 누르기가 아니다 */
@@ -73,7 +75,7 @@ const MAX_DOTS = 3;
  * - 일기 펜(US-24): 일기를 쓴 날 칸 오른쪽 위 펜 버튼('9월 23일 일기') → 그날 일기 창. 내용은 칸에 없다. 모바일은 그림만 + 접근 이름 '일기 있음'
  * - D-Day(US-23): 칸 맨 위 `D-3 제목` 칩(서버 label 그대로, D-043). 막대와 함께 세어 '+n 더보기'. 모바일은 라벨만 + 접근 이름에 제목
  */
-export default function CalendarMonthly({ variant, onOpenSchedule, onTapDate, onOpenDday, onOpenDiary, onAddAt, quickAddDate = null, draft = null }: CalendarMonthlyProps) {
+export default function CalendarMonthly({ variant, onOpenSchedule, onTapDate, onOpenDday, onOpenDiary, onAddAt, quickAddDate = null, draft = null, pickedDate = null }: CalendarMonthlyProps) {
   const dispatch = useAppDispatch();
   const viewDate = useAppSelector(selectViewDate);
   const selectedDate = useAppSelector(selectSelectedDate);
@@ -170,7 +172,8 @@ export default function CalendarMonthly({ variant, onOpenSchedule, onTapDate, on
                   onOpenDiary={onOpenDiary}
                   categoriesById={categoriesById}
                   capacity={capacity}
-                  isSelected={day.date === selectedDate}
+                  isSelected={day.date === (pickedDate ?? selectedDate)}
+                  isPicked={day.date === pickedDate}
                   isMoreOpen={moreDate === day.date}
                   onSelect={handleSelect}
                   onAddAt={onAddAt}
@@ -222,8 +225,14 @@ const SELECTED_CELL_STYLE = {
   boxShadow: 'inset 0 0 0 2px var(--tp-mark)',
 };
 
-const cellStyle = (day: CalendarDay, isSelected: boolean) =>
-  day.isToday ? TODAY_CELL_STYLE : isSelected ? SELECTED_CELL_STYLE : undefined;
+/** 빠른 추가의 Todo 탭에서 고른 날짜가 오늘: 오늘 테두리 바깥에 고른 날짜 테두리를 함께 (D-167) */
+const PICKED_TODAY_CELL_STYLE = {
+  ...TODAY_CELL_STYLE,
+  boxShadow: 'inset 0 0 0 2px var(--tp-mark), inset 0 0 0 4px var(--tp-theme1)',
+};
+
+const cellStyle = (day: CalendarDay, isSelected: boolean, isPicked = false) =>
+  day.isToday ? (isPicked ? PICKED_TODAY_CELL_STYLE : TODAY_CELL_STYLE) : isSelected ? SELECTED_CELL_STYLE : undefined;
 
 interface BarCellProps {
   day: CalendarDay;
@@ -234,6 +243,8 @@ interface BarCellProps {
   categoriesById: Map<Id, Category>;
   capacity: number;
   isSelected: boolean;
+  /** 빠른 추가의 Todo 탭에서 고른 날짜 */
+  isPicked: boolean;
   isMoreOpen: boolean;
   onSelect: (date: LocalDate) => void;
   onAddAt?: (slot: TimetableSlot) => void;
@@ -245,7 +256,7 @@ interface BarCellProps {
   onCloseMore: () => void;
 }
 
-function BarCell({ day, schedules, ddayChips, hasDiary, onOpenDiary, categoriesById, capacity, isSelected, isMoreOpen, onSelect, onAddAt, quickAddDate, draft, onOpenSchedule, onOpenDday, onOpenMore, onCloseMore }: BarCellProps) {
+function BarCell({ day, schedules, ddayChips, hasDiary, onOpenDiary, categoriesById, capacity, isSelected, isPicked, isMoreOpen, onSelect, onAddAt, quickAddDate, draft, onOpenSchedule, onOpenDday, onOpenMore, onCloseMore }: BarCellProps) {
   const clock = useClockText();
   /** 빠른 추가가 열린 채 다른 날을 누르면 그 날로 옮기기 (입력 중이면 AppShell이 '작성을 취소할까요?', D-053 Q7) */
   const handleClick = (event: MouseEvent<HTMLDivElement>) => {
@@ -266,7 +277,7 @@ function BarCell({ day, schedules, ddayChips, hasDiary, onOpenDiary, categoriesB
   return (
     <div
       className="relative flex min-h-0 min-w-0 cursor-pointer flex-col gap-[3px] border-l border-dashed border-tp-line p-1.5"
-      style={cellStyle(day, isSelected)}
+      style={cellStyle(day, isSelected, isPicked)}
       data-quick-add-slot
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}

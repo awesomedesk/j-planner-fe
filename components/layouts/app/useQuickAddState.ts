@@ -20,6 +20,8 @@ export function useQuickAddState() {
   const [openCount, setOpenCount] = useState(0);
   const [preview, setPreview] = useState<QuickAddPreview | null>(null);
   const [times, setTimes] = useState<QuickAddTimes | null>(null);
+  /** 모바일 시트의 실제 높이 (없으면 아직 재기 전) */
+  const [sheetHeight, setSheetHeight] = useState<number | null>(null);
   const [pendingSlot, setPendingSlot] = useState<TimetableSlot | null>(null);
   const isDirty = useRef(false);
 
@@ -57,12 +59,16 @@ export function useQuickAddState() {
 
   // 임시 표식은 고른 시작~종료 날짜에 (#369). 시작 날짜를 옮기면 원래 칸에는 남지 않는다
   const draft: TimetableDraft | null =
-    slot && preview ? { date: preview.startDate, endDate: preview.endDate, startTime: preview.startTime, endTime: preview.endTime, title: preview.title } : null;
+    slot && preview && !preview.mark ? { date: preview.startDate, endDate: preview.endDate, startTime: preview.startTime, endTime: preview.endTime, title: preview.title } : null;
 
   return {
     slot,
     key: openCount,
     draft,
+    /** 월간의 Todo 탭: 점선 대신 테두리를 둘 날짜 (D-167) */
+    pickedDate: slot && preview?.mark === 'date' ? preview.startDate : null,
+    sheetHeight,
+    setSheetHeight,
     times,
     pendingSlot,
     addAt,

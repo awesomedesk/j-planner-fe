@@ -30,7 +30,7 @@ import { TodoActionsContext } from '@components/todo/TodoActionsContext';
 import type { TodoFormTarget } from '@components/todo/hooks/useTodoForm';
 import type { ScheduleFormTarget } from '@components/schedule/hooks/useScheduleForm';
 import DiscardConfirm from '@components/dialog/DiscardConfirm';
-import QuickAddSchedule, { QUICK_ADD_SHEET_HEIGHT } from '@components/schedule/quick/QuickAddSchedule';
+import QuickAddSchedule, { QUICK_ADD_SHEET_HEIGHT, type QuickAddTodoDetail } from '@components/schedule/quick/QuickAddSchedule';
 import type { ScheduleFormValues } from '@components/schedule/utils/scheduleFormUtils';
 import {
   followToday,
@@ -47,6 +47,7 @@ import {
   setViewMode,
 } from '@store/slices/calendarSlice';
 import { selectCategories, selectCategoriesById } from '@store/slices/categorySlice';
+import { showNotice } from '@store/slices/noticeSlice';
 import { refreshDdays, selectDdaysById } from '@store/slices/ddaySlice';
 import { refreshSchedules } from '@store/slices/scheduleSlice';
 import { refreshTodos } from '@store/slices/todoSlice';
@@ -279,6 +280,19 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
     closeQuickAdd();
     void dispatch(refreshSchedules());
   };
+  /** 시간표에 보이지 않는 Todo(월간, 시간 없음)는 어느 날에 담겼는지 알린다 (D-167) */
+  const saveQuickAddTodo = (todo: Todo) => {
+    hiddenSave.notify(todo);
+    closeQuickAdd();
+    void dispatch(refreshTodos());
+    if (shownViewMode === 'MONTH' || !todo.time) {
+      dispatch(showNotice(`${Number(todo.startDate.slice(5, 7))}월 ${Number(todo.startDate.slice(8))}일 Todo에 추가했어요`, 'info'));
+    }
+  };
+  const openQuickAddTodoDetail = ({ initial, draft }: QuickAddTodoDetail) => {
+    closeQuickAdd();
+    setTodoFormTarget({ mode: 'create', baseDate: initial.startDate, initial, draft });
+  };
   /** '자세히 입력' → 쓴 값을 그대로 일정 추가 창으로 */
   const openQuickAddDetail = (values: ScheduleFormValues) => {
     if (!quickAdd.slot) return;
@@ -375,7 +389,7 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
     onAddAt: quickAdd.addAt,
     draft: quickAdd.draft,
     onDraftChange: quickAdd.changeDraftRange,
-    coverBottom: isTabletUp ? 0 : QUICK_ADD_SHEET_HEIGHT,
+    coverBottom: isTabletUp ? 0 : (quickAdd.sheetHeight ?? QUICK_ADD_SHEET_HEIGHT),
   };
 
   /** 화면에 그릴 보기: 3일·목록은 모바일 보기라서 태블릿·PC 폭에서는 주간 (US-29) */
@@ -393,6 +407,7 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
         onAddAt={isTabletUp ? quickAdd.addAt : undefined}
         quickAddDate={quickAdd.slot?.date ?? null}
         draft={quickAdd.draft}
+        pickedDate={quickAdd.pickedDate}
         onTapDate={(date) => {
           if (!isFoldUp) setSheetDate(date);
         }}
@@ -571,11 +586,15 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
           startTime={quickAdd.slot.startTime}
           durationMinutes={quickAdd.slot.durationMinutes}
           times={quickAdd.times}
+          isFromMonth={shownViewMode === 'MONTH'}
           anchor={quickAdd.slot.anchor}
           categories={categories}
           onClose={closeQuickAdd}
           onSaved={saveQuickAdd}
+          onTodoSaved={saveQuickAddTodo}
           onOpenDetail={openQuickAddDetail}
+          onOpenTodoDetail={openQuickAddTodoDetail}
+          onSheetHeightChange={quickAdd.setSheetHeight}
           onPreviewChange={quickAdd.setPreview}
           onDirtyChange={quickAdd.setDirty}
         />

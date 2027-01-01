@@ -32,7 +32,15 @@ import {
  * 새 Todo 또는 수정할 Todo.
  * `withTime`: 시간 미지정 Todo에 시간을 정하러 열 때(US-18) '시간 지정'을 켠 채 연다. 켠 것도 바뀐 내용 (D-037)
  */
-export type TodoFormTarget = { mode: 'create'; baseDate: LocalDate } | { mode: 'edit'; todo: Todo; withTime?: boolean };
+export type TodoFormTarget =
+  | {
+      mode: 'create';
+      baseDate: LocalDate;
+      /** 빠른 추가 '자세히 입력'(D-167): 빠른 추가를 열었을 때의 값과 쓴 값. 둘이 다르면 닫을 때 확인을 묻는다 */
+      initial?: TodoFormValues;
+      draft?: TodoFormValues;
+    }
+  | { mode: 'edit'; todo: Todo; withTime?: boolean };
 
 interface UseTodoFormOptions {
   target: TodoFormTarget;
@@ -51,11 +59,11 @@ interface UseTodoFormOptions {
  */
 export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onClose, onSaved, onDeleted }: UseTodoFormOptions) => {
   const [initialValues] = useState<TodoFormValues>(() =>
-    target.mode === 'edit' ? todoToFormValues(target.todo) : createEmptyTodoValues(target.baseDate)
+    target.mode === 'edit' ? todoToFormValues(target.todo) : (target.initial ?? createEmptyTodoValues(target.baseDate))
   );
   /** 창을 열었을 때의 값 ('시간 지정'을 켠 채 열면 처음 값과 다르다) */
   const [openedValues] = useState(() => (target.mode === 'edit' && target.withTime ? { ...initialValues, hasTime: true } : initialValues));
-  const [values, setValues] = useState(openedValues);
+  const [values, setValues] = useState(() => (target.mode === 'create' && target.draft) || openedValues);
   const [errors, setErrors] = useState<TodoFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   /** 입력이 잘못돼 저장하지 못한 횟수 → 첫 오류 칸으로 (#543) */

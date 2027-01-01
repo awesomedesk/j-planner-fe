@@ -21,7 +21,7 @@ const ANCHOR = { left: 200, top: 300, right: 340, bottom: 346 };
 const open = (props: Partial<ComponentProps<typeof QuickAddSchedule>> = {}) => {
   setViewportWidth(1440);
   const api = mockApi({ 'POST /schedules': (req) => json(201, { id: 50, ...(req.body as object) }) });
-  const handlers = { onClose: vi.fn(), onSaved: vi.fn(), onOpenDetail: vi.fn(), onPreviewChange: vi.fn() };
+  const handlers = { onClose: vi.fn(), onSaved: vi.fn(), onTodoSaved: vi.fn(), onOpenDetail: vi.fn(), onOpenTodoDetail: vi.fn(), onPreviewChange: vi.fn() };
   const view = renderWithStore(
     <QuickAddSchedule variant="popover" date="2026-09-24" startTime="14:00" anchor={ANCHOR} categories={CATEGORIES} {...handlers} {...props} />
   );
@@ -246,7 +246,9 @@ describe('빠른 추가 시간 조절 (D-053)', () => {
         categories={CATEGORIES}
         onClose={view.onClose}
         onSaved={view.onSaved}
+        onTodoSaved={view.onTodoSaved}
         onOpenDetail={view.onOpenDetail}
+        onOpenTodoDetail={view.onOpenTodoDetail}
         onPreviewChange={view.onPreviewChange}
         times={{ startDate: '2026-09-24', startTime: '14:30', endDate: '2026-09-24', endTime: '16:00' }}
       />
