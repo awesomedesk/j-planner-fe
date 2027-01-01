@@ -20,3 +20,9 @@ it('함께 쓰는 스위치: 누르기와 스페이스로 켜고 끈다 (#521, D
   await user.keyboard(' ');
   expect(toggle).not.toBeChecked();
 });
+
+it('스위치의 크기와 손잡이 위치는 모두 글자 크기를 따라 함께 커진다 (200%에서 손잡이가 벗어나지 않음, #549)', () => {
+  render(<Sample />);
+  // jsdom은 배치를 계산하지 않아서, 글자 크기를 따르지 않는 px 크기가 섞이지 않았는지만 본다
+  expect(screen.getByRole('switch', { name: '종일' }).className).not.toMatch(/(?:^|[\s:])(?:h|w|left|top)-\[[\d.]+px\]/);
+});
