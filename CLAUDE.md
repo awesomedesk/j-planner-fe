@@ -142,7 +142,11 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
 - **Dependency direction**: `types/`, `utils/` (date, theme, api, store, hooks) never import from `components/`. Features may import `utils/`,
   the store and shared modules (`components/sidebar`, `components/dialog`, …), but not another feature's screens or `layouts/`.
 - **Dates**: `utils/date/dateUtils.ts` — `toLocalDate`/`fromLocalDate`, week start, `formatMonthTitle` / `formatDayTitle` / `formatClock`.
-  "Now" comes from `useNow()` (`utils/hooks`, refreshes every minute) so today/current-time line follow midnight. View-mode type: `types/calendar.ts`.
+  "Now" comes from `useNow()` (`utils/hooks`, one shared clock: every minute + focus · visible · pageshow · online). Today and the clock are always **Korean time** whatever
+  the device zone: `todayInSeoul` / `minutesInSeoul` / `formatSeoulClock` / `nextTopOfHour` (D-165); never `toLocalDate(new Date())` or `now.getHours()`.
+  **Day change (D-165, #545)**: `layouts/app/useDayChange` → `dayChanged` (moves only while `calendar.isFollowingToday` and nothing is being written; picking a date or ‹ ›
+  ends following, '오늘' restarts it). `calendar.dataRevision` +1 = every range hook refetches once; a new fetch hook must have it in its effect deps, and one used twice on a
+  screen needs a `load…` thunk that skips the same revision (`loadDayTodos`, `loadDdays`). Offline → waits for `online`. View-mode type: `types/calendar.ts`.
 - **Calendar** (`components/calendar/`): monthly (US-06), weekly (US-07), daily (US-08), mobile 3-day + list (US-29).
   - View modes (`types/calendar.ts`): `MONTH | WEEK | THREE_DAY | DAY | LIST`; PC buttons only `PcViewMode` (월·주·일). 3일·목록 are mobile
     views — at tablet+ AppShell shows them as WEEK (`displayedViewMode`, store keeps the mode). Swipe: 3일 three days (D-128), 목록 one week.
@@ -238,8 +242,9 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
 - **Form errors (#543, US-44)**: schedule, Todo and quick add forms call `useFirstErrorFocus(form.failedCount)` (`components/form/`): a save stopped by FE or server field
   errors focuses the first `[aria-invalid=true]`/`[data-invalid]` in form order and scrolls it to the middle. New fields spread `errorProps(errorId, message)` and give `FieldError` that id.
   Only the fixed field's error clears (`clearFixedErrors` / `clearFixedTodoErrors`: a range error also clears from the other end). An emptied start/end date never changes the other values.
-- **Empty days (#543)**: `calendar/common/EmptyDay` (text + [일정 추가], or [필터 해제] first while a category filter is on) in the date sheet/panel, PC day list and mobile list.
-  The last two say "empty" only when `useDayItemsStatus` knows both schedules and timed Todos loaded; failure shows [다시 시도]. Saving from it focuses the new item (`useFocusAddedItem`).
+- **Empty days (#543, D-168 #545)**: `calendar/common/EmptyDay` (text + [일정 추가], or only [필터 해제] while a category filter is on; `isInline` = one line in the mobile list) in the date
+  sheet, fold panel, PC day list, mobile list and day Todo tab. "Empty" only when loaded (`useDayItemsStatus`; sheet/panel `useDaySchedules`, which fetches a day outside the calendar's range itself); failure = `DayLoadFailed`.
+  Start/end pairs use `PAIR_ROW_CLASS` + `PAIR_COLUMN_CLASS`/`timeColumnClass` (`form/formStyles`): stacked when date or time digits would be cut. Saving from it focuses the new item (`useFocusAddedItem`).
 - **Shared form parts**: `components/form/` — `CategorySelect`, `FormParts` (`Field`, `FieldError`, `ColorPicker`, `LaterFeature`),
   `formStyles` (`INPUT_CLASS`), `serverErrors` (`toFormErrors`: VALIDATION_FAILED → per-field errors). Used by schedule and todo forms.
 - **Features**: `components/category/` (US-04; #368 D-111 ef2c8b7: '새 카테고리' fieldset 이름 → 색상(`itemColorName` 6색, ✓·aria-pressed) →
