@@ -49,20 +49,20 @@ export default function AboutPage() {
         </a>
       </div>
 
-      {/* 오픈소스 라이선스 — 글꼴 OFL 전문 (#342) */}
+      {/* 오픈소스 라이선스 — 글꼴 OFL 전문 (#342). 링크 이름에 글꼴명을 넣어 링크 목록에서 구분 (#528) */}
       <section aria-labelledby="about-licenses" className="flex flex-col gap-1 text-[13px] text-tp-muted">
         <h2 id="about-licenses" className="text-sm font-semibold text-tp-text">
           오픈소스 라이선스
         </h2>
         <p>
           글꼴: IBM Plex Sans KR 1.1.0 (© IBM Corp.) —{' '}
-          <a href="/fonts/ibm-plex-sans-kr/1.1.0/LICENSE.txt" className="underline underline-offset-2">
+          <a href="/fonts/ibm-plex-sans-kr/1.1.0/LICENSE.txt" aria-label="SIL Open Font License 1.1 (IBM Plex Sans KR)" className="underline underline-offset-2">
             SIL Open Font License 1.1
           </a>
         </p>
         <p>
           구글 로그인 버튼 글꼴: Google Sans 14.000 (© The Google Sans Project Authors) —{' '}
-          <a href="/fonts/google-sans/14.000/OFL.txt" className="underline underline-offset-2">
+          <a href="/fonts/google-sans/14.000/OFL.txt" aria-label="SIL Open Font License 1.1 (Google Sans)" className="underline underline-offset-2">
             SIL Open Font License 1.1
           </a>
         </p>
