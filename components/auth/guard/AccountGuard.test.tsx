@@ -521,3 +521,142 @@ describe('저장 결과를 모를 때 (D-156·157, v1.13, #542)', () => {
     expect(await card(TITLE.login)).toHaveAccessibleDescription(/^로그인이 끝났어요\./);
   });
 });
+
+describe('무엇이 저장되지 않았는지에 따라 취소 뒤 안내가 다르다 (D-160, #542)', () => {
+  const CHANGE = {
+    title: '변경을 저장하지 않았어요',
+    unknownTitle: '저장 여부를 확인하지 못했어요',
+    again: '다시 로그인한 뒤 원하는 항목을 다시 변경해 주세요.',
+    check: '다시 로그인한 뒤 바뀌었는지 확인해 주세요.',
+  };
+  const buttons = (dialog: HTMLElement) => within(dialog).getAllByRole('button').map((button) => button.textContent);
+  /** 쓰던 글 없이 체크만 바꾸다 401 */
+  const openByCheck = async (extra: Parameters<typeof expiredServer>[0] = {}) => {
+    const server = expiredServer(extra);
+    const view = await open(<Writer />, '');
+    await press(view.user, '/todos 저장');
+    await card(TITLE.login);
+    return { ...server, ...view };
+  };
+
+  it.each(['버튼', 'Esc'])('체크만 바꿨으면 %s로 취소한 뒤 다시 변경하라고 하고, 없는 글을 남아 있다고 하지 않는다', async (how) => {
+    const { user, field } = await openByCheck();
+    expect(await card(TITLE.login)).toHaveAccessibleDescription(/이어서 저장해요\.$/);
+    if (how === '버튼') await press(user, '취소');
+    else await user.keyboard('{Escape}');
+    const dialog = await card(CHANGE.title);
+    expect(dialog).toHaveAccessibleDescription(CHANGE.again);
+    expect(buttons(dialog)).toEqual(['다시 로그인', '로그인 화면으로']);
+    expect(screen.getByRole('button', { name: '다시 로그인' })).toHaveFocus();
+    expectCovered(field);
+    await user.keyboard('{Escape}');
+    expect(await card(CHANGE.title)).toBeInTheDocument();
+  });
+
+  it('체크만 바꿨으면 [로그인 화면으로]는 버릴지 묻지 않고 바로 간다', async () => {
+    const { user } = await openByCheck();
+    await press(user, '취소');
+    await card(CHANGE.title);
+    await press(user, '로그인 화면으로');
+    expect(goTo).toHaveBeenCalledWith('/login?next=%2F%3Fview%3Dday');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('취소한 체크는 같은 계정으로 다시 로그인해도 보내지 않는다', async () => {
+    const { api, user, field } = await openByCheck();
+    await press(user, '취소');
+    await card(CHANGE.title);
+    await press(user, '다시 로그인');
+    expect(await card(TITLE.login)).toHaveAccessibleDescription(`로그인이 끝났어요. ${CHANGE.again}`);
+    await signIn(user);
+    await waitFor(() => expectBack(field));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(api.calls('POST /todos')).toHaveLength(1);
+  });
+
+  it('취소하지 않으면 거절된 체크를 한 번 이어서 보낸다', async () => {
+    const { api, user } = await openByCheck();
+    await signIn(user);
+    expect(await screen.findByText('/todos 저장됨')).toBeInTheDocument();
+    expect(api.calls('POST /todos')).toHaveLength(2);
+  });
+
+  it.each([
+    ['다른 항목', '/schedules'],
+    ['같은 항목', '/todos'],
+  ])('%s의 앞선 저장 결과를 모르면 저장하지 않았다고 단정하지 않는다', async (_, before) => {
+    let isCut = true;
+    const cutOnce = () => {
+      if (!isCut) return EXPIRED();
+      isCut = false;
+      throw new TypeError('Failed to fetch');
+    };
+    const { api } = expiredServer({ [`POST ${before}`]: cutOnce });
+    const { user } = await open(<Writer />, '');
+    await act(() => apiClient.post(before, {}).catch(() => undefined));
+    await press(user, '/todos 저장');
+    await card(TITLE.login);
+    await press(user, '취소');
+    const dialog = await card(CHANGE.unknownTitle);
+    expect(dialog).toHaveAccessibleDescription(CHANGE.check);
+    expect(buttons(dialog)).toEqual(['다시 로그인', '로그인 화면으로']);
+    await press(user, '다시 로그인');
+    expect(await card(TITLE.login)).toHaveAccessibleDescription(`저장 여부를 확인하지 못했어요. ${CHANGE.check}`);
+    const sent = api.calls('POST /todos').length;
+    await signIn(user);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(api.calls('POST /todos')).toHaveLength(sent);
+  });
+
+  it('쓰던 글이 있으면 체크가 거절돼도 글이 남아 있다고 하고 버릴지 묻는다', async () => {
+    expiredServer();
+    const { user } = await open(
+      <>
+        <Writer path="/schedules" />
+        <Writer />
+      </>
+    );
+    await press(user, '/todos 저장');
+    await card(TITLE.login);
+    await press(user, '취소');
+    const dialog = await card(TITLE.held);
+    expect(buttons(dialog)).toEqual(['다시 로그인', '저장하지 않고 나가기']);
+    await press(user, '저장하지 않고 나가기');
+    await card(TITLE.discard, 'alertdialog');
+    expect(goTo).not.toHaveBeenCalled();
+  });
+
+  it('카테고리 이름을 저장하다 만료됐으면 나갈 때도 버릴지 묻는다', async () => {
+    expiredServer({ 'POST /categories': EXPIRED });
+    const { user } = await open(<Writer path="/categories" />, '');
+    await press(user, '/categories 저장');
+    await card(TITLE.login);
+    await press(user, '취소');
+    await card(TITLE.held);
+    await press(user, '저장하지 않고 나가기');
+    await card(TITLE.discard, 'alertdialog');
+    expect(goTo).not.toHaveBeenCalled();
+  });
+
+  it('체크를 취소한 뒤 카테고리 저장의 거절이 늦게 와도 버릴지 묻고, 보내지 않는다', async () => {
+    let answer: (value: MockResponse) => void = () => undefined;
+    const { api } = expiredServer({ 'POST /categories': () => new Promise((resolve) => (answer = resolve)) });
+    const { user } = await open(
+      <>
+        <Writer />
+        <Writer path="/categories" />
+      </>,
+      ''
+    );
+    await press(user, '/categories 저장');
+    await press(user, '/todos 저장');
+    await card(TITLE.login);
+    await press(user, '취소');
+    await card(CHANGE.title);
+    await act(async () => answer(EXPIRED()));
+    await card(TITLE.held);
+    await press(user, '저장하지 않고 나가기');
+    await card(TITLE.discard, 'alertdialog');
+    expect(api.calls('POST /categories')).toHaveLength(1);
+  });
+});
