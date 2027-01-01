@@ -14,6 +14,12 @@ interface LoginFormProps {
   onSignedIn: (me: Me, restored: boolean) => void | Promise<void>;
   /** 이메일 칸이 바뀔 때 ('비밀번호 찾기'로 넘길 이메일, D-079) */
   onEmailChange?: (email: string) => void;
+  /** 열 때 초점을 둘 칸. 주면 실패했을 때도 비밀번호 칸으로 초점을 옮긴다 (로그인 만료 보호 화면, v1.13) */
+  initialFocus?: 'email' | 'password';
+  /** 폼 밖에서 난 오류(구글). 비밀번호 아래 같은 한 줄에 보인다 */
+  otherError?: string | null;
+  /** [로그인]을 보낼 때 (바깥 오류 지우기) */
+  onSubmitStart?: () => void;
 }
 
 /**
@@ -22,7 +28,7 @@ interface LoginFormProps {
  * - 실패 문구는 BE가 준 한 줄, 늦추기(429)면 'n초 뒤에 다시 시도할 수 있어요' + [로그인] 잠금(Retry-After)
  * - 보내는 중 잠금(두 번 눌러도 요청 한 번)
  */
-export default function LoginForm({ initialEmail = '', onSignedIn, onEmailChange }: LoginFormProps) {
+export default function LoginForm({ initialEmail = '', onSignedIn, onEmailChange, initialFocus, otherError = null, onSubmitStart }: LoginFormProps) {
   const emailId = useId();
   const passwordId = useId();
   const errorId = useId();
@@ -31,10 +37,20 @@ export default function LoginForm({ initialEmail = '', onSignedIn, onEmailChange
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [ownError, setError] = useState<string | null>(null);
+  const error = otherError ?? ownError;
   /** 늦추기(429) 남은 초. 0이면 다시 시도할 수 있음 */
   const [waitSeconds, setWaitSeconds] = useState(0);
   const sendingRef = useRef(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (initialFocus) (initialFocus === 'email' ? emailRef : passwordRef).current?.focus();
+  }, [initialFocus]);
+  useEffect(() => {
+    if (initialFocus && otherError) passwordRef.current?.focus();
+  }, [initialFocus, otherError]);
 
   useEffect(() => {
     if (waitSeconds <= 0) return;
@@ -50,11 +66,13 @@ export default function LoginForm({ initialEmail = '', onSignedIn, onEmailChange
     sendingRef.current = true;
     setSending(true);
     setError(null);
+    onSubmitStart?.();
     try {
       const { restored, ...me } = await authApi.login({ email, password });
       await onSignedIn(me, restored === true);
     } catch (e) {
       setError(toErrorMessage(e));
+      if (initialFocus) passwordRef.current?.focus();
       if (isApiError(e) && e.status === 429 && e.retryAfterSeconds) setWaitSeconds(e.retryAfterSeconds);
     } finally {
       sendingRef.current = false;
@@ -69,6 +87,7 @@ export default function LoginForm({ initialEmail = '', onSignedIn, onEmailChange
           이메일
         </label>
         <input
+          ref={emailRef}
           id={emailId}
           name="email"
           type="email"
@@ -89,6 +108,7 @@ export default function LoginForm({ initialEmail = '', onSignedIn, onEmailChange
         </label>
         <div className="relative">
           <input
+            ref={passwordRef}
             id={passwordId}
             name="password"
             type={showPassword ? 'text' : 'password'}
@@ -115,7 +135,7 @@ export default function LoginForm({ initialEmail = '', onSignedIn, onEmailChange
         {error && (
           <p id={errorId} role="alert">
             {error}
-            {waitSeconds > 0 && <span className="block">{waitSeconds}초 뒤에 다시 시도할 수 있어요</span>}
+            {!otherError && waitSeconds > 0 && <span className="block">{waitSeconds}초 뒤에 다시 시도할 수 있어요</span>}
           </p>
         )}
       </div>

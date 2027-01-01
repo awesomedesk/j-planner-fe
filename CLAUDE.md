@@ -109,8 +109,11 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   (cookie `__Host-XSRF-TOKEN`, `utils/api/csrf.ts`) on every non-GET, refetches `GET /auth/csrf` and retries once on 403 `CSRF_INVALID`,
   and on 401 asks the handler set by `components/auth/RequireLogin` (`setUnauthenticatedHandler`; true = retry once). `RequireLogin`
   wraps app pages: `checkSession` (store `auth`) → not signed in → `/login?next=` (`utils/auth/nextPath` `safeNextPath` = same-site only).
-  GET 401 → `/login?next=`; save 401 → `ReloginDialog` over the open form (same account → new CSRF + same request again, other account
-  → reload page, cancel/Esc → that save fails). `/login` = `LoginPage` + shared `LoginForm` (429 wait lock). Page moves use
+  GET 401 without unsaved text, and any `/me*` write → `/login?next=` (password inputs are never kept). Otherwise `components/auth/guard/` (D-156~159, v1.13, #542):
+  `useAccountGuard` first `holdRequests()` (new writes fail unsent, GETs wait), then clears/blocks notices (`hideNotices`), then RequireLogin hides the still-mounted app
+  (`inert` + `visibility:hidden`) under `AccountGuard` — keep this order, hiding blurs the memo field and would start its autosave. Same account → new CSRF, the 401-rejected
+  save goes once more unless cancelled or the account had changed; other account → stays covered and asks. `useGuardKeys` must be registered before the app's own window
+  key listeners. Unsaved = `hasUnsaved()` (`utils/unsavedWarning`). Detecting a switch made in another tab is stage 2 (#539). `/login` = `LoginPage` + shared `LoginForm` (429 wait lock). Page moves use
   `utils/navigation` `goTo` (location.replace, mocked in tests). Account menu (D-109·117, #382 approved 803ad5e): `components/auth/account/` — PC ⚙ `AccountMenuButton` is a modal
   (close × first focus, `utils/hooks/useFocusTrap` Tab last↔first, transparent backdrop closes, focus back to ⚙); mobile
   `SettingsAccountScreen` (× right, same trap) from header ⚙ or ≡. [내 계정] is a `next/link` (store survives) and

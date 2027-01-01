@@ -114,6 +114,41 @@ export function setUnauthenticatedHandler(handler: UnauthenticatedHandler | null
   unauthenticatedHandler = handler;
 }
 
+/**
+ * 요청 잠그기 — 로그인이 끝나 화면을 가린 동안 (US-34, D-156·158, #542)
+ * - 새 쓰기(가려진 화면의 자동 저장 등)는 보내지 않고 로그인 오류로 끝낸다. 나중에 저절로 보내지도 않는다
+ * - 조회는 풀릴 때까지 기다렸다가 보낸다
+ * - 로그인 API와 `GET /me`는 그대로 (다시 로그인하는 데 쓴다)
+ */
+let hold: { released: Promise<void>; release: () => void } | null = null;
+/** 잠금이 풀린 횟수. 다시 로그인하기 전에 보낸 요청이 늦게 401로 왔는지 본다 */
+let releaseCount = 0;
+
+export function holdRequests() {
+  if (hold) return;
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  hold = { released, release };
+}
+
+export function releaseRequests() {
+  if (!hold) return;
+  const { release } = hold;
+  hold = null;
+  releaseCount += 1;
+  release();
+}
+
+/** 잠금이 풀리기를 기다린다 (잠겨 있지 않으면 바로) */
+export const whenReleased = () => hold?.released ?? Promise.resolve();
+
+const notSignedIn = () => new ApiError({ message: '로그인이 필요해요.', status: 401, code: 'UNAUTHENTICATED' });
+
+/** 서버가 처리했는지 모르는 쓰기 (응답 없음·502·504). 같은 곳에서 확실한 답을 받으면 지운다 (D-156) */
+const unknownWrites = new Set<string>();
+export const hasUnknownWrite = () => unknownWrites.size > 0;
+export const forgetUnknownWrites = () => unknownWrites.clear();
+
 /** 받은 응답과 다 읽은 본문 */
 interface Reply {
   response: Response;
@@ -187,28 +222,54 @@ export class ApiClient {
     options: { params?: QueryParams; body?: unknown } = {}
   ): Promise<T> {
     if (requestInterceptor) return (await requestInterceptor({ method, path, ...options })) as T;
-    let reply = await this.send(method, path, options);
+    const isChecked = !isAuthCheck(method, path);
+    const sentAt = releaseCount;
+    const send = async () => {
+      if (!isChecked) return this.send(method, path, options);
+      while (hold) {
+        if (method !== 'GET') throw notSignedIn();
+        await hold.released;
+      }
+      return method === 'GET' ? this.send(method, path, options) : this.sendWrite(method, path, options);
+    };
+    let reply = await send();
 
     // CSRF 토큰이 틀렸으면 새로 받아 한 번만 다시 (08 13-2)
     if (reply.response.status === 403) {
       const error = this.toApiError(reply);
       if (error.code !== 'CSRF_INVALID') throw error;
       await this.fetchCsrfToken();
-      reply = await this.send(method, path, options);
+      reply = await send();
     }
 
     // 로그인이 끝났으면 로그인 담당에게 묻고, 다시 로그인했으면 같은 요청을 한 번만 다시 (D-072)
-    if (reply.response.status === 401 && unauthenticatedHandler && !isAuthCheck(method, path)) {
+    if (reply.response.status === 401 && unauthenticatedHandler && isChecked) {
       const error = this.toApiError(reply);
-      const retry = await unauthenticatedHandler({ method, path });
+      // 그사이 이미 다시 로그인했으면 묻지 않는다. 조회만 다시 보내고, 쓰기는 저절로 다시 보내지 않는다 (#542)
+      const isLate = !hold && releaseCount !== sentAt;
+      const retry = isLate ? method === 'GET' : await unauthenticatedHandler({ method, path });
       if (!retry) throw error;
-      reply = await this.send(method, path, options);
+      reply = await send();
     }
 
     if (!reply.response.ok) {
       throw this.toApiError(reply);
     }
     return (reply.text ? JSON.parse(reply.text) : undefined) as T;
+  }
+
+  /** 쓰기 한 번 + 결과를 모르는 쓰기 기억 */
+  private async sendWrite(method: HttpMethod, path: string, options: { params?: QueryParams; body?: unknown }): Promise<Reply> {
+    const key = `${method} ${path}`;
+    try {
+      const reply = await this.send(method, path, options);
+      if (reply.response.status === 502 || reply.response.status === 504) unknownWrites.add(key);
+      else unknownWrites.delete(key);
+      return reply;
+    } catch (error) {
+      unknownWrites.add(key);
+      throw error;
+    }
   }
 
   /** 요청 한 번 (바꾸는 요청이면 CSRF 헤더를 붙인다. 쿠키가 없으면 먼저 받는다). 제한 시간은 본문을 다 읽을 때까지 (#516) */

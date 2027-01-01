@@ -1,5 +1,18 @@
 // HTTP 클라이언트
-export { default as apiClient, ApiError, isApiError, API_PREFIX, setUnauthenticatedHandler, setRequestInterceptor, isRequestIntercepted } from './client';
+export {
+  default as apiClient,
+  ApiError,
+  isApiError,
+  API_PREFIX,
+  setUnauthenticatedHandler,
+  setRequestInterceptor,
+  isRequestIntercepted,
+  holdRequests,
+  releaseRequests,
+  whenReleased,
+  hasUnknownWrite,
+  forgetUnknownWrites,
+} from './client';
 export type { HttpMethod, UnauthenticatedHandler, RequestInterceptor } from './client';
 
 // 오류 → 화면 문구
