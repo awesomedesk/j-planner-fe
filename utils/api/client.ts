@@ -89,9 +89,10 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
  * 로그인이 끝났을 때(401) 할 일 (US-34, D-072). 앱의 로그인 담당이 등록한다.
  * - 돌려준 값이 true면: 다시 로그인했으니 **같은 요청을 한 번 더** 보낸다 (새 CSRF로)
  * - false면: 401 오류를 그대로 던진다
+ * wasUnknown: 이 요청 전에 같은 곳에 보낸 쓰기의 결과를 모르고 있었는지 (D-160)
  * 로그인 API(`/auth/...`)와 로그인 확인(`GET /me`)의 401은 알리지 않는다 (그 자리에서 처리).
  */
-export type UnauthenticatedHandler = (request: { method: HttpMethod; path: string }) => Promise<boolean>;
+export type UnauthenticatedHandler = (request: { method: HttpMethod; path: string; wasUnknown: boolean }) => Promise<boolean>;
 
 let unauthenticatedHandler: UnauthenticatedHandler | null = null;
 
@@ -224,6 +225,8 @@ export class ApiClient {
     if (requestInterceptor) return (await requestInterceptor({ method, path, ...options })) as T;
     const isChecked = !isAuthCheck(method, path);
     const sentAt = releaseCount;
+    // 401은 이번 요청이 거절됐다는 뜻일 뿐, 같은 곳의 앞선 쓰기가 처리됐는지는 알려 주지 않는다 (D-160)
+    const wasUnknown = unknownWrites.has(`${method} ${path}`);
     const send = async () => {
       if (!isChecked) return this.send(method, path, options);
       while (hold) {
@@ -247,7 +250,7 @@ export class ApiClient {
       const error = this.toApiError(reply);
       // 그사이 이미 다시 로그인했으면 묻지 않는다. 조회만 다시 보내고, 쓰기는 저절로 다시 보내지 않는다 (#542)
       const isLate = !hold && releaseCount !== sentAt;
-      const retry = isLate ? method === 'GET' : await unauthenticatedHandler({ method, path });
+      const retry = isLate ? method === 'GET' : await unauthenticatedHandler({ method, path, wasUnknown });
       if (!retry) throw error;
       reply = await send();
     }

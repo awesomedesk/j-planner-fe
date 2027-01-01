@@ -16,7 +16,7 @@ export interface Guard {
   isSwitched: boolean;
   /** 원래 계정으로 다시 로그인하려다 또 다른 계정으로 로그인함 */
   isWrongAgain: boolean;
-  /** 버리면 사라질 글이 있음 */
+  /** 버리면 사라질 글이 있음. 없으면 체크처럼 바로 저장하는 변경만 거절된 것 (D-160) */
   hasDraft: boolean;
 }
 
@@ -25,6 +25,7 @@ export const GUARD_TEXT = {
   cancel: '취소',
   relogin: '다시 로그인',
   leave: '저장하지 않고 나가기',
+  toLogin: '로그인 화면으로',
   reloginOriginal: '원래 계정으로 다시 로그인',
   openThis: '이 계정으로 열기',
   discardAndLeave: '버리고 나가기',
@@ -34,10 +35,17 @@ export const GUARD_TEXT = {
 
 const UNKNOWN = '저장 여부를 확인하지 못했어요.';
 
-const loginDescription = ({ request, isCancelled }: Guard) =>
-  `${request === 'unknown' ? UNKNOWN : '로그인이 끝났어요.'} 같은 계정으로 다시 로그인하면 ${
+/** 쓰던 글 없이 변경만 취소했을 때. 그 변경은 다시 보내지 않으므로 사용자가 다시 해야 한다 (D-160) */
+const changeAdvice = (request: GuardRequest) =>
+  request === 'unknown' ? '다시 로그인한 뒤 바뀌었는지 확인해 주세요.' : '다시 로그인한 뒤 원하는 항목을 다시 변경해 주세요.';
+
+const loginDescription = ({ request, isCancelled, hasDraft }: Guard) => {
+  const state = request === 'unknown' ? UNKNOWN : '로그인이 끝났어요.';
+  if (isCancelled && !hasDraft) return `${state} ${changeAdvice(request)}`;
+  return `${state} 같은 계정으로 다시 로그인하면 ${
     request === 'save' && !isCancelled ? '이어서 저장해요.' : '쓰던 내용을 이어서 쓸 수 있어요.'
   }`;
+};
 
 const HELD_STATE: Record<GuardRequest, string> = {
   view: '저장이 끝나지 않은 내용이 있어요.',
@@ -45,8 +53,9 @@ const HELD_STATE: Record<GuardRequest, string> = {
   unknown: UNKNOWN,
 };
 
-export const guardTitle = ({ card, isSwitched }: Guard) => {
+export const guardTitle = ({ card, isSwitched, hasDraft, request }: Guard) => {
   if (card === 'login') return isSwitched ? GUARD_TEXT.reloginOriginal : '계속하려면 다시 로그인해 주세요';
+  if (card === 'held' && !hasDraft) return request === 'unknown' ? '저장 여부를 확인하지 못했어요' : '변경을 저장하지 않았어요';
   if (card === 'held') return '작성하던 내용은 이 창에 남아 있어요';
   if (card === 'other') return '로그인한 계정이 바뀌었어요';
   return '쓰던 내용을 버릴까요?';
@@ -54,6 +63,7 @@ export const guardTitle = ({ card, isSwitched }: Guard) => {
 
 export const guardDescription = (guard: Guard) => {
   if (guard.card === 'login') return guard.isSwitched ? '이 기기의 다른 탭도 로그인한 계정으로 함께 바뀌어요.' : loginDescription(guard);
+  if (guard.card === 'held' && !guard.hasDraft) return changeAdvice(guard.request);
   if (guard.card === 'held')
     return `${HELD_STATE[guard.request]} 같은 계정으로 다시 로그인하면 이어서 쓸 수 있어요. 새로고침하거나 창을 닫으면 사라질 수 있어요.`;
   if (guard.card === 'other')

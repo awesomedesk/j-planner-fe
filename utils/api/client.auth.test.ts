@@ -108,7 +108,7 @@ describe('401 — 로그인이 끝남 (US-34, D-072)', () => {
     setUnauthenticatedHandler(handler);
     mockApi({ 'GET /todos': () => problem(401, 'UNAUTHENTICATED', '로그인이 필요해요') });
     await expect(apiClient.get('/todos')).rejects.toMatchObject({ status: 401, code: 'UNAUTHENTICATED' });
-    expect(handler).toHaveBeenCalledWith({ method: 'GET', path: '/todos' });
+    expect(handler).toHaveBeenCalledWith({ method: 'GET', path: '/todos', wasUnknown: false });
   });
 
   it('저장 요청이 401이고 처리기가 다시 로그인하면(true) 같은 요청을 새 CSRF로 한 번 더 보낸다', async () => {

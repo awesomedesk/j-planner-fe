@@ -38,6 +38,8 @@ export function useAccountGuard(me: Me | null) {
   /** 401로 거절돼 기다리는 저장들 */
   const waitersRef = useRef<((signedInAgain: boolean) => void)[]>([]);
   const focusRef = useRef<FocusSpot | null>(null);
+  /** 거절된 변경과 같은 곳의 앞선 저장 결과를 모름 (D-160) */
+  const wasUnknownRef = useRef(false);
 
   const update = useCallback((next: Guard | null) => {
     guardRef.current = next;
@@ -50,7 +52,7 @@ export function useAccountGuard(me: Me | null) {
   };
 
   const onUnauthenticated = useCallback<UnauthenticatedHandler>(
-    async ({ method, path }) => {
+    async ({ method, path, wasUnknown }) => {
       const isRead = method === 'GET';
       if (!guardRef.current) {
         if ((isRead || isAccountWrite(method, path)) && !hasUnsaved()) {
@@ -59,6 +61,7 @@ export function useAccountGuard(me: Me | null) {
         }
         holdRequests();
         focusRef.current = currentFocusSpot();
+        wasUnknownRef.current = false;
         dispatch(hideNotices(true));
         update({ card: 'login', request: requestNow('view'), isCancelled: false, isSwitched: false, isWrongAgain: false, hasDraft: hasUnsaved() });
       }
@@ -67,9 +70,16 @@ export function useAccountGuard(me: Me | null) {
         return true;
       }
       const now = guardRef.current;
-      if (!now || now.isCancelled || now.isSwitched || isAccountWrite(method, path)) return false;
+      if (!now || isAccountWrite(method, path)) return false;
+      if (wasUnknown) wasUnknownRef.current = true;
       // 카테고리 이름은 저장 안 한 글로 세지 않지만(D-142), 저장하다 만료됐으면 버릴 때 묻는다 (D-156)
-      update({ ...now, request: requestNow('save'), hasDraft: now.hasDraft || path.startsWith('/categories') });
+      const hasDraft = now.hasDraft || path.startsWith('/categories');
+      if (now.isCancelled || now.isSwitched) {
+        // 취소한 뒤 늦게 온 거절: 보내지 않고, 버릴 글이 있다는 것만 반영한다
+        if (hasDraft !== now.hasDraft) update({ ...now, hasDraft });
+        return false;
+      }
+      update({ ...now, request: requestNow('save'), hasDraft });
       return new Promise<boolean>((resolve) => waitersRef.current.push(resolve));
     },
     [dispatch, update]
@@ -105,7 +115,9 @@ export function useAccountGuard(me: Me | null) {
       else if (now?.card === 'login' && now.isSwitched) show({ card: 'other', isWrongAgain: false });
       else if (now?.card === 'login') {
         settleSaves(false);
-        show({ card: 'held', isCancelled: true, request: requestNow(now.request) });
+        // 쓰던 글이 없어도 앞선 변경의 결과를 모르면 '저장하지 않았어요'라고 하지 않는다 (D-160)
+        const isChangeUnknown = !now.hasDraft && (wasUnknownRef.current || hasUnknownWrite());
+        show({ card: 'held', isCancelled: true, request: isChangeUnknown ? 'unknown' : requestNow(now.request) });
       }
     },
     relogin: () => show({ card: 'login' }),

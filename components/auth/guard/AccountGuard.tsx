@@ -66,7 +66,14 @@ function GuardCardView({ guard, actions, email }: Omit<AccountGuardProps, 'rootR
       </p>
       {guard.card === 'login' && <LoginCard guard={guard} actions={actions} email={email} />}
       {guard.card === 'held' && (
-        <Choices first={{ label: GUARD_TEXT.relogin, onClick: actions.relogin }} second={{ label: GUARD_TEXT.leave, onClick: actions.askLeave }} />
+        <Choices
+          first={{ label: GUARD_TEXT.relogin, onClick: actions.relogin }}
+          second={
+            guard.hasDraft
+              ? { label: GUARD_TEXT.leave, onClick: actions.askLeave }
+              : { label: GUARD_TEXT.toLogin, onClick: actions.leave }
+          }
+        />
       )}
       {guard.card === 'other' && (
         <>
