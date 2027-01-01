@@ -19,7 +19,7 @@ const TIME_FORMAT = new Intl.DateTimeFormat('ko-KR', {
   minute: '2-digit',
   timeZoneName: 'short',
 });
-const DATE_FORMAT = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric' });
+const DATE_FORMAT = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'Asia/Seoul' });
 
 /** 서버 시각(LocalDateTime, 한국 시간 08 1절) → Date */
 const fromServerTime = (value: string) => new Date(`${value}+09:00`);
@@ -27,5 +27,5 @@ const fromServerTime = (value: string) => new Date(`${value}+09:00`);
 /** 기기 시각: 사용자 현지 시각 + 시간대 (예: '2026. 10. 31. 오후 3:20 GMT+9') */
 export const formatDeviceTime = (value: string) => TIME_FORMAT.format(fromServerTime(value));
 
-/** 연결일 (날짜만) */
+/** 연결일 (날짜만). 시간대를 쓰지 않으므로 한국 날짜 (D-165) */
 export const formatLinkedDate = (value: string) => DATE_FORMAT.format(fromServerTime(value));

@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
 import ThemeButton, { themeButtonClass } from '@components/button/ThemeButton';
 import PublicShell from '@components/public/PublicShell';
 import { focusMain } from '@utils/dom/returnFocus';
-import { toLocalDate } from '@utils/date/dateUtils';
+import { todayInSeoul } from '@utils/date/dateUtils';
 import { formatEffectiveDate } from '@utils/content/publicDocs';
 
 import { NOTICE_CARD, NOTICE_CARD_CENTER, NOTICE_CARD_TITLE, RETRY_BUTTON } from './cardStyles';
@@ -63,7 +63,7 @@ export default function SiteNoticePage() {
 }
 
 function NoticeDate({ startsAt }: { startsAt: number }) {
-  const date = toLocalDate(new Date(startsAt));
+  const date = todayInSeoul(new Date(startsAt)); // 한국 날짜 (D-165)
   return (
     <p className="text-[13px] text-tp-muted">
       게시일 <time dateTime={date}>{formatEffectiveDate(date)}</time>

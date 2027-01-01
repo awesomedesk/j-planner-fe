@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 import ScheduleFormDialog from '@components/schedule/form/ScheduleFormDialog';
 import type { ScheduleFormTarget } from '@components/schedule/hooks/useScheduleForm';
-import { toLocalDateString } from '@components/schedule/utils/scheduleFormUtils';
+import { todayInSeoul } from '@utils/date/dateUtils';
 import type { Category, Schedule } from '@/types/api';
 
 import { categoryApi, isApiError, scheduleApi } from '@utils/api';
@@ -59,7 +59,7 @@ export default function ScheduleFormDevPage() {
     }
   };
 
-  const today = toLocalDateString(new Date());
+  const today = todayInSeoul();
 
   return (
     <main className="mx-auto flex max-w-xl flex-col gap-4 p-6 text-sm">

@@ -55,7 +55,7 @@ describe('연결 안내와 점검 중 (D-142 · v1.10, #510)', () => {
     expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: '공지' })).toHaveAttribute('href', '/notice');
   });
 
-  it('503 MAINTENANCE면 점검 중 + 끝나는 시각 (GMT → 현지 시각)', async () => {
+  it('503 MAINTENANCE면 점검 중 + 끝나는 시각 (GMT → 한국 시간)', async () => {
     openHome(() => maintenance('Mon, 04 Jan 2027 21:00:00 GMT'));
     expect(await screen.findByRole('heading', { level: 1, name: MAINTENANCE })).toBeInTheDocument();
     expect(screen.getByText('점검이 끝난 뒤 다시 시도해 주세요.')).toBeInTheDocument();

@@ -49,10 +49,6 @@ export type ScheduleFormErrors = Partial<Record<ScheduleFormField, string>>;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Date → `YYYY-MM-DD` (브라우저 시간 기준) */
-export const toLocalDateString = (date: Date): LocalDate =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-
 /** `YYYY-MM-DDTHH:mm:ss` → { date, time(HH:mm) } */
 export const splitDateTime = (value: string) => ({
   date: value.slice(0, 10),

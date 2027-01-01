@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import ThemeButton from '@components/button/ThemeButton';
 import PolicyLinks from '@components/public/PolicyLinks';
 import type { SessionError } from '@store/slices/authSlice';
-import { formatClock, formatDayTitle, formatTimeOfDay, toLocalDate } from '@utils/date/dateUtils';
+import { formatDayTitle, formatSeoulClock, formatTimeOfDay, todayInSeoul } from '@utils/date/dateUtils';
 import { focusMainWhenShown } from '@utils/dom/returnFocus';
 import { useNow } from '@utils/hooks/useNow';
 
@@ -23,7 +23,7 @@ interface ServerDownScreenProps {
 
 /**
  * ServerDownScreen - 연결 안내·점검 중 (D-142 · v1.10, #510)
- * 서버가 503 MAINTENANCE로 답하면 점검 중, 나머지는 연결 안내. 끝나는 시각은 날짜로 왔고 아직 안 지났을 때만 현지 시각으로.
+ * 서버가 503 MAINTENANCE로 답하면 점검 중, 나머지는 연결 안내. 끝나는 시각은 날짜로 왔고 아직 안 지났을 때만, 기기 시간대와 상관없이 한국 시간으로 (D-165).
  * 공지 파일도 [다시 시도]할 때 함께 다시 받는다. 눌러서 성공하면 버튼이 화면과 함께 없어지므로 새 화면 본문으로 초점을 넘긴다.
  */
 export default function ServerDownScreen({ error, isRetrying, onRetry }: ServerDownScreenProps) {
@@ -58,7 +58,7 @@ export default function ServerDownScreen({ error, isRetrying, onRetry }: ServerD
             <p className="rounded-[9px] bg-tp-panel px-3.5 py-2 font-bold text-tp-text">
               끝나는 시각{' '}
               <time dateTime={endsAt.toISOString()}>
-                {formatDayTitle(toLocalDate(endsAt))} {formatTimeOfDay(formatClock(endsAt), '12H')}
+                {formatDayTitle(todayInSeoul(endsAt))} {formatTimeOfDay(formatSeoulClock(endsAt), '12H')}
               </time>
             </p>
           )}

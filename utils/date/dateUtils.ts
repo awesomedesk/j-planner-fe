@@ -54,18 +54,15 @@ export const formatShortDay = (date: LocalDate) => format(fromLocalDate(date), '
  * 한국은 서머타임이 없어 늘 UTC+9. 돌려준 값은 UTC 읽기(getUTC…)로만 쓴다
  */
 const toSeoul = (now: Date) => new Date(now.getTime() + 9 * 60 * 60_000);
-/** 한국의 오늘 날짜. 달력 날짜 계산용 Date(fromLocalDate)에는 쓰지 않는다 → toLocalDate */
+/** 그 순간의 한국 날짜 (기본 오늘). 달력 날짜 계산용 Date(fromLocalDate)에는 쓰지 않는다 → toLocalDate */
 export const todayInSeoul = (now: Date = new Date()): LocalDate => toSeoul(now).toISOString().slice(0, 10);
 /** 한국 시각 00:00부터의 분 (0~1439) */
 export const minutesInSeoul = (now: Date) => {
   const seoul = toSeoul(now);
   return seoul.getUTCHours() * 60 + seoul.getUTCMinutes();
 };
-/** 한국 시각 `14:30` (현재 시각 선) */
+/** 한국 시각 `14:30` (현재 시각 선, 점검 안내의 끝 시각) */
 export const formatSeoulClock = (now: Date) => toSeoul(now).toISOString().slice(11, 16);
-
-/** 기기 시각 `14:30` (점검 안내의 끝 시각) */
-export const formatClock = (date: Date) => format(date, 'HH:mm');
 
 /**
  * 한국 시각으로 '지금 이후 가장 가까운 정각' (D-037·165). 정각이면 그 시각. 14:17 → 15:00
