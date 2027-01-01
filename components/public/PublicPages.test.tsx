@@ -317,6 +317,16 @@ describe('소개 /about (US-39, 06 SITE-04)', () => {
     expect(document.body.textContent).not.toMatch(/영구 무료|완전 삭제/);
     expect(api.all()).toHaveLength(0);
   });
+
+  it.each([
+    ['IBM Plex Sans KR', '/fonts/ibm-plex-sans-kr/1.1.0/LICENSE.txt'],
+    ['Google Sans', '/fonts/google-sans/14.000/OFL.txt'],
+  ])('%s 라이선스 링크는 이름만 들어도 어느 글꼴인지 알고, 보이는 문구는 그대로 (US-44, #528)', (font, href) => {
+    renderWithStore(<AboutPage />);
+    const link = screen.getByRole('link', { name: `SIL Open Font License 1.1 (${font})` });
+    expect(link).toHaveAttribute('href', href);
+    expect(link).toHaveTextContent(/^SIL Open Font License 1\.1$/);
+  });
 });
 
 describe("공개 공통 헤더 로고 J's Planner (D-107, #361 · 06 공개 공통 헤더)", () => {
