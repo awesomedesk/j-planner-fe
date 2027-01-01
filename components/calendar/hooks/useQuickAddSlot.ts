@@ -26,6 +26,8 @@ export interface TimetableSlot {
 
 /** 일정·Todo 블록(띠·여백 포함)과 임시 블록, 누를 수 있는 것을 누른 것은 빠른 추가가 아니다 (#527) */
 const INTERACTIVE = 'button, a, input, select, textarea, [data-block], [data-draft]';
+/** Todo 블록의 완료 영역 (작은 칸은 체크칸만, D-154) */
+const COMPLETION_AREA = '[data-todo-block] label';
 
 interface UseTimetableQuickAddOptions {
   hourHeight: number;
@@ -65,17 +67,36 @@ export function useTimetableQuickAdd({ hourHeight, enableDragCreate, onAddAt, dr
 
   // 블록을 누른 채 빈 시간에서 놓으면 브라우저는 날짜 칸에 click을 보낸다 → 누른 자리가 블록이면 그 click은 버린다 (#527)
   // 터치는 브라우저가 가까운 다른 것(옆 날짜 칸)을 누른 것으로 옮기기도 한다 → 대상이 아니라 실제로 닿은 좌표로 찾는다 (#537)
-  const pressed = useRef<{ block: HTMLElement | null; isTouch: boolean }>({ block: null, isTouch: false });
+  const pressed = useRef<{ block: HTMLElement | null; isTouch: boolean; touched: Element | null; clientX: number; clientY: number }>({
+    block: null,
+    isTouch: false,
+    touched: null,
+    clientX: 0,
+    clientY: 0,
+  });
   useEffect(() => {
     const blockOf = (target: EventTarget | null | undefined) => (target instanceof Element ? target.closest<HTMLElement>('[data-block]') : null);
     const handlePress = (event: PointerEvent) => {
       const isTouch = event.pointerType === 'touch';
-      const touched = isTouch ? document.elementFromPoint?.(event.clientX, event.clientY) : null;
-      pressed.current = { block: blockOf(touched) ?? blockOf(event.target), isTouch };
+      const touched = (isTouch && document.elementFromPoint?.(event.clientX, event.clientY)) || null;
+      pressed.current = { block: blockOf(touched ?? event.target), isTouch, touched, clientX: event.clientX, clientY: event.clientY };
     };
     window.addEventListener('pointerdown', handlePress, true);
     return () => window.removeEventListener('pointerdown', handlePress, true);
   }, []);
+
+  /**
+   * 터치가 띠·빈 시간에 닿았는데 브라우저가 가까운 체크칸을 고르면 완료가 바뀐다 → 완료를 막고 닿은 곳을 누른 것으로 한다 (D-152·154, #537)
+   * 키보드로 누른 click(detail 0)은 앞선 터치와 상관없으니 그대로 둔다.
+   */
+  const handleClickCapture = (event: MouseEvent<HTMLElement>) => {
+    const { isTouch, touched, clientX, clientY } = pressed.current;
+    const area = (event.target as Element).closest(COMPLETION_AREA);
+    if (!area || !isTouch || event.detail === 0 || !touched?.closest('[data-quick-add-slot]') || area.contains(touched)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    touched.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, clientX, clientY }));
+  };
 
   const handleClick = (date: LocalDate) => (event: MouseEvent<HTMLElement>) => {
     if (create.consumeClick() || (event.target as HTMLElement).closest(INTERACTIVE)) return;
@@ -100,6 +121,7 @@ export function useTimetableQuickAdd({ hourHeight, enableDragCreate, onAddAt, dr
   const columnProps = (date: LocalDate) => ({
     'data-quick-add-slot': '',
     onClick: handleClick(date),
+    onClickCapture: handleClickCapture,
     onPointerDown: create.onPointerDown(date),
   });
 

@@ -159,7 +159,8 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
     → `onDraftChange(range)` (`hooks/useTimetableDrag`), mobile scroll so the sheet doesn't hide the draft (US-10, D-053). AppShell state: `layouts/app/useQuickAddState`.
     Quick add starts only from empty time (#527): a press that begins on `[data-block]` (stripe, padding, checkbox, title) never clicks or drags into the column,
     even when released on empty time; outside click on a block's stripe closes the open quick add. New timetable blocks need `data-block`. Touch: Chrome may retarget a tap near a block's edge to the next
-    day column, so the hook finds the pressed block from the raw `pointerdown` coordinates and opens that block instead (#537).
+    day column, so the hook finds the pressed block from the raw `pointerdown` coordinates and opens that block instead (#537); a tap retargeted to a Todo's completion area it did not
+    really touch never toggles it — the touched place is clicked instead (`onClickCapture`).
   - `common/` — `ScheduleBar` (month), `TimetableBlock`, `DraftBlock` (dashed quick-add block), `AllDayRow` + `AllDayChip`
     (week/day all-day row: spanning bars, 3 lanes + '+n', `layoutAllDayRow`, D-052), `DayListPopover`, `NowLine`, `HourLabels`.
   - Todo blocks (US-15, D-007·019·027): `hooks/useTimetableTodos(range)` → store `todo.scheduled` (`GET /todos?from&to&scheduled=true`,
