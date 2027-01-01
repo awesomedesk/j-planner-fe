@@ -41,10 +41,12 @@ describe('빠른 추가 팝업 (US-10, D-017, PC-03)', () => {
     expect(titleInput()).toHaveFocus();
   });
 
-  it('일정/Todo 고르기: Todo는 M2 전까지 막아 둔다', () => {
+  it("처음에는 '일정'이 골라져 있고 'Todo'로 바꿀 수 있다 (D-167)", () => {
     open();
-    expect(screen.getByRole('button', { name: '일정' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Todo' })).toBeDisabled();
+    const kinds = within(screen.getByRole('group', { name: '종류' }));
+    expect(kinds.getByRole('button', { name: '일정' })).toHaveAttribute('aria-pressed', 'true');
+    expect(kinds.getByRole('button', { name: 'Todo' })).toHaveAttribute('aria-pressed', 'false');
+    expect(kinds.getByRole('button', { name: 'Todo' })).toBeEnabled();
   });
 
   it('카테고리 기본은 미지정, 고를 수 있다', async () => {
