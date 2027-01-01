@@ -12,7 +12,7 @@ import { currentFocusSpot, returnFocus, type FocusSpot } from '@utils/dom/return
 import { currentPath, goTo } from '@utils/navigation';
 import { hasUnsaved } from '@utils/unsavedWarning';
 
-import type { Guard } from './guardState';
+import type { Guard, SigningIn } from './guardState';
 
 /** 내 계정을 바꾸는 요청. 비밀번호 같은 인증 입력이 있어 남겨 두거나 이어서 보내지 않는다 (D-159) */
 const isAccountWrite = (method: string, path: string) => method !== 'GET' && (path === '/me' || path.startsWith('/me/'));
@@ -29,6 +29,7 @@ const requestNow = (fallback: Guard['request']): Guard['request'] => (hasUnknown
  * - 쓰던 글이 없는 조회, 내 계정을 바꾸는 요청의 만료는 가리지 않고 로그인 화면으로
  * - 401로 거절된 저장은 취소 없이 원래 계정으로 돌아왔을 때만 이어서 보낸다
  * - 같은 곳의 앞선 저장 결과를 모르면 거절된 저장도 이어서 보내지 않는다 (D-156·161)
+ * - 로그인은 한 번에 하나만 보낸다. 취소한 로그인은 늦게 성공해도 가림을 풀지 않는다
  * - 원래 계정을 확인하기 전에는 무엇을 눌러도 가림이 풀리지 않는다
  * 다른 탭에서 계정이 바뀐 것을 알아내는 일은 2단계(#539 계약 뒤)
  */
@@ -40,6 +41,9 @@ export function useAccountGuard(me: Me | null) {
   /** 401로 거절돼 기다리는 저장들 */
   const waitersRef = useRef<((signedInAgain: boolean) => void)[]>([]);
   const focusRef = useRef<FocusSpot | null>(null);
+  /** 진행 중인 로그인. 취소하면 abort — 이메일 로그인은 이미 보냈으므로 끝날 때까지 기다리고, 구글은 팝업을 닫는다 */
+  const attemptRef = useRef<AbortController | null>(null);
+  const [signingIn, setSigningIn] = useState<SigningIn>(null);
 
   const update = useCallback((next: Guard | null) => {
     guardRef.current = next;
@@ -85,16 +89,40 @@ export function useAccountGuard(me: Me | null) {
     [dispatch, update]
   );
 
+  /** 로그인을 보내서 계정 확인까지 마칠 때까지 다른 로그인을 막는다 */
+  const runSignIn = async (send: (signal: AbortSignal) => Promise<void>) => {
+    if (attemptRef.current) return;
+    const attempt = new AbortController();
+    attemptRef.current = attempt;
+    setSigningIn('running');
+    try {
+      await send(attempt.signal);
+    } finally {
+      attemptRef.current = null;
+      setSigningIn(null);
+    }
+  };
+
+  const cancelSignIn = () => {
+    if (!attemptRef.current) return;
+    setSigningIn('cancelled');
+    attemptRef.current.abort();
+  };
+
+  /** runSignIn 안에서만 부른다 */
   const onSignedIn = async (next: Me, restored: boolean) => {
-    if (!guardRef.current) return;
+    const attempt = attemptRef.current;
+    if (!guardRef.current || !attempt) return;
     if (!me || !isSameAccount(me, next)) {
       // 다른 계정: 쓰던 것을 그 계정에 저장하지 않는다. 가린 채로 고르게 한다 (D-156)
       settleSaves(false);
       update({ ...guardRef.current, card: 'other', isSwitched: true, isWrongAgain: guardRef.current.isSwitched });
       return;
     }
+    // 취소한 로그인: 원래 계정이어도 가린 채로 둔다. 사용자가 직접 다시 로그인한다
+    if (attempt.signal.aborted) return;
     await authApi.csrf();
-    if (!guardRef.current) return;
+    if (!guardRef.current || attempt.signal.aborted) return;
     dispatch(sessionRenewed(next));
     releaseRequests();
     settleSaves(true);
@@ -107,9 +135,11 @@ export function useAccountGuard(me: Me | null) {
   const show = (patch: Partial<Guard>) => guardRef.current && update({ ...guardRef.current, ...patch });
   const actions = {
     onSignedIn,
+    runSignIn,
     /** [취소]·Esc. 로그인 카드에서는 기다리던 저장을 실패로 끝낸다. 글은 계속 가린다 */
     cancel: () => {
       const now = guardRef.current;
+      if (now?.card === 'login') cancelSignIn();
       if (now?.card === 'leave') show({ card: 'held' });
       else if (now?.card === 'confirm') show({ card: 'other' });
       else if (now?.card === 'login' && now.isSwitched) show({ card: 'other', isWrongAgain: false });
@@ -146,7 +176,7 @@ export function useAccountGuard(me: Me | null) {
     [dispatch]
   );
 
-  return { guard, onUnauthenticated, actions };
+  return { guard, signingIn, onUnauthenticated, actions };
 }
 
 export type GuardActions = ReturnType<typeof useAccountGuard>['actions'];

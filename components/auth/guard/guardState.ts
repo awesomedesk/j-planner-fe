@@ -20,6 +20,9 @@ export interface Guard {
   hasDraft: boolean;
 }
 
+/** 진행 중인 로그인 (한 번에 하나). cancelled = 취소했지만 아직 응답을 기다림 */
+export type SigningIn = 'running' | 'cancelled' | null;
+
 export const GUARD_TEXT = {
   google: '구글로 계속하기',
   cancel: '취소',
@@ -30,6 +33,7 @@ export const GUARD_TEXT = {
   openThis: '이 계정으로 열기',
   discardAndLeave: '버리고 나가기',
   discardAndOpen: '버리고 열기',
+  finishing: '앞서 보낸 로그인을 마치는 중이에요. 잠시만 기다려 주세요.',
   wrongAgain: '처음 쓰던 계정이 아니에요. 원래 계정으로 로그인해 주세요.',
 } as const;
 

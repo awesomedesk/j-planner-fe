@@ -26,7 +26,7 @@ import { useSession } from './useSession';
 export default function RequireLogin({ children }: { children: ReactNode }) {
   const dispatch = useAppDispatch();
   const { status, me, error, isRetrying = false, retry } = useSession();
-  const { guard, onUnauthenticated, actions } = useAccountGuard(me);
+  const { guard, signingIn, onUnauthenticated, actions } = useAccountGuard(me);
   const guardRootRef = useRef<HTMLDivElement>(null);
   useGuardKeys(guardRootRef, actions.cancel);
 
@@ -55,7 +55,7 @@ export default function RequireLogin({ children }: { children: ReactNode }) {
       <div className="contents" inert={guard !== null} style={guard ? { visibility: 'hidden' } : undefined}>
         {children}
       </div>
-      {guard && <AccountGuard guard={guard} actions={actions} email={me?.email ?? ''} rootRef={guardRootRef} />}
+      {guard && <AccountGuard guard={guard} actions={actions} email={me?.email ?? ''} signingIn={signingIn} rootRef={guardRootRef} />}
     </>
   );
 }

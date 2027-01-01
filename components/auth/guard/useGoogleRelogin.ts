@@ -1,22 +1,19 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 import type { Me } from '@/types/api';
 import { authApi, toErrorMessage } from '@utils/api';
 import { googleResultMessage, signInWithGooglePopup } from '@utils/auth/googleLogin';
 
-/** 팝업 구글 로그인 → 내 정보 → onSignedIn (US-36 AC4). 결과 문구는 06 SITE-05a */
-export function useGoogleRelogin(onSignedIn: (me: Me, restored: boolean) => void | Promise<void>) {
-  const [waiting, setWaiting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const waitingRef = useRef(false);
+import type { GuardActions } from './useAccountGuard';
 
-  const start = async () => {
-    if (waitingRef.current) return;
-    waitingRef.current = true;
-    setWaiting(true);
+/** 팝업 구글 로그인 → 내 정보 → onSignedIn (US-36 AC4). 결과 문구는 06 SITE-05a. 겹침은 runSignIn이 막는다 */
+export function useGoogleRelogin({ onSignedIn, runSignIn }: Pick<GuardActions, 'onSignedIn' | 'runSignIn'>) {
+  const [error, setError] = useState<string | null>(null);
+
+  const send = async (signal: AbortSignal) => {
     setError(null);
     try {
-      const result = await signInWithGooglePopup();
+      const result = await signInWithGooglePopup(signal);
       if (!result) return; // 알리지 않고 닫음: 아무 일 없음
       if (!result.ok) {
         setError(googleResultMessage(result.code));
@@ -32,11 +29,8 @@ export function useGoogleRelogin(onSignedIn: (me: Me, restored: boolean) => void
       await onSignedIn(me, result.restored);
     } catch (e) {
       setError(toErrorMessage(e));
-    } finally {
-      waitingRef.current = false;
-      setWaiting(false);
     }
   };
 
-  return { start: () => void start(), waiting, error, clearError: () => setError(null) };
+  return { start: () => void runSignIn(send), error, clearError: () => setError(null) };
 }

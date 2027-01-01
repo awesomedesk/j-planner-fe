@@ -64,8 +64,9 @@ export type GooglePopupResult = { ok: true; restored: boolean } | { ok: false; c
 /**
  * 다시 로그인 창의 [구글로 계속하기] (AC4) — 팝업을 열고 끝 화면이 알릴 때까지 기다린다.
  * **같은 출처(origin)이면서 그 팝업에서 온** 메시지만 받는다.
+ * signal로 취소하면 팝업을 닫고 null로 끝낸다 (#542)
  */
-export function signInWithGooglePopup(): Promise<GooglePopupResult> {
+export function signInWithGooglePopup(signal?: AbortSignal): Promise<GooglePopupResult> {
   const popup = window.open(GOOGLE_POPUP_PATH, POPUP_NAME, POPUP_FEATURES);
   if (!popup) return Promise.resolve({ ok: false, code: 'POPUP_BLOCKED' });
 
@@ -73,7 +74,12 @@ export function signInWithGooglePopup(): Promise<GooglePopupResult> {
     const finish = (result: GooglePopupResult) => {
       window.removeEventListener('message', onMessage);
       clearInterval(closedCheck);
+      signal?.removeEventListener('abort', onAbort);
       resolve(result);
+    };
+    const onAbort = () => {
+      popup.close();
+      finish(null);
     };
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== popup) return;
@@ -86,6 +92,7 @@ export function signInWithGooglePopup(): Promise<GooglePopupResult> {
       if (popup.closed) finish(null);
     }, CLOSED_CHECK_MS);
     window.addEventListener('message', onMessage);
+    signal?.addEventListener('abort', onAbort);
   });
 }
 

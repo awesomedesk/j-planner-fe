@@ -7,7 +7,7 @@ import ThemeButton from '@components/button/ThemeButton';
 import { OrDivider } from '../common/AuthFrame';
 import GoogleButton from '../common/GoogleButton';
 import LoginForm from '../LoginForm';
-import { GUARD_TEXT, guardDescription, guardTitle, type Guard } from './guardState';
+import { GUARD_TEXT, guardDescription, guardTitle, type Guard, type SigningIn } from './guardState';
 import type { GuardActions } from './useAccountGuard';
 import { useGoogleRelogin } from './useGoogleRelogin';
 
@@ -16,6 +16,8 @@ interface AccountGuardProps {
   actions: GuardActions;
   /** 쓰던 계정 이메일. 일반 만료에서만 채운다 (계정이 바뀐 뒤에는 보이지 않게, D-157) */
   email: string;
+  /** 진행 중인 로그인. cancelled = 취소했지만 아직 응답을 기다림 */
+  signingIn: SigningIn;
   rootRef: RefObject<HTMLDivElement | null>;
 }
 
@@ -25,7 +27,7 @@ const BUTTON = 'min-h-11 w-full justify-center';
  * AccountGuard - 로그인 만료 보호 화면 (US-34, D-156~159, 시안 account-guard A안 · v1.13, #542)
  * 앱 화면은 RequireLogin이 숨기고, 이 화면만 보인다. 카드 하나의 내용을 상태마다 새로 그린다 (화면 읽기가 새 제목을 읽게).
  */
-export default function AccountGuard({ guard, actions, email, rootRef }: AccountGuardProps) {
+export default function AccountGuard({ guard, actions, email, signingIn, rootRef }: AccountGuardProps) {
   // 가려진 화면의 '바깥 누르면 닫기'(document에서 듣는다)에 전해지지 않게
   useEffect(() => {
     const root = rootRef.current;
@@ -40,13 +42,13 @@ export default function AccountGuard({ guard, actions, email, rootRef }: Account
         J&apos;s Planner
       </header>
       <main className="flex flex-1 items-center justify-center p-2 min-[360px]:p-4">
-        <GuardCardView key={`${guard.card}-${guard.isSwitched}`} guard={guard} actions={actions} email={email} />
+        <GuardCardView key={`${guard.card}-${guard.isSwitched}`} guard={guard} actions={actions} email={email} signingIn={signingIn} />
       </main>
     </div>
   );
 }
 
-function GuardCardView({ guard, actions, email }: Omit<AccountGuardProps, 'rootRef'>) {
+function GuardCardView({ guard, actions, email, signingIn }: Omit<AccountGuardProps, 'rootRef'>) {
   const titleId = useId();
   const descriptionId = useId();
   const isDiscard = guard.card === 'leave' || guard.card === 'confirm';
@@ -64,7 +66,7 @@ function GuardCardView({ guard, actions, email }: Omit<AccountGuardProps, 'rootR
       <p id={descriptionId} className="text-sm text-tp-muted">
         {guardDescription(guard)}
       </p>
-      {guard.card === 'login' && <LoginCard guard={guard} actions={actions} email={email} />}
+      {guard.card === 'login' && <LoginCard guard={guard} actions={actions} email={email} signingIn={signingIn} />}
       {guard.card === 'held' && (
         <Choices
           first={{ label: GUARD_TEXT.relogin, onClick: actions.relogin }}
@@ -103,11 +105,11 @@ function GuardCardView({ guard, actions, email }: Omit<AccountGuardProps, 'rootR
   );
 }
 
-function LoginCard({ guard, actions, email }: Omit<AccountGuardProps, 'rootRef'>) {
-  const google = useGoogleRelogin(actions.onSignedIn);
+function LoginCard({ guard, actions, email, signingIn }: Omit<AccountGuardProps, 'rootRef'>) {
+  const google = useGoogleRelogin(actions);
   return (
     <div className="flex flex-col gap-3 [&_button]:min-h-11 [&_button]:min-w-11 [&_input]:min-h-11 [&_input]:text-base">
-      <GoogleButton onClick={google.start} disabled={google.waiting}>
+      <GoogleButton onClick={google.start} disabled={signingIn !== null}>
         {GUARD_TEXT.google}
       </GoogleButton>
       <OrDivider />
@@ -117,6 +119,9 @@ function LoginCard({ guard, actions, email }: Omit<AccountGuardProps, 'rootRef'>
         otherError={google.error}
         onSubmitStart={google.clearError}
         onSignedIn={actions.onSignedIn}
+        runSignIn={actions.runSignIn}
+        isBusy={signingIn !== null}
+        busyText={signingIn === 'cancelled' ? GUARD_TEXT.finishing : null}
       />
       <button type="button" onClick={actions.cancel} className="w-full rounded px-3 text-sm font-semibold text-tp-muted">
         {GUARD_TEXT.cancel}

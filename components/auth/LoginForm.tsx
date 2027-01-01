@@ -20,6 +20,12 @@ interface LoginFormProps {
   otherError?: string | null;
   /** [로그인]을 보낼 때 (바깥 오류 지우기) */
   onSubmitStart?: () => void;
+  /** 로그인을 한 번에 하나만 보내게 감싼다 (로그인 만료 보호 화면, #542) */
+  runSignIn?: (send: () => Promise<void>) => Promise<void>;
+  /** 폼 밖에서 다른 로그인이 진행 중 → [로그인] 잠금 */
+  isBusy?: boolean;
+  /** 잠근 까닭 한 줄 */
+  busyText?: string | null;
 }
 
 /**
@@ -28,7 +34,7 @@ interface LoginFormProps {
  * - 실패 문구는 BE가 준 한 줄, 늦추기(429)면 'n초 뒤에 다시 시도할 수 있어요' + [로그인] 잠금(Retry-After)
  * - 보내는 중 잠금(두 번 눌러도 요청 한 번)
  */
-export default function LoginForm({ initialEmail = '', onSignedIn, onEmailChange, initialFocus, otherError = null, onSubmitStart }: LoginFormProps) {
+export default function LoginForm({ initialEmail = '', onSignedIn, onEmailChange, initialFocus, otherError = null, onSubmitStart, runSignIn = (send) => send(), isBusy = false, busyText = null }: LoginFormProps) {
   const emailId = useId();
   const passwordId = useId();
   const errorId = useId();
@@ -58,11 +64,15 @@ export default function LoginForm({ initialEmail = '', onSignedIn, onEmailChange
     return () => clearTimeout(timer);
   }, [waitSeconds]);
 
-  const locked = sending || waitSeconds > 0;
+  const locked = sending || isBusy || waitSeconds > 0;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (sendingRef.current || waitSeconds > 0) return;
+    if (sendingRef.current || isBusy || waitSeconds > 0) return;
+    await runSignIn(send);
+  };
+
+  const send = async () => {
     sendingRef.current = true;
     setSending(true);
     setError(null);
@@ -136,6 +146,11 @@ export default function LoginForm({ initialEmail = '', onSignedIn, onEmailChange
           <p id={errorId} role="alert">
             {error}
             {!otherError && waitSeconds > 0 && <span className="block">{waitSeconds}초 뒤에 다시 시도할 수 있어요</span>}
+          </p>
+        )}
+        {busyText && (
+          <p role="status" className="text-tp-muted">
+            {busyText}
           </p>
         )}
       </div>
