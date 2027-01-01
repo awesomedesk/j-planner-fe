@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from 'react';
-
 import type { LocalDate } from '@/types/api';
 import { useAppSelector } from '@/app/hooks';
 import { selectCategoryFilter } from '@store/slices/calendarSlice';
 import { isSameScheduleQuery, selectScheduleRange, selectScheduleStatus } from '@store/slices/scheduleSlice';
 import { isSameScheduledTodoQuery, selectScheduledTodoQuery, selectScheduledTodoStatus } from '@store/slices/todoSlice';
+
+import { useKnownQuery } from './useKnownQuery';
 
 /**
  * 일정과 시간 지정 Todo를 함께 보여 주는 목록이 '비어 있음'이라고 해도 되는지 (#543)
@@ -26,11 +26,7 @@ export function useDayItemsStatus({ from, to }: { from: LocalDate; to: LocalDate
   const isFailed = isCurrent && (scheduleStatus === 'failed' || todoStatus === 'failed');
   const isLoaded = isCurrent && scheduleStatus === 'succeeded' && todoStatus === 'succeeded';
 
-  /** 마지막으로 다 받은 조회 */
-  const key = JSON.stringify(query);
-  const [knownKey, setKnownKey] = useState<string | null>(null);
-  const nextKnown = isFailed ? null : isLoaded ? key : knownKey;
-  if (nextKnown !== knownKey) setKnownKey(nextKnown);
+  const isKnown = useKnownQuery(JSON.stringify(query), { isLoaded, isFailed });
 
-  return { isFailed, isKnown: nextKnown === key, isFiltered: categoryFilter !== null };
+  return { isFailed, isKnown, isFiltered: categoryFilter !== null };
 }

@@ -9,12 +9,12 @@ import { refreshSchedules } from '@store/slices/scheduleSlice';
 import { selectWeekStartDay } from '@store/slices/settingsSlice';
 import { refreshTodos } from '@store/slices/todoSlice';
 import { formatDayTitle, todayInSeoul } from '@utils/date/dateUtils';
-import { focusMain } from '@utils/dom/returnFocus';
 import { useNow } from '@utils/hooks/useNow';
 
 import AgendaRows from '../common/AgendaRows';
 import DdayMarkChip from '../common/DdayMarkChip';
-import EmptyDay, { DAY_ACTION_CLASS } from '../common/EmptyDay';
+import DayLoadFailed from '../common/DayLoadFailed';
+import EmptyDay from '../common/EmptyDay';
 import { useDayItemsStatus } from '../hooks/useDayItemsStatus';
 import { useDdayMarks } from '../hooks/useDdayMarks';
 import { useFocusAddedItem } from '../hooks/useFocusAddedItem';
@@ -37,7 +37,7 @@ interface CalendarListProps {
  * CalendarList - 모바일 목록 보기: 한 주를 요일별로 (US-29, D-022 · MO-19)
  * - 보는 날이 들어 있는 주(주 시작 요일 기준) 7일을 위에서 아래로. 스와이프는 한 주씩 (AppShell · calendarSlice)
  * - 날마다: 날짜 머리(오늘 강조, 누르면 그날 일간) + D-Day 칩 + 일정과 시간 지정 Todo를 시간순으로 (일간 Todo 탭의 그날 일정과 같은 줄, AgendaRows)
- * - 그날 아무것도 없으면 '일정이 없어요' + [일정 추가]. 카테고리 필터를 고른 상태면 [필터 해제]부터,
+ * - 그날 아무것도 없으면 '일정이 없어요' + [일정 추가]를 한 줄에 (D-168). 카테고리 필터를 고른 상태면 [필터 해제]부터,
  *   받는 중이면 비워 두고, 실패하면 맨 위에 안내 + [다시 시도] (#543)
  * - 아래 여백(pb·scroll-pb)은 + 버튼 자리: 초점이 옮겨 갈 때도 + 뒤에 숨지 않는다 (#443)
  */
@@ -54,22 +54,13 @@ export default function CalendarList({ onOpenSchedule, onAddSchedule, onOpenDday
   const { isFailed, isKnown, isFiltered } = useDayItemsStatus(range);
   const ddayChips = useDdayMarks(range);
   const retry = () => {
-    // 누른 버튼이 없어지므로 본문으로
-    focusMain();
     void dispatch(refreshSchedules());
     void dispatch(refreshTodos());
   };
 
   return (
     <section aria-label="목록 보기" className="min-h-0 flex-1 overflow-y-auto scroll-pb-24 px-3 pb-24 pt-2">
-      {isFailed && (
-        <div role="status" className="flex flex-col items-start gap-2 py-2 text-[13px]">
-          <p>일정을 불러오지 못했어요. 다시 시도해 주세요.</p>
-          <button type="button" onClick={retry} className={DAY_ACTION_CLASS}>
-            다시 시도
-          </button>
-        </div>
-      )}
+      {isFailed && <DayLoadFailed onRetry={retry} className="py-2" />}
       {days.map((day) => (
         <ListDay
           key={day.date}
@@ -136,7 +127,7 @@ function ListDay({ day, items, chips, isEmptyKnown, isFiltered, onAdd, onOpenSch
         </div>
       )}
       {items.length === 0 ? (
-        isEmptyKnown && <EmptyDay date={day.date} message="일정이 없어요" isFiltered={isFiltered} onAdd={onAdd && add} />
+        isEmptyKnown && <EmptyDay date={day.date} message="일정이 없어요" isInline isFiltered={isFiltered} onAdd={onAdd && add} />
       ) : (
         <AgendaRows label={`${title} 일정`} items={items} onOpenSchedule={onOpenSchedule} />
       )}

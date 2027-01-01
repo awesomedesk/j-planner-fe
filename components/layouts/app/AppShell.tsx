@@ -9,6 +9,7 @@ import DayScheduleList from '@components/calendar/common/DayScheduleList';
 import CalendarDaily from '@components/calendar/daily/CalendarDaily';
 import CalendarList from '@components/calendar/list/CalendarList';
 import UnscheduledTodoNotice from '@components/todo/unscheduled/UnscheduledTodoNotice';
+import { useDaySchedules } from '@components/calendar/hooks/useDaySchedules';
 import DateSheet from '@components/calendar/mobile/DateSheet';
 import CalendarMonthly from '@components/calendar/monthly/CalendarMonthly';
 import CalendarWeekly from '@components/calendar/weekly/CalendarWeekly';
@@ -47,7 +48,7 @@ import {
 } from '@store/slices/calendarSlice';
 import { selectCategories, selectCategoriesById } from '@store/slices/categorySlice';
 import { refreshDdays, selectDdaysById } from '@store/slices/ddaySlice';
-import { refreshSchedules, selectSchedules } from '@store/slices/scheduleSlice';
+import { refreshSchedules } from '@store/slices/scheduleSlice';
 import { refreshTodos } from '@store/slices/todoSlice';
 
 import { ddayApi } from '@utils/api';
@@ -114,7 +115,6 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
   const viewMode = useAppSelector(selectViewMode);
   const viewDate = useAppSelector(selectViewDate);
   const selectedDate = useAppSelector(selectSelectedDate);
-  const schedules = useAppSelector(selectSchedules);
   const categories = useAppSelector(selectCategories);
   const categoriesById = useAppSelector(selectCategoriesById);
   const categoryFilter = useAppSelector(selectCategoryFilter);
@@ -141,6 +141,8 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
   };
   /** 모바일 날짜 시트에 보이는 날짜 (null = 닫힘) */
   const [sheetDate, setSheetDate] = useState<LocalDate | null>(null);
+  /** 날짜 시트·폴드 패널의 그날 일정 (D-168). 시트를 열면 그 날짜가 고른 날짜다 */
+  const daySchedules = useDaySchedules(selectedDate, isFoldUp && !isTabletUp);
   /** 열려 있는 일정 입력 창 (US-05) */
   const [scheduleFormTarget, setScheduleFormTarget] = useState<ScheduleFormTarget | null>(null);
   /** 열려 있는 Todo 입력 창 (US-12). 수정은 Todo 박스(US-13)에서 연다 */
@@ -320,7 +322,7 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
   /** + 를 누를 때마다 1씩 → 탭 내용이 새로 만들기를 연다 (directAddLabel이 있는 탭) */
   const [tabAddRequest, setTabAddRequest] = useState(0);
   const tabContent = Object.fromEntries(
-    Object.entries(dayTabSlots).map(([key, slot]) => [key, slot.render({ date: viewDate, addRequestKey: tabAddRequest, openSchedule })])
+    Object.entries(dayTabSlots).map(([key, slot]) => [key, slot.render({ date: viewDate, addRequestKey: tabAddRequest, openSchedule, addScheduleOn })])
   );
 
   /** ≡ 메뉴: 기능 항목은 일간 탭과 같은 순서·켜짐 (US-28) */
@@ -489,7 +491,7 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
               하루 계획 보기
             </button>
           </div>
-          <DayScheduleList date={selectedDate} schedules={schedules} categoriesById={categoriesById} onOpen={openSchedule} onAdd={addScheduleOn} />
+          <DayScheduleList date={selectedDate} day={daySchedules} categoriesById={categoriesById} onOpen={openSchedule} onAdd={addScheduleOn} />
           <SidebarSections />
         </aside>
 
@@ -524,7 +526,7 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
       {sheetDate && !isFoldUp && viewMode === 'MONTH' && (
         <DateSheet
           date={sheetDate}
-          schedules={schedules}
+          day={daySchedules}
           categoriesById={categoriesById}
           onOpenSchedule={openSchedule}
           onOpenDayPlan={openDayPlan}

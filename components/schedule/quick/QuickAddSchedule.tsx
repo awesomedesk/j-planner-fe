@@ -330,7 +330,7 @@ export default function QuickAddSchedule({
           )}
 
           {/* 모바일 시트: 저장 줄은 아래에 붙어 늘 보인다 (#369, 작은 높이·키보드에서도) */}
-          <div className={`mt-1 flex items-center justify-between gap-2 ${isSheet ? 'sticky bottom-0 -mx-4 border-t border-tp-line white-area bg-white px-4 pt-2' : ''}`}>
+          <div className={`mt-1 flex items-center justify-between gap-2 ${isSheet ? 'sticky -bottom-4 -mx-4 -mb-4 border-t border-tp-line white-area bg-white px-4 pb-4 pt-2' : ''}`}>
             <button type="button" onClick={() => onOpenDetail(values)} className="text-[13px] font-semibold text-tp-primary underline-offset-2 hover:underline">
               자세히 입력
             </button>

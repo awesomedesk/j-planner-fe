@@ -8,7 +8,7 @@ import DialogFrame, { useDialogRequestClose } from '@components/dialog/DialogFra
 import CategorySelect from '@components/form/CategorySelect';
 import { ColorPicker, Field, FieldError, LaterFeature } from '@components/form/FormParts';
 import { errorProps, useFirstErrorFocus } from '@components/form/useFirstErrorFocus';
-import { INPUT_CLASS } from '@components/form/formStyles';
+import { INPUT_CLASS, PAIR_COLUMN_CLASS, PAIR_ROW_CLASS } from '@components/form/formStyles';
 import Switch from '@components/form/Switch';
 import TimeSelect from '@components/form/TimeSelect';
 
@@ -85,8 +85,8 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
         </Field>
 
         {/* 시작·종료 (종일이면 시간 칸 숨김). 시작을 바꾸면 종료도 따라 움직인다 */}
-        <div className="flex gap-3">
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className={PAIR_ROW_CLASS}>
+          <div className={PAIR_COLUMN_CLASS}>
             <span className="text-[13px] font-semibold">시작</span>
             <input
               type="date"
@@ -108,7 +108,7 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
             )}
             <FieldError id="schedule-start-error" message={startError} />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className={PAIR_COLUMN_CLASS}>
             <span className="text-[13px] font-semibold">종료</span>
             <input
               type="date"

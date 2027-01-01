@@ -9,6 +9,7 @@ import { setTodoCompleted } from '@store/slices/todoSlice';
 import { formatDayTitle } from '@utils/date/dateUtils';
 import { useClockText } from '@utils/hooks/useTimeFormat';
 
+import DayLoadFailed from '../common/DayLoadFailed';
 import EmptyDay from '../common/EmptyDay';
 import { useFocusAddedItem } from '../hooks/useFocusAddedItem';
 import { stripeColorOf } from '../utils/calendarUtils';
@@ -84,12 +85,7 @@ const DayListPanel = forwardRef<HTMLButtonElement, DayListPanelProps>(function D
       </div>
 
       {isFailed ? (
-        <div role="status" className="flex flex-col items-start gap-2 p-2 text-[13px]">
-          <p>일정을 불러오지 못했어요. 다시 시도해 주세요.</p>
-          <button type="button" onClick={onRetry} className="min-h-9 rounded-lg bg-tp-primary px-3 font-semibold text-tp-on-primary">
-            다시 시도
-          </button>
-        </div>
+        <DayLoadFailed onRetry={onRetry} className="p-2" />
       ) : isLoaded && items.length === 0 ? (
         <EmptyDay date={date} message="이날 일정이 없어요." isFiltered={isFiltered} onAdd={onAddSchedule && add} isLive className="p-2" />
       ) : (

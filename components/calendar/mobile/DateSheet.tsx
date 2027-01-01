@@ -5,11 +5,12 @@ import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import type { Category, Id, LocalDate, Schedule } from '@/types/api';
 
 import DayScheduleList from '../common/DayScheduleList';
+import type { DaySchedules } from '../hooks/useDaySchedules';
 import { formatDayTitle } from '@utils/date/dateUtils';
 
 interface DateSheetProps {
   date: LocalDate;
-  schedules: Schedule[];
+  day: DaySchedules;
   categoriesById: Map<Id, Category>;
   onOpenSchedule: (schedule: Schedule) => void;
   onOpenDayPlan: (date: LocalDate) => void;
@@ -37,7 +38,7 @@ const DRAG_SLOP = 5;
  * 손잡이를 누르거나 아래로 끌면 닫힌다. 끄는 동안 시트가 손가락을 따라 내려오고,
  * 포인터를 붙잡아(setPointerCapture) 손잡이 밖에서 떼도 받는다 (US-06 검수).
  */
-export default function DateSheet({ date, schedules, categoriesById, onOpenSchedule, onOpenDayPlan, onAddSchedule, onClose, sections, editor }: DateSheetProps) {
+export default function DateSheet({ date, day, categoriesById, onOpenSchedule, onOpenDayPlan, onAddSchedule, onClose, sections, editor }: DateSheetProps) {
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
   const isFull = expanded || editing;
@@ -122,7 +123,7 @@ export default function DateSheet({ date, schedules, categoriesById, onOpenSched
           editor
         ) : (
           <>
-            <DayScheduleList date={date} schedules={schedules} categoriesById={categoriesById} onOpen={onOpenSchedule} onAdd={onAddSchedule} />
+            <DayScheduleList date={date} day={day} categoriesById={categoriesById} onOpen={onOpenSchedule} onAdd={onAddSchedule} />
             {sections}
           </>
         )}

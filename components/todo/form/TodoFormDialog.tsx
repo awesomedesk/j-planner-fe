@@ -9,7 +9,7 @@ import DialogFrame, { useDialogRequestClose } from '@components/dialog/DialogFra
 import CategorySelect from '@components/form/CategorySelect';
 import { ColorPicker, Field, FieldError, LaterFeature } from '@components/form/FormParts';
 import { errorProps, useFirstErrorFocus } from '@components/form/useFirstErrorFocus';
-import { INPUT_CLASS } from '@components/form/formStyles';
+import { INPUT_CLASS, PAIR_COLUMN_CLASS, PAIR_ROW_CLASS } from '@components/form/formStyles';
 import Switch from '@components/form/Switch';
 import TimeSelect from '@components/form/TimeSelect';
 
@@ -119,7 +119,7 @@ export default function TodoFormDialog({ target, categories, onClose, onSaved, o
           </div>
           {values.hasTime && (
             <>
-              <div className="flex gap-3">
+              <div className={PAIR_ROW_CLASS}>
                 <TimeInput label="시작" ariaLabel="시작 시간" value={values.startTime} invalid={Boolean(errors.startTime)} onChange={(v) => form.setField('startTime', v)} />
                 <TimeInput label="종료" ariaLabel="종료 시간" value={values.endTime} invalid={Boolean(errors.endTime)} onChange={(v) => form.setField('endTime', v)} />
               </div>
@@ -169,7 +169,7 @@ function TypeSelect({ value, onChange }: { value: TodoType; onChange: (type: Tod
       <span id="todo-type-label" className="text-[13px] font-semibold">
         종류
       </span>
-      <div role="radiogroup" aria-labelledby="todo-type-label" className="inline-flex w-fit gap-0.5 rounded-[10px] border border-tp-line bg-tp-panel p-[3px]">
+      <div role="radiogroup" aria-labelledby="todo-type-label" className="inline-flex w-fit max-w-full flex-wrap gap-0.5 rounded-[10px] border border-tp-line bg-tp-panel p-[3px]">
         {TODO_TYPES.map((type) => {
           const isActive = type === value;
           return (
@@ -202,12 +202,12 @@ function DateFields({ form }: { form: TodoForm }) {
   if (values.type === 'PERIOD') {
     return (
       <div className="flex flex-col gap-1.5">
-        <div className="flex gap-3">
-          <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-[13px] font-semibold">
+        <div className={PAIR_ROW_CLASS}>
+          <label className={`${PAIR_COLUMN_CLASS} text-[13px] font-semibold`}>
             시작일
             <input type="date" value={values.startDate} onChange={(e) => form.setDate(e.target.value)} {...errorProps(DATE_ERROR_ID, errors.startDate)} className={INPUT_CLASS} />
           </label>
-          <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-[13px] font-semibold">
+          <label className={`${PAIR_COLUMN_CLASS} text-[13px] font-semibold`}>
             마감일
             <input
               type="date"
@@ -262,7 +262,7 @@ interface TimeInputProps {
 
 function TimeInput({ label, ariaLabel, value, invalid, onChange }: TimeInputProps) {
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-1 basis-[8.5rem] flex-col gap-1.5">
       <span className="text-[13px] font-semibold" aria-hidden="true">
         {label}
       </span>
