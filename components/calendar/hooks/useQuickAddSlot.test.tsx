@@ -195,6 +195,14 @@ describe.each(['주간', '일간'] as const)('터치가 닿은 곳과 브라우�
     expect(onOpenTodo).not.toHaveBeenCalled();
   });
 
+  it.each(['체크칸', '완료 영역'] as const)('%s에 닿았는데 제목을 고르면 수정 창이 아니라 한 번만 완료', async (part) => {
+    const { api, title, checkbox, onOpenTodo } = await setup(view, 'mobile');
+    tap(part === '체크칸' ? checkbox : (checkbox.closest('label') as HTMLElement), title);
+    await waitFor(() => expect(checkbox).toBeChecked());
+    expect(api.calls('PATCH /todos/:id').map((call) => call.body)).toEqual([{ completed: true }]);
+    expect(onOpenTodo).not.toHaveBeenCalled();
+  });
+
   it('빈 시간에 닿았는데 체크칸을 고르면 완료가 아니라 닿은 시간의 빠른 추가', async () => {
     const { api, checkbox, column, onAddAt, onOpenTodo } = await setup(view, 'mobile');
     tap(column, checkbox);
