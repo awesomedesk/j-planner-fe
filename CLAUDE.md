@@ -148,9 +148,12 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   ends following, '오늘' restarts it). `calendar.dataRevision` +1 = every range hook refetches once; a new fetch hook must have it in its effect deps, and one used twice on a
   screen needs a `load…` thunk that skips the same revision (`loadDayTodos`, `loadDdays`). Offline → waits for `online`. View-mode type: `types/calendar.ts`.
   Dates and times shown in notices are Korean too (#549); only the signed-in device list shows device time, with its zone name (06 SITE-09).
-- **Checks right before saving (D-166·167, #549, not wired to screens yet — wait for design PRs #547·#548)**: `diary/utils/diaryRecheck` (`saveDiaryChecked` / `deleteDiaryChecked`:
-  re-read, compare text with `base` = text at open, or the text just shown after asking → saved · ask · checkFailed; write failures throw), `memo/utils/memoRecheck` (`removeEmptiedMemo`),
-  `schedule/utils/quickAddTodo` (both tabs share one `QuickAddRange`; the Todo tab only shows it cut at 24:00, so going back keeps the original end or length).
+- **Changed elsewhere (D-166, design v1.15 a5fec04, #549)**: diary save/delete re-reads first — `diary/utils/diaryRecheck` compares text with `base` (text at open, or the text just shown after asking) →
+  saved · deleted · ask · checkFailed · cancelled. `useDiaryForm` owns the whole flow (`busy` step check/send, `conflict`, `status`, focus); dialog and tab share `DiaryActions` (buttons use `aria-disabled`
+  so focus stays) and `DiaryConfirms`. Closing while it reads: a save is dropped, a delete goes on and reports in the bottom notice. Sidebar memo: `memo/utils/memoRecheck` before auto-delete; changed →
+  latest text filled in, stays open, focus on the heading button (sidebar already gone → bottom notice).
+- **Quick add Todo (D-167, design v1.14 3bdf559, #549)**: both tabs share one `QuickAddRange`; `schedule/utils/quickAddTodo` only shows it cut at 24:00, so going back keeps the original end or length.
+  Save = `useQuickAddTodo` (one DAY Todo). `QuickAddPreview.mark` 'date' (month: ring on `pickedDate` instead of the dashed marker) / 'none' (no time). The mobile sheet reports its real height for the draft reveal.
 - **Calendar** (`components/calendar/`): monthly (US-06), weekly (US-07), daily (US-08), mobile 3-day + list (US-29).
   - View modes (`types/calendar.ts`): `MONTH | WEEK | THREE_DAY | DAY | LIST`; PC buttons only `PcViewMode` (월·주·일). 3일·목록 are mobile
     views — at tablet+ AppShell shows them as WEEK (`displayedViewMode`, store keeps the mode). Swipe: 3일 three days (D-128), 목록 one week.
