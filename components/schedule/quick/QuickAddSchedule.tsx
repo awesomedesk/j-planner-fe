@@ -468,11 +468,11 @@ export default function QuickAddSchedule({
           )}
 
           {/* 모바일 시트: 저장 줄은 아래에 붙어 늘 보인다 (#369, 작은 높이·키보드에서도) */}
-          <div className={`mt-1 flex items-center justify-between gap-2 ${isSheet ? 'sticky -bottom-4 -mx-4 -mb-4 border-t border-tp-line white-area bg-white px-4 pb-4 pt-2' : ''}`}>
+          <div className={`mt-1 flex flex-wrap items-center justify-between gap-2 ${isSheet ? 'sticky -bottom-4 -mx-4 -mb-4 border-t border-tp-line white-area bg-white px-4 pb-4 pt-2' : ''}`}>
             <button type="button" onClick={() => (isTodo ? onOpenTodoDetail({ initial: initialTodoValues, draft: todoValues }) : onOpenDetail(values))} className="text-[13px] font-semibold text-tp-primary underline-offset-2 hover:underline">
               자세히 입력
             </button>
-            <div className="flex gap-2">
+            <div className="ml-auto flex gap-2">
               {!isSheet && (
                 <ThemeButton size="md" onClick={requestClose}>
                   취소
