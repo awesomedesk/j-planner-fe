@@ -164,3 +164,59 @@ describe.each(['주간', '일간'] as const)('터치가 블록 가장자리에 �
     expect(onOpenTodo).not.toHaveBeenCalled();
   });
 });
+
+describe.each(['주간', '일간'] as const)('터치가 닿은 곳과 브라우저가 누른 것으로 고른 곳이 다를 때의 Todo 완료: %s mobile (D-152·154, #537)', (view) => {
+  const original = document.elementFromPoint;
+  afterEach(() => {
+    document.elementFromPoint = original;
+  });
+  /** touched에 닿았는데 브라우저는 chosen을 누른 것으로 고른다 */
+  const tap = (touched: Element, chosen: Element) => {
+    document.elementFromPoint = () => touched;
+    fireEvent.pointerDown(chosen, { clientX: 20, clientY: 505, pointerType: 'touch' });
+    fireEvent.click(chosen, { clientX: 24, clientY: 505, detail: 1 });
+  };
+
+  it.each(['체크칸', '완료 영역'] as const)('띠에 닿았는데 %s을 고르면 완료는 그대로, 수정 창만 한 번', async (chosen) => {
+    const { api, block, checkbox, onAddAt, onOpenTodo } = await setup(view, 'mobile');
+    tap(block, chosen === '체크칸' ? checkbox : (checkbox.closest('label') as HTMLElement));
+    expect(onOpenTodo).toHaveBeenCalledTimes(1);
+    expect(checkbox).not.toBeChecked();
+    expect(api.calls('PATCH /todos/:id')).toHaveLength(0);
+    expect(onAddAt).not.toHaveBeenCalled();
+  });
+
+  it.each(['체크칸', '완료 영역'] as const)('%s에 바로 닿으면 한 번만 완료', async (part) => {
+    const { api, checkbox, onOpenTodo } = await setup(view, 'mobile');
+    const target = part === '체크칸' ? checkbox : (checkbox.closest('label') as HTMLElement);
+    tap(target, target);
+    await waitFor(() => expect(checkbox).toBeChecked());
+    expect(api.calls('PATCH /todos/:id').map((call) => call.body)).toEqual([{ completed: true }]);
+    expect(onOpenTodo).not.toHaveBeenCalled();
+  });
+
+  it('빈 시간에 닿았는데 체크칸을 고르면 완료가 아니라 닿은 시간의 빠른 추가', async () => {
+    const { api, checkbox, column, onAddAt, onOpenTodo } = await setup(view, 'mobile');
+    tap(column, checkbox);
+    expect(onAddAt).toHaveBeenCalledTimes(1);
+    expect(api.calls('PATCH /todos/:id')).toHaveLength(0);
+    expect(onOpenTodo).not.toHaveBeenCalled();
+  });
+
+  it('다른 일정에 닿았는데 체크칸을 고르면 닿은 일정을 연다', async () => {
+    const { api, checkbox, column, onOpenTodo, onOpenSchedule } = await setup(view, 'mobile');
+    tap(within(column).getByRole('button', { name: /팀 회의/ }), checkbox);
+    expect(onOpenSchedule).toHaveBeenCalledTimes(1);
+    expect(onOpenTodo).not.toHaveBeenCalled();
+    expect(api.calls('PATCH /todos/:id')).toHaveLength(0);
+  });
+
+  it('띠를 터치한 뒤 키보드로 체크칸을 누르면 그대로 완료', async () => {
+    const { api, user, block, checkbox, onOpenTodo } = await setup(view, 'mobile');
+    tap(block, checkbox);
+    checkbox.focus();
+    await user.keyboard(' ');
+    await waitFor(() => expect(api.calls('PATCH /todos/:id')).toHaveLength(1));
+    expect(onOpenTodo).toHaveBeenCalledTimes(1);
+  });
+});
