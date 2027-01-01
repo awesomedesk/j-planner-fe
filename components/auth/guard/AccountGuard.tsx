@@ -19,7 +19,7 @@ interface AccountGuardProps {
   rootRef: RefObject<HTMLDivElement | null>;
 }
 
-const BUTTON = 'min-h-11 w-full';
+const BUTTON = 'min-h-11 w-full justify-center';
 
 /**
  * AccountGuard - 로그인 만료 보호 화면 (US-34, D-156~159, 시안 account-guard A안 · v1.13, #542)
@@ -56,7 +56,7 @@ function GuardCardView({ guard, actions, email }: Omit<AccountGuardProps, 'rootR
       aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
-      className="white-area flex w-full max-w-[360px] flex-col gap-3 rounded-2xl bg-white p-4 text-ink shadow-2xl min-[360px]:p-6"
+      className="flex w-full max-w-[360px] flex-col gap-3 break-keep rounded-2xl white-area bg-white p-4 text-ink [overflow-wrap:anywhere] shadow-2xl min-[360px]:p-6"
     >
       <h1 id={titleId} className="text-lg font-bold leading-snug">
         {guardTitle(guard)}
