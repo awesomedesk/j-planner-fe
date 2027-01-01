@@ -660,3 +660,129 @@ describe('무엇이 저장되지 않았는지에 따라 취소 뒤 안내가 다
     expect(api.calls('POST /categories')).toHaveLength(1);
   });
 });
+
+describe('메모 자동 저장과 로그인 만료 (D-156·161, #542)', () => {
+  const MEMO = { id: 7, title: '장보기', content: '우유', categoryId: null, createdAt: '2026-12-01T00:00:00', updatedAt: '2026-12-01T00:00:00' };
+  const UNKNOWN_LOGIN = '저장 여부를 확인하지 못했어요. 같은 계정으로 다시 로그인하면 쓰던 내용을 이어서 쓸 수 있어요.';
+  const PATCH = 'PATCH /memos/:id';
+  /** first: 로그인 전 첫 저장의 답. 그 뒤로는 만료(401), 다시 로그인하면 저장된다 */
+  const openMemo = async (first: () => MockResponse) => {
+    let isFirst = true;
+    const server = expiredServer({
+      [PATCH]: (req) => {
+        if (isFirst) {
+          isFirst = false;
+          return first();
+        }
+        return server.as.signedIn ? json(200, { ...MEMO, ...(req.body as object) }) : EXPIRED();
+      },
+    });
+    const view = await open(
+      <>
+        <Writer />
+        <MemoInlineEditor memo={MEMO as never} onSaved={vi.fn()} onDeleted={vi.fn()} />
+      </>,
+      ''
+    );
+    const content = screen.getByLabelText<HTMLTextAreaElement>('메모 내용');
+    await view.user.type(content, ' 계란');
+    return { ...server, ...view, content };
+  };
+  const cut = (): MockResponse => {
+    throw new TypeError('Failed to fetch');
+  };
+  const wait = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+  /** 자동 저장 응답이 끊김 → 칸을 벗어나며 다시 보낸 저장이 401 → 주 이동(조회) */
+  const openByLostMemo = async () => {
+    const view = await openMemo(cut);
+    await screen.findByText('저장 못 했어요', undefined, { timeout: 3000 });
+    act(() => view.content.blur());
+    act(() => void apiClient.get('/todos').catch(() => undefined));
+    await card(TITLE.login);
+    await waitFor(() => expect(view.api.calls(PATCH)).toHaveLength(2));
+    return view;
+  };
+
+  it('앞선 저장 결과를 모르면 로그인·취소 안내 모두 확인하지 못했다고 한다', async () => {
+    const { user } = await openByLostMemo();
+    expect(await card(TITLE.login)).toHaveAccessibleDescription(UNKNOWN_LOGIN);
+    await press(user, '취소');
+    expect(await card(TITLE.held)).toHaveAccessibleDescription(/^저장 여부를 확인하지 못했어요\./);
+    await press(user, '다시 로그인');
+    expect(await card(TITLE.login)).toHaveAccessibleDescription(UNKNOWN_LOGIN);
+  });
+
+  it('결과를 모르는 메모 저장은 취소하지 않고 로그인해도 저절로 보내지 않고, 더 쓰면 저장한다', async () => {
+    const { api, user, content } = await openByLostMemo();
+    await signIn(user);
+    await waitFor(() => expectBack(content));
+    await wait(1200);
+    expect(api.calls(PATCH)).toHaveLength(2);
+    expect(content).toHaveValue('우유 계란');
+    await user.type(content, '!');
+    await waitFor(() => expect(api.calls(PATCH)).toHaveLength(3), { timeout: 3000 });
+    expect(api.calls(PATCH)[2].body).toEqual({ content: '우유 계란!' });
+  });
+
+  it('칸에 초점이 있는 채 가려져 저장이 줄을 서도, 결과를 모르면 로그인 뒤 보내지 않는다', async () => {
+    const { api, user, content } = await openMemo(cut);
+    await screen.findByText('저장 못 했어요', undefined, { timeout: 3000 });
+    await user.type(content, '빵');
+    await screen.findByRole('dialog', { name: TITLE.login }, { timeout: 3000 });
+    expect(await card(TITLE.login)).toHaveAccessibleDescription(UNKNOWN_LOGIN);
+    await signIn(user);
+    await waitFor(() => expectBack(content));
+    await wait(1200);
+    expect(api.calls(PATCH)).toHaveLength(2);
+    expect(content).toHaveValue('우유 계란빵');
+  });
+
+  it('앞선 저장이 분명하면 만료로 거절된 메모 저장을 한 번 이어서 보낸다', async () => {
+    const { api, user, content } = await openMemo(EXPIRED);
+    await screen.findByRole('dialog', { name: TITLE.login }, { timeout: 3000 });
+    expect(await card(TITLE.login)).toHaveAccessibleDescription(/이어서 저장해요\.$/);
+    await signIn(user);
+    await waitFor(() => expectBack(content));
+    await wait(1200);
+    expect(api.calls(PATCH).map((call) => call.body)).toEqual([{ content: '우유 계란' }, { content: '우유 계란' }]);
+  });
+
+  it('취소하고 돌아오면 커서가 쓰던 자리에 있고, 더 쓴 글까지 통째로 자동 저장한다', async () => {
+    const { api, user, content } = await openMemo(EXPIRED);
+    await screen.findByRole('dialog', { name: TITLE.login }, { timeout: 3000 });
+    await user.keyboard('{Escape}');
+    await card(TITLE.held);
+    await press(user, '다시 로그인');
+    await signIn(user);
+    await waitFor(() => expectBack(content));
+    expect(content).toHaveFocus();
+    expect([content.selectionStart, content.selectionEnd]).toEqual([5, 5]);
+    await wait(1200);
+    expect(api.calls(PATCH)).toHaveLength(1);
+    await user.keyboard('!');
+    expect(content).toHaveValue('우유 계란!');
+    await waitFor(() => expect(api.calls(PATCH)).toHaveLength(2), { timeout: 3000 });
+    expect(api.calls(PATCH)[1].body).toEqual({ content: '우유 계란!' });
+  });
+
+  it('체크만 다시 바꾸다 만료돼도 앞선 결과를 모르면 로그인 안내부터 알리고 저절로 보내지 않는다', async () => {
+    let isFirst = true;
+    const { api } = expiredServer({
+      'POST /todos': () => {
+        if (!isFirst) return EXPIRED();
+        isFirst = false;
+        return cut();
+      },
+    });
+    const { user, field } = await open(<Writer />, '');
+    await press(user, '/todos 저장');
+    await screen.findByText('/todos 저장 실패');
+    await press(user, '/todos 저장');
+    expect(await card(TITLE.login)).toHaveAccessibleDescription('저장 여부를 확인하지 못했어요. 다시 로그인한 뒤 바뀌었는지 확인해 주세요.');
+    await signIn(user);
+    await waitFor(() => expectBack(field));
+    await wait(50);
+    expect(api.calls('POST /todos')).toHaveLength(2);
+  });
+});

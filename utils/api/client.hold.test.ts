@@ -87,4 +87,22 @@ describe('결과를 모르는 저장 기억 (D-156, #542)', () => {
     forgetUnknownWrites();
     expect(hasUnknownWrite()).toBe(false);
   });
+
+  it('거절(401·403)은 같은 곳의 앞선 쓰기가 처리됐는지 알려 주지 않으므로 결과 모름을 지우지 않는다 (D-161)', async () => {
+    let answer: () => MockResponse = () => ({ status: 504, body: '', contentType: 'text/html' });
+    mockApi({ 'PATCH /memos/:id': () => answer(), 'GET /auth/csrf': () => json(204) });
+    const handler = vi.fn(async () => false);
+    setUnauthenticatedHandler(handler);
+    const save = () => apiClient.patch('/memos/7', {}).catch(() => undefined);
+    await save();
+    for (const reply of [EXPIRED, () => problem(403, 'CSRF_INVALID', '다시')]) {
+      answer = reply;
+      await save();
+      expect(hasUnknownWrite()).toBe(true);
+    }
+    expect(handler).toHaveBeenCalledWith({ method: 'PATCH', path: '/memos/7', wasUnknown: true });
+    answer = () => json(200, {});
+    await save();
+    expect(hasUnknownWrite()).toBe(false);
+  });
 });
