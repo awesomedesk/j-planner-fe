@@ -200,6 +200,44 @@ describe('빠른 추가의 Todo 탭 (US-10, D-167 · v1.14, #549)', () => {
     });
   });
 
+  describe('저장 버튼을 화면이 다시 그려지기 전에 두 번 눌러도', () => {
+    const pressTwice = () =>
+      act(() => {
+        save().click();
+        save().click();
+      });
+
+    it.each([
+      ['Todo', 'POST /todos'],
+      ['일정', 'POST /schedules'],
+    ] as const)('%s 저장 요청은 한 번만 나가고, 실패하면 다시 저장할 수 있다', async (kind, key) => {
+      const answers = [problem(500, 'INTERNAL_ERROR', '서버 오류'), json(201, { id: 50 })];
+      const { api, user, choose, onSaved, onTodoSaved } = open({}, () => answers.shift() ?? json(201, { id: 51 }));
+      await choose(kind);
+      await user.type(title(), '장보기');
+      pressTwice();
+      expect(await screen.findByText('서버 오류')).toBeInTheDocument();
+      expect(api.calls(key)).toHaveLength(1);
+      await waitFor(() => expect(save()).toBeEnabled());
+      pressTwice();
+      const saved = kind === 'Todo' ? onTodoSaved : onSaved;
+      await waitFor(() => expect(saved).toHaveBeenCalled());
+      expect(api.calls(key)).toHaveLength(2);
+      expect(saved).toHaveBeenCalledTimes(1);
+    });
+
+    it('입력이 잘못돼 보내지 않았을 때도 고쳐서 바로 저장할 수 있다', async () => {
+      const { api, user, choose, onTodoSaved } = open();
+      await choose('Todo');
+      pressTwice();
+      expect(api.calls('POST /todos')).toHaveLength(0);
+      await user.type(title(), '장보기');
+      pressTwice();
+      await waitFor(() => expect(onTodoSaved).toHaveBeenCalledTimes(1));
+      expect(api.calls('POST /todos')).toHaveLength(1);
+    });
+  });
+
   it("'자세히 입력'은 쓴 값을 Todo 창으로 넘긴다", async () => {
     const { user, choose, onOpenTodoDetail, onOpenDetail } = open(LATE);
     await choose('Todo');
