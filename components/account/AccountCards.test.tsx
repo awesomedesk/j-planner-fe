@@ -68,7 +68,7 @@ describe('본인 확인 창 (US-37 AC2, D-085 · SITE-09 민감 작업 전 본�
     await confirmWithPassword(user, 'wrong-password');
     const dialog = await reauthDialog();
     await waitFor(() => expect(dialog.getByLabelText('현재 비밀번호')).toHaveAccessibleDescription('비밀번호가 맞지 않아요'));
-    expect(screen.queryByRole('dialog', { name: '다시 로그인해 주세요' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: '계속하려면 다시 로그인해 주세요' })).not.toBeInTheDocument();
     expect(api.calls('PUT /me/password')).toHaveLength(0);
   });
 

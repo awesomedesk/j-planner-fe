@@ -107,7 +107,7 @@ describe('휴면 복원 안내 — 다시 로그인 창 (US-38, D-072 같은 계
   const openAndExpire = async () => {
     const view = openApp('/?view=day');
     await view.user.click(await screen.findByRole('button', { name: '저장' }));
-    const dialog = await screen.findByRole('dialog', { name: '다시 로그인해 주세요' });
+    const dialog = await screen.findByRole('dialog', { name: '계속하려면 다시 로그인해 주세요' });
     return { ...view, dialog: within(dialog) };
   };
 
@@ -129,14 +129,15 @@ describe('휴면 복원 안내 — 다시 로그인 창 (US-38, D-072 같은 계
     expect(screen.queryByText(RESTORED)).not.toBeInTheDocument();
   });
 
-  it('다른 계정이면 안내 없이 화면을 새로 연다 (남의 계정에 저장 안 함)', async () => {
+  it('다른 계정이면 안내 없이 가린 채 계정을 고르게 한다 (D-156)', async () => {
     expiredServer(OTHER, { ...OTHER, restored: true });
     const { user, dialog } = await openAndExpire();
     await user.clear(dialog.getByLabelText('이메일'));
     await user.type(dialog.getByLabelText('이메일'), 'other@example.com');
     await user.type(dialog.getByLabelText('비밀번호'), 'pw-123456789012');
     await user.click(dialog.getByRole('button', { name: '로그인' }));
-    await waitFor(() => expect(goTo).toHaveBeenCalledWith('/?view=day'));
+    expect(await screen.findByRole('dialog', { name: '로그인한 계정이 바뀌었어요' })).toBeInTheDocument();
+    expect(goTo).not.toHaveBeenCalled();
     expect(screen.queryByText(RESTORED)).not.toBeInTheDocument();
   });
 

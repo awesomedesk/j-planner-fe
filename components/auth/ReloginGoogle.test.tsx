@@ -66,7 +66,7 @@ const openAndExpire = async () => {
     </RequireLogin>
   );
   await view.user.click(await screen.findByRole('button', { name: '저장' }));
-  const dialog = await screen.findByRole('dialog', { name: '다시 로그인해 주세요' });
+  const dialog = await screen.findByRole('dialog', { name: '계속하려면 다시 로그인해 주세요' });
   return { ...view, dialog };
 };
 
@@ -96,13 +96,13 @@ describe('다시 로그인 창의 [구글로 계속하기] (US-36 AC4, D-072·D-
     popupSays(popup);
 
     expect(await screen.findByText('저장됨')).toBeInTheDocument();
-    expect(screen.queryByRole('dialog', { name: '다시 로그인해 주세요' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: '계속하려면 다시 로그인해 주세요' })).not.toBeInTheDocument();
     const keys = api.all().map((r) => r.key);
     expect(keys.slice(keys.indexOf('POST /todos') + 1)).toEqual(['GET /me', 'GET /auth/csrf', 'POST /todos']);
     expect(goTo).not.toHaveBeenCalled();
   });
 
-  it('다른 계정이면 이어서 저장하지 않고 화면을 새로 연다', async () => {
+  it('다른 계정이면 이어서 저장하지 않고, 가린 채 어느 계정으로 계속할지 고르게 한다 (D-156)', async () => {
     const { api, googleDone } = expiredServer(OTHER);
     const popup = fakePopup();
     vi.spyOn(window, 'open').mockReturnValue(popup);
@@ -111,7 +111,8 @@ describe('다시 로그인 창의 [구글로 계속하기] (US-36 AC4, D-072·D-
     googleDone();
     popupSays(popup);
 
-    await waitFor(() => expect(goTo).toHaveBeenCalledWith('/?view=day'));
+    expect(await screen.findByRole('dialog', { name: '로그인한 계정이 바뀌었어요' })).toBeInTheDocument();
+    expect(goTo).not.toHaveBeenCalled();
     expect(api.calls('POST /todos')).toHaveLength(1);
   });
 
@@ -124,7 +125,7 @@ describe('다시 로그인 창의 [구글로 계속하기] (US-36 AC4, D-072·D-
     popupSays(popup, 'GOOGLE_FAILED');
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('구글 로그인을 마치지 못했어요. 다시 시도해 주세요.');
-    expect(screen.getByRole('dialog', { name: '다시 로그인해 주세요' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '계속하려면 다시 로그인해 주세요' })).toBeInTheDocument();
   });
 
   it('팝업이 GOOGLE_NOT_REGISTERED(처음 보는 구글)를 알리면 "이 구글 계정으로 가입된 계정이 없어요" (D-085 · SITE-05a)', async () => {
@@ -136,6 +137,22 @@ describe('다시 로그인 창의 [구글로 계속하기] (US-36 AC4, D-072·D-
     popupSays(popup, 'GOOGLE_NOT_REGISTERED');
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('이 구글 계정으로 가입된 계정이 없어요');
+    expect(within(dialog).getByLabelText('비밀번호')).toHaveFocus(); // v1.13
+    expect(within(dialog).getByLabelText('비밀번호')).toHaveAccessibleDescription('이 구글 계정으로 가입된 계정이 없어요');
+  });
+
+  it('로그인은 됐는데 새 CSRF를 받지 못하면 오류를 알리고 계속 가린다 (#542)', async () => {
+    const { api, googleDone } = expiredServer();
+    const popup = fakePopup();
+    vi.spyOn(window, 'open').mockReturnValue(popup);
+    const { user, dialog } = await openAndExpire();
+    const original = api.fetch.getMockImplementation()!;
+    api.fetch.mockImplementation((input, init) => (String(input).endsWith('/auth/csrf') ? Promise.reject(new TypeError('Failed to fetch')) : original(input, init)));
+    await user.click(within(dialog).getByRole('button', { name: '구글로 계속하기' }));
+    googleDone();
+    popupSays(popup);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('서버에 연결할 수 없어요. 잠시 후 다시 시도하세요.');
+    expect(api.calls('POST /todos')).toHaveLength(1);
   });
 
   it('팝업이 막히면 안내 줄', async () => {
