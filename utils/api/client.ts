@@ -145,7 +145,10 @@ export const whenReleased = () => hold?.released ?? Promise.resolve();
 
 const notSignedIn = () => new ApiError({ message: '로그인이 필요해요.', status: 401, code: 'UNAUTHENTICATED' });
 
-/** 서버가 처리했는지 모르는 쓰기 (응답 없음·502·504). 같은 곳에서 확실한 답을 받으면 지운다 (D-156) */
+/**
+ * 서버가 처리했는지 모르는 쓰기 (응답 없음·502·504). 같은 곳에서 확실한 답을 받으면 지운다 (D-156).
+ * 401·403은 이번 요청이 들어가지 못했다는 뜻일 뿐 앞선 쓰기가 처리됐는지는 알려 주지 않으므로 지우지 않는다 (D-161)
+ */
 const unknownWrites = new Set<string>();
 export const hasUnknownWrite = () => unknownWrites.size > 0;
 export const forgetUnknownWrites = () => unknownWrites.clear();
@@ -225,8 +228,6 @@ export class ApiClient {
     if (requestInterceptor) return (await requestInterceptor({ method, path, ...options })) as T;
     const isChecked = !isAuthCheck(method, path);
     const sentAt = releaseCount;
-    // 401은 이번 요청이 거절됐다는 뜻일 뿐, 같은 곳의 앞선 쓰기가 처리됐는지는 알려 주지 않는다 (D-160)
-    const wasUnknown = unknownWrites.has(`${method} ${path}`);
     const send = async () => {
       if (!isChecked) return this.send(method, path, options);
       while (hold) {
@@ -250,7 +251,7 @@ export class ApiClient {
       const error = this.toApiError(reply);
       // 그사이 이미 다시 로그인했으면 묻지 않는다. 조회만 다시 보내고, 쓰기는 저절로 다시 보내지 않는다 (#542)
       const isLate = !hold && releaseCount !== sentAt;
-      const retry = isLate ? method === 'GET' : await unauthenticatedHandler({ method, path, wasUnknown });
+      const retry = isLate ? method === 'GET' : await unauthenticatedHandler({ method, path, wasUnknown: unknownWrites.has(`${method} ${path}`) });
       if (!retry) throw error;
       reply = await send();
     }
@@ -266,8 +267,9 @@ export class ApiClient {
     const key = `${method} ${path}`;
     try {
       const reply = await this.send(method, path, options);
-      if (reply.response.status === 502 || reply.response.status === 504) unknownWrites.add(key);
-      else unknownWrites.delete(key);
+      const { status } = reply.response;
+      if (status === 502 || status === 504) unknownWrites.add(key);
+      else if (status !== 401 && status !== 403) unknownWrites.delete(key);
       return reply;
     } catch (error) {
       unknownWrites.add(key);

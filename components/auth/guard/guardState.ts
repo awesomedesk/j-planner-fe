@@ -35,13 +35,13 @@ export const GUARD_TEXT = {
 
 const UNKNOWN = '저장 여부를 확인하지 못했어요.';
 
-/** 쓰던 글 없이 변경만 취소했을 때. 그 변경은 다시 보내지 않으므로 사용자가 다시 해야 한다 (D-160) */
+/** 쓰던 글 없이 변경만 거절됐을 때. 취소했으면 다시 해야 하고, 앞선 결과를 모르면 먼저 확인해야 한다 (D-160·161) */
 const changeAdvice = (request: GuardRequest) =>
   request === 'unknown' ? '다시 로그인한 뒤 바뀌었는지 확인해 주세요.' : '다시 로그인한 뒤 원하는 항목을 다시 변경해 주세요.';
 
 const loginDescription = ({ request, isCancelled, hasDraft }: Guard) => {
   const state = request === 'unknown' ? UNKNOWN : '로그인이 끝났어요.';
-  if (isCancelled && !hasDraft) return `${state} ${changeAdvice(request)}`;
+  if (!hasDraft && (isCancelled || request === 'unknown')) return `${state} ${changeAdvice(request)}`;
   return `${state} 같은 계정으로 다시 로그인하면 ${
     request === 'save' && !isCancelled ? '이어서 저장해요.' : '쓰던 내용을 이어서 쓸 수 있어요.'
   }`;

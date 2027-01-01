@@ -17,7 +17,8 @@ import type { Guard } from './guardState';
 /** 내 계정을 바꾸는 요청. 비밀번호 같은 인증 입력이 있어 남겨 두거나 이어서 보내지 않는다 (D-159) */
 const isAccountWrite = (method: string, path: string) => method !== 'GET' && (path === '/me' || path.startsWith('/me/'));
 
-const requestNow = (fallback: Guard['request']): Guard['request'] => (hasUnsaved() && hasUnknownWrite() ? 'unknown' : fallback);
+/** 앞선 저장 결과를 모르면 로그인·취소 안내 모두 그것부터 알린다. 쓰던 글이 없어도, 다른 항목이어도 (D-161) */
+const requestNow = (fallback: Guard['request']): Guard['request'] => (hasUnknownWrite() ? 'unknown' : fallback);
 
 /**
  * 로그인 만료 보호 (US-34, D-072·156~159, 규칙 v1.13, #542)
@@ -27,6 +28,7 @@ const requestNow = (fallback: Guard['request']): Guard['request'] => (hasUnsaved
  *
  * - 쓰던 글이 없는 조회, 내 계정을 바꾸는 요청의 만료는 가리지 않고 로그인 화면으로
  * - 401로 거절된 저장은 취소 없이 원래 계정으로 돌아왔을 때만 이어서 보낸다
+ * - 같은 곳의 앞선 저장 결과를 모르면 거절된 저장도 이어서 보내지 않는다 (D-156·161)
  * - 원래 계정을 확인하기 전에는 무엇을 눌러도 가림이 풀리지 않는다
  * 다른 탭에서 계정이 바뀐 것을 알아내는 일은 2단계(#539 계약 뒤)
  */
@@ -38,8 +40,6 @@ export function useAccountGuard(me: Me | null) {
   /** 401로 거절돼 기다리는 저장들 */
   const waitersRef = useRef<((signedInAgain: boolean) => void)[]>([]);
   const focusRef = useRef<FocusSpot | null>(null);
-  /** 거절된 변경과 같은 곳의 앞선 저장 결과를 모름 (D-160) */
-  const wasUnknownRef = useRef(false);
 
   const update = useCallback((next: Guard | null) => {
     guardRef.current = next;
@@ -61,7 +61,6 @@ export function useAccountGuard(me: Me | null) {
         }
         holdRequests();
         focusRef.current = currentFocusSpot();
-        wasUnknownRef.current = false;
         dispatch(hideNotices(true));
         update({ card: 'login', request: requestNow('view'), isCancelled: false, isSwitched: false, isWrongAgain: false, hasDraft: hasUnsaved() });
       }
@@ -71,7 +70,6 @@ export function useAccountGuard(me: Me | null) {
       }
       const now = guardRef.current;
       if (!now || isAccountWrite(method, path)) return false;
-      if (wasUnknown) wasUnknownRef.current = true;
       // 카테고리 이름은 저장 안 한 글로 세지 않지만(D-142), 저장하다 만료됐으면 버릴 때 묻는다 (D-156)
       const hasDraft = now.hasDraft || path.startsWith('/categories');
       if (now.isCancelled || now.isSwitched) {
@@ -80,6 +78,8 @@ export function useAccountGuard(me: Me | null) {
         return false;
       }
       update({ ...now, request: requestNow('save'), hasDraft });
+      // 결과를 모르는 저장은 바로 실패로 끝낸다. 기다리게 하면 줄 선 다음 저장이 로그인 뒤에 나간다
+      if (wasUnknown) return false;
       return new Promise<boolean>((resolve) => waitersRef.current.push(resolve));
     },
     [dispatch, update]
@@ -115,9 +115,7 @@ export function useAccountGuard(me: Me | null) {
       else if (now?.card === 'login' && now.isSwitched) show({ card: 'other', isWrongAgain: false });
       else if (now?.card === 'login') {
         settleSaves(false);
-        // 쓰던 글이 없어도 앞선 변경의 결과를 모르면 '저장하지 않았어요'라고 하지 않는다 (D-160)
-        const isChangeUnknown = !now.hasDraft && (wasUnknownRef.current || hasUnknownWrite());
-        show({ card: 'held', isCancelled: true, request: isChangeUnknown ? 'unknown' : requestNow(now.request) });
+        show({ card: 'held', isCancelled: true, request: requestNow(now.request) });
       }
     },
     relogin: () => show({ card: 'login' }),
