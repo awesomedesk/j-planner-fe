@@ -5,6 +5,7 @@ import type { Dday } from '@/types/api';
 import { ddayFixture } from '@/test/ddayFixtures';
 import { json, mockApi, problem } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
+import { pressTwice, submitAgain } from '@/test/submitTwice';
 import { setViewportWidth } from '@/test/viewport';
 
 import DdayFormDialog from './DdayFormDialog';
@@ -195,5 +196,45 @@ describe('D-Day 입력 창 모바일 (600px 미만, 전체 화면)', () => {
     const { user } = mount({ mode: 'edit', dday: COUNTUP });
     await user.click(screen.getByRole('button', { name: 'D-Day 삭제' }));
     expect(screen.getByRole('alertdialog', { name: '이 D-Day를 지울까요?' })).toBeInTheDocument();
+  });
+});
+
+describe('저장은 한 번만 보낸다 (D-169, #554)', () => {
+  it('화면이 다시 그려지기 전에 두 번 눌러도 한 번만 나가고, 실패하면 다시 저장할 수 있다', async () => {
+    const answers = [problem(500, 'INTERNAL_ERROR', '서버 오류'), json(201, ddayFixture({ id: 30 }))];
+    const { api, user, onSaved } = mount({ mode: 'create', baseDate: '2026-11-20' }, { 'POST /ddays': () => answers.shift()! });
+    await user.type(screen.getByRole('textbox', { name: '제목' }), '장보기');
+    pressTwice(saveButton());
+    await waitFor(() => expect(api.calls('POST /ddays')).not.toHaveLength(0));
+    expect(api.calls('POST /ddays')).toHaveLength(1);
+    expect(await screen.findByText('서버 오류')).toBeInTheDocument();
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    pressTwice(saveButton());
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(api.calls('POST /ddays')).toHaveLength(2);
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('저장하는 도중에 다시 제출해도 더 보내지 않는다', async () => {
+    let answer: () => void = () => undefined;
+    const { api, user, onSaved } = mount({ mode: 'create', baseDate: '2026-11-20' }, { 'POST /ddays': () => new Promise((resolve) => (answer = () => resolve(json(201, ddayFixture({ id: 30 }))))) });
+    await user.type(screen.getByRole('textbox', { name: '제목' }), '장보기');
+    const button = saveButton();
+    await user.click(button);
+    submitAgain(button);
+    expect(api.calls('POST /ddays')).toHaveLength(1);
+    answer();
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(api.calls('POST /ddays')).toHaveLength(1);
+  });
+
+  it('입력이 잘못돼 보내지 않은 뒤에도 고쳐서 저장할 수 있다', async () => {
+    const { api, user, onSaved } = mount({ mode: 'create', baseDate: '2026-11-20' });
+    pressTwice(saveButton());
+    expect(api.calls('POST /ddays')).toHaveLength(0);
+    await user.type(screen.getByRole('textbox', { name: '제목' }), '장보기');
+    pressTwice(saveButton());
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(api.calls('POST /ddays')).toHaveLength(1);
   });
 });

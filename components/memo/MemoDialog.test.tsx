@@ -5,6 +5,7 @@ import type { Memo } from '@/types/api';
 import { BOOKS, MEMOS } from '@/test/memoFixtures';
 import { json, mockApi, problem } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
+import { pressTwice, submitAgain } from '@/test/submitTwice';
 
 import MemoDialog from './MemoDialog';
 
@@ -242,5 +243,35 @@ describe('메모 창의 초점 (US-44, #509)', () => {
     else await user.click(screen.getByRole('button', { name: '계속 작성' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(contentInput()).toHaveFocus();
+  });
+});
+
+describe('저장은 한 번만 보낸다 (D-169, #554)', () => {
+  it('화면이 다시 그려지기 전에 두 번 눌러도 한 번만 나가고, 실패하면 다시 저장할 수 있다', async () => {
+    const answers = [problem(500, 'INTERNAL_ERROR', '서버 오류'), json(201, { ...BOOKS, id: 10, title: '장보기', content: null })];
+    const { api, user, onChanged } = open('new', { 'POST /memos': () => answers.shift()! });
+    await user.type(titleInput(), '장보기');
+    pressTwice(saveButton());
+    await waitFor(() => expect(api.calls('POST /memos')).not.toHaveLength(0));
+    expect(api.calls('POST /memos')).toHaveLength(1);
+    expect(await screen.findByText('서버 오류')).toBeInTheDocument();
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    pressTwice(saveButton());
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(api.calls('POST /memos')).toHaveLength(2);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it('저장하는 도중에 다시 제출해도 더 보내지 않는다', async () => {
+    let answer: () => void = () => undefined;
+    const { api, user, onChanged } = open('new', { 'POST /memos': () => new Promise((resolve) => (answer = () => resolve(json(201, { ...BOOKS, id: 10, title: '장보기', content: null })))) });
+    await user.type(titleInput(), '장보기');
+    const button = saveButton();
+    await user.click(button);
+    submitAgain(button);
+    expect(api.calls('POST /memos')).toHaveLength(1);
+    answer();
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
+    expect(api.calls('POST /memos')).toHaveLength(1);
   });
 });

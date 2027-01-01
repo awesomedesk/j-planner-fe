@@ -5,6 +5,7 @@ import type { Todo } from '@/types/api';
 import { CATEGORIES } from '@/test/fixtures';
 import { json, mockApi, problem } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
+import { pressTwice, submitAgain } from '@/test/submitTwice';
 import { setTime, timeValue } from '@/test/time';
 
 import { applySettings } from '@store/slices/settingsSlice';
@@ -374,5 +375,45 @@ describe('수정 창의 완료로 표시·완료 취소 (US-15, D-151, #537)', (
     release(json(200, { ...TODO, completed: true, title: '응답' }));
     await waitFor(() => expect(store.getState().todo.items[0].title).toBe('응답'));
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('저장은 한 번만 보낸다 (D-169, #554)', () => {
+  it('화면이 다시 그려지기 전에 두 번 눌러도 한 번만 나가고, 실패하면 다시 저장할 수 있다', async () => {
+    const answers = [problem(500, 'INTERNAL_ERROR', '서버 오류'), json(201, { ...TODO, id: 50 })];
+    const { api, user, onSaved } = openCreate({ 'POST /todos': () => answers.shift()! });
+    await user.type(screen.getByRole('textbox', { name: '제목' }), '장보기');
+    pressTwice(saveButton());
+    await waitFor(() => expect(api.calls('POST /todos')).not.toHaveLength(0));
+    expect(api.calls('POST /todos')).toHaveLength(1);
+    expect(await screen.findByText('서버 오류')).toBeInTheDocument();
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    pressTwice(saveButton());
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(api.calls('POST /todos')).toHaveLength(2);
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('저장하는 도중에 다시 제출해도 더 보내지 않는다', async () => {
+    let answer: () => void = () => undefined;
+    const { api, user, onSaved } = openCreate({ 'POST /todos': () => new Promise((resolve) => (answer = () => resolve(json(201, { ...TODO, id: 50 })))) });
+    await user.type(screen.getByRole('textbox', { name: '제목' }), '장보기');
+    const button = saveButton();
+    await user.click(button);
+    submitAgain(button);
+    expect(api.calls('POST /todos')).toHaveLength(1);
+    answer();
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(api.calls('POST /todos')).toHaveLength(1);
+  });
+
+  it('입력이 잘못돼 보내지 않은 뒤에도 고쳐서 저장할 수 있다', async () => {
+    const { api, user, onSaved } = openCreate();
+    pressTwice(saveButton());
+    expect(api.calls('POST /todos')).toHaveLength(0);
+    await user.type(screen.getByRole('textbox', { name: '제목' }), '장보기');
+    pressTwice(saveButton());
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(api.calls('POST /todos')).toHaveLength(1);
   });
 });
