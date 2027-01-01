@@ -27,6 +27,9 @@ describe('달력 상태', () => {
       viewMode: 'MONTH',
       viewDate: '2026-09-25',
       selectedDate: '2026-09-25',
+      knownToday: '2026-09-25', // 켜 둔 화면의 날 바뀜 (D-165)
+      isFollowingToday: true,
+      dataRevision: 0,
       timetableTopMinutes: null,
       timetableScrollReset: 0,
       categoryFilter: null, // 처음엔 전체 (US-11)
