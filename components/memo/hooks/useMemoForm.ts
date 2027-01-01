@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { Id, Memo } from '@/types/api';
 
@@ -44,6 +44,8 @@ export const useMemoForm = ({ initialMemo, onSaved, onDeleted }: UseMemoFormOpti
   /** 칸에 속하지 않는 오류 (네트워크, 404 등) */
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  /** 저장을 보내는 중. 상태는 다음에 그릴 때 바뀌므로, 그 전에 또 눌러도 한 번만 보내게 바로 막는다 (D-169) */
+  const sendingRef = useRef(false);
   const [isDeleteConfirming, setIsDeleteConfirming] = useState(false);
 
   const isDirty = useMemo(() => isMemoFormChanged(initialValues, values), [initialValues, values]);
@@ -88,9 +90,10 @@ export const useMemoForm = ({ initialMemo, onSaved, onDeleted }: UseMemoFormOpti
   }, []);
 
   const handleSubmit = useCallback(async () => {
-    if (!canSave) return;
+    if (!canSave || sendingRef.current) return;
     setErrors({});
     setFormError(null);
+    sendingRef.current = true;
     setIsSubmitting(true);
     try {
       let saved: Memo;
@@ -105,6 +108,7 @@ export const useMemoForm = ({ initialMemo, onSaved, onDeleted }: UseMemoFormOpti
     } catch (error) {
       applyServerError(error);
     } finally {
+      sendingRef.current = false;
       setIsSubmitting(false);
     }
   }, [applyServerError, canSave, load, memo, onSaved, values]);

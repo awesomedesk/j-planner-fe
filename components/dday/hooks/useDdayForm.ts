@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { Dday, DdayCountType, Id, LocalDate } from '@/types/api';
 import { toFormErrors } from '@components/form/serverErrors';
@@ -43,6 +43,8 @@ export const useDdayForm = ({ target, onSaved, onDeleted }: UseDdayFormOptions) 
   const [errors, setErrors] = useState<DdayFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  /** 저장을 보내는 중. 상태는 다음에 그릴 때 바뀌므로, 그 전에 또 눌러도 한 번만 보내게 바로 막는다 (D-169) */
+  const sendingRef = useRef(false);
   const [isDeleteConfirming, setIsDeleteConfirming] = useState(false);
 
   const isEdit = target.mode === 'edit';
@@ -64,12 +66,13 @@ export const useDdayForm = ({ target, onSaved, onDeleted }: UseDdayFormOptions) 
 
   /** 저장. 검사·서버 오류가 있으면 그 오류를 돌려준다 (창이 첫 오류 칸에 초점) */
   const handleSubmit = useCallback(async (): Promise<DdayFormErrors> => {
-    if (isSubmitting) return {};
+    if (isSubmitting || sendingRef.current) return {};
     const validationErrors = validateDdayForm(values);
     setErrors(validationErrors);
     setFormError(null);
     if (Object.values(validationErrors).some(Boolean)) return validationErrors;
 
+    sendingRef.current = true;
     setIsSubmitting(true);
     try {
       if (target.mode === 'edit') {
@@ -85,6 +88,7 @@ export const useDdayForm = ({ target, onSaved, onDeleted }: UseDdayFormOptions) 
       setFormError(next.formError);
       return next.errors;
     } finally {
+      sendingRef.current = false;
       setIsSubmitting(false);
     }
   }, [isSubmitting, onSaved, target, values]);

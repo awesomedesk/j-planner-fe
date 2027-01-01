@@ -69,6 +69,8 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onClose, o
   /** 입력이 잘못돼 저장하지 못한 횟수 → 첫 오류 칸으로 (#543) */
   const [failedCount, setFailedCount] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  /** 저장을 보내는 중. 상태는 다음에 그릴 때 바뀌므로, 그 전에 또 눌러도 한 번만 보내게 바로 막는다 (D-169) */
+  const sendingRef = useRef(false);
   const [isDeleteConfirming, setIsDeleteConfirming] = useState(false);
 
   const isEdit = target.mode === 'edit';
@@ -105,7 +107,7 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onClose, o
   );
 
   const handleSubmit = useCallback(async () => {
-    if (isBusy) return;
+    if (isBusy || sendingRef.current) return;
     const validationErrors = validateTodoForm(values);
     setErrors(validationErrors);
     setFormError(null);
@@ -114,6 +116,7 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onClose, o
       return;
     }
 
+    sendingRef.current = true;
     setIsSubmitting(true);
     try {
       if (target.mode === 'edit') {
@@ -128,6 +131,7 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onClose, o
       setFormError(next.formError);
       if (Object.keys(next.errors).length > 0) setFailedCount((count) => count + 1);
     } finally {
+      sendingRef.current = false;
       setIsSubmitting(false);
     }
   }, [isBusy, onSaved, target, values]);
