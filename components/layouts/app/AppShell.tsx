@@ -224,7 +224,7 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
     if (target === 'DDAY') setDdayFormTarget({ mode: 'create', baseDate: selectedDate });
   };
   const openSchedule = (schedule: Schedule) => setScheduleFormTarget({ mode: 'edit', schedule });
-  /** 빈 날 시트·폴드 패널의 [일정 추가] → 그 날짜로 일정 추가 창 (US-30 MO-17, #427 ①) */
+  /** 빈 날(시트·폴드 패널·PC 일간 목록·모바일 목록)의 [일정 추가] → 그 날짜로 일정 추가 창 (US-30 MO-17, #427 ①, #543) */
   const addScheduleOn = (date: LocalDate) => setScheduleFormTarget({ mode: 'create', baseDate: date });
   const closeScheduleForm = (changed: boolean) => {
     setScheduleFormTarget(null);
@@ -395,11 +395,12 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
       <CalendarWeekly variant="mobile" span="threeDays" {...timetableProps} />
     ) : shownViewMode === 'LIST' ? (
       // 모바일 목록 보기: 한 주를 요일별로 (US-29, MO-19 · D-022)
-      <CalendarList onOpenSchedule={openSchedule} onOpenDday={openDdayById} />
+      <CalendarList onOpenSchedule={openSchedule} onAddSchedule={addScheduleOn} onOpenDday={openDdayById} />
     ) : (
       <CalendarDaily
         variant={isTabletUp ? 'pc' : 'mobile'}
         {...timetableProps}
+        onAddSchedule={addScheduleOn}
         tabContent={tabContent}
         timetableNotice={<UnscheduledTodoNotice date={viewDate} variant={isTabletUp ? 'pc' : 'mobile'} onPick={todoActions.scheduleTodo} />}
       />

@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from 'react';
-
 import type { Category, Id, LocalDate, Schedule } from '@/types/api';
 import Icon from '@components/icons/LineIcon';
 
+import { useFocusAddedItem } from '../hooks/useFocusAddedItem';
+import EmptyDay from './EmptyDay';
 import { listTimeLabel, schedulesOn, stripeColorOf } from '../utils/calendarUtils';
 import { useClockText, useTimetableDisplay } from '@utils/hooks/useTimeFormat';
-import { formatDayTitle } from '@utils/date/dateUtils';
 import { safeHttpUrl } from '@utils/url/safeHttpUrl';
 
 interface DayScheduleListProps {
@@ -47,37 +46,14 @@ export default function DayScheduleList({ date, schedules, categoriesById, onOpe
   const is12H = useTimetableDisplay().timeFormat === '12H';
   const items = schedulesOn(schedules, date);
   const isEmpty = items.length === 0;
-  const listRef = useRef<HTMLUListElement>(null);
-  /** [일정 추가]를 누른 날짜 */
-  const addPressedOn = useRef<LocalDate | null>(null);
-
-  // 일정 창은 닫히며 [일정 추가]에 초점을 돌려주지만, 목록을 다시 받으면 그 버튼이 없어져 초점이 문서 처음으로 간다
-  useEffect(() => {
-    if (isEmpty) return;
-    const cameFromAdd = addPressedOn.current === date;
-    addPressedOn.current = null;
-    if (cameFromAdd && document.activeElement === document.body) listRef.current?.querySelector('button')?.focus();
-  }, [isEmpty, date]);
+  const { containerRef: listRef, markAdd } = useFocusAddedItem<HTMLUListElement>(date, !isEmpty);
 
   if (isEmpty) {
-    return (
-      <div className="flex flex-col items-start gap-2 py-2">
-        <p className="text-[13px] text-tp-muted">이날 일정이 없어요</p>
-        {onAdd && (
-          <button
-            type="button"
-            aria-label={`${formatDayTitle(date)} 일정 추가`}
-            onClick={() => {
-              addPressedOn.current = date;
-              onAdd(date);
-            }}
-            className="min-h-9 rounded-lg bg-tp-primary px-3 text-[13px] font-semibold text-tp-on-primary"
-          >
-            일정 추가
-          </button>
-        )}
-      </div>
-    );
+    const add = (on: LocalDate) => {
+      markAdd();
+      onAdd?.(on);
+    };
+    return <EmptyDay date={date} message="이날 일정이 없어요" onAdd={onAdd && add} className="py-2" />;
   }
 
   return (

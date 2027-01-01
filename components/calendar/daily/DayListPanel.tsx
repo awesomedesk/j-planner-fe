@@ -9,14 +9,20 @@ import { setTodoCompleted } from '@store/slices/todoSlice';
 import { formatDayTitle } from '@utils/date/dateUtils';
 import { useClockText } from '@utils/hooks/useTimeFormat';
 
+import EmptyDay from '../common/EmptyDay';
+import { useFocusAddedItem } from '../hooks/useFocusAddedItem';
 import { stripeColorOf } from '../utils/calendarUtils';
 import type { DayAgendaItem } from '../utils/dayAgendaUtils';
 
 interface DayListPanelProps {
   date: LocalDate;
   items: DayAgendaItem[];
-  /** 받는 중이면 안내 없이 비워 둔다 */
+  /** 일정·Todo를 다 받았는지. 받는 중이면 안내 없이 비워 둔다 */
   isLoaded: boolean;
+  /** 카테고리 필터를 고른 상태 → 비면 필터 해제부터 안내 (#543) */
+  isFiltered: boolean;
+  /** 빈 날의 [일정 추가] → 그 날짜로 일정 추가 창 (#543) */
+  onAddSchedule?: (date: LocalDate) => void;
   /** 일정·Todo 읽기 실패 → 안내 + [다시 시도] (D-135) */
   isFailed: boolean;
   onRetry: () => void;
@@ -38,7 +44,7 @@ const ITEM_CLASS = 'block w-full min-w-0 rounded-lg px-2.5 py-2 text-left text-[
  * - 목록만 따로 스크롤. 머리 [접기]는 AppShell이 아닌 CalendarDaily가 다룬다 (접기 상태는 저장하지 않음)
  */
 const DayListPanel = forwardRef<HTMLButtonElement, DayListPanelProps>(function DayListPanel(
-  { date, items, isLoaded, isFailed, onRetry, onCollapse, onOpenSchedule, onOpenTodo },
+  { date, items, isLoaded, isFiltered, onAddSchedule, isFailed, onRetry, onCollapse, onOpenSchedule, onOpenTodo },
   collapseRef
 ) {
   const dispatch = useAppDispatch();
@@ -46,9 +52,15 @@ const DayListPanel = forwardRef<HTMLButtonElement, DayListPanelProps>(function D
   const clock = useClockText();
   const headingId = useId();
   const listId = useId();
+  const { containerRef, markAdd } = useFocusAddedItem<HTMLElement>(date, items.length > 0);
+  const add = (on: LocalDate) => {
+    markAdd();
+    onAddSchedule?.(on);
+  };
 
   return (
     <aside
+      ref={containerRef}
       id={listId}
       aria-labelledby={headingId}
       data-day-list
@@ -79,9 +91,7 @@ const DayListPanel = forwardRef<HTMLButtonElement, DayListPanelProps>(function D
           </button>
         </div>
       ) : isLoaded && items.length === 0 ? (
-        <p role="status" className="p-2 text-[13px] text-tp-muted">
-          이날 일정이 없어요.
-        </p>
+        <EmptyDay date={date} message="이날 일정이 없어요." isFiltered={isFiltered} onAdd={onAddSchedule && add} isLive className="p-2" />
       ) : (
         <ul aria-label={`${formatDayTitle(date)} 일정 목록`} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
           {items.map((item) => {

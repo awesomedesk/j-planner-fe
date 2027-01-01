@@ -9,6 +9,8 @@ import DiscardConfirm from '@components/dialog/DiscardConfirm';
 import CategorySelect from '@components/form/CategorySelect';
 import DatePicker from '@components/form/DatePicker';
 import TimeSelect from '@components/form/TimeSelect';
+import { FieldError } from '@components/form/FormParts';
+import { errorProps, useFirstErrorFocus } from '@components/form/useFirstErrorFocus';
 import { INPUT_CLASS } from '@components/form/formStyles';
 import Icon from '@components/icons/LineIcon';
 
@@ -56,6 +58,8 @@ export const QUICK_ADD_POPOVER_WIDTH = 340;
 /** 모바일 시트가 가리는 높이 (임시 블록을 그 위로 올릴 때 쓰는 값). 시트는 내용만큼 크고 최대 85dvh에서 본문이 스크롤 (#369) */
 export const QUICK_ADD_SHEET_HEIGHT = 360;
 const POPOVER_HEIGHT_ESTIMATE = 300;
+const RANGE_ERROR_ID = 'quick-add-range-error';
+const TIME_ERROR_ID = 'quick-add-time-error';
 /** 좁은 자리라 시계 아이콘은 숨긴다 (눌러서 바로 입력) */
 
 /** 보는 해와 다른 날짜는 연도를 붙인다 (v1.4): `9월 25일 (금)` / `2027년 1월 1일 (금)` */
@@ -90,6 +94,7 @@ const usePopoverStyle = (variant: QuickAddScheduleProps['variant'], anchor: Rect
  * - 제목·시작/종료 날짜와 시각·카테고리만, 나머지는 '자세히 입력'. 날짜는 버튼 → 달력형 선택 (D-112·123, #369 v1.4)
  * - 저장 전까지 시간표에 점선 임시 블록 (onPreviewChange로 알려 준다)
  * - 바깥·Esc·닫기·취소: 입력한 것이 없으면 바로 닫고, 있으면 "작성을 취소할까요?" (D-037)
+ * - 저장을 눌렀는데 입력이 잘못됐으면 맨 위 오류 칸으로 (US-44, #543)
  * - Todo는 M2(US-13)에서 연결. 지금은 고르기만 막아 둔다
  */
 export default function QuickAddSchedule({
@@ -111,6 +116,7 @@ export default function QuickAddSchedule({
   const { values, errors } = form;
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const formRef = useFirstErrorFocus(form.failedCount);
   const isSheet = variant === 'sheet';
   /** 종료 날짜를 직접 골랐는가 (D-112: 고른 날짜는 덮어쓰지 않음) */
   const [endDateManual, setEndDateManual] = useState(false);
@@ -124,6 +130,10 @@ export default function QuickAddSchedule({
     form.setTimes({ startDate: next.startDate, startTime: next.startTime, endDate: next.endDate, endTime: next.endTime });
   };
   const rangeError = quickAddRangeError(range);
+  /** 서버가 알린 시작·종료 오류 */
+  const serverTimeError = errors.startTime ?? errors.endTime ?? errors.endDate;
+  const endErrorId = rangeError ? RANGE_ERROR_ID : TIME_ERROR_ID;
+  const isEndInvalid = Boolean(rangeError || errors.endTime || errors.endDate);
   const offset = endDayOffsetLabel(values.startDate, values.endDate);
   const closePicker = useCallback(() => {
     const which = picker;
@@ -223,6 +233,7 @@ export default function QuickAddSchedule({
         </div>
 
         <form
+          ref={formRef}
           noValidate
           className="flex flex-col gap-3"
           onSubmit={(event) => {
@@ -249,10 +260,10 @@ export default function QuickAddSchedule({
               value={values.title}
               maxLength={TITLE_MAX_LENGTH}
               onChange={(e) => form.setField('title', e.target.value)}
-              aria-invalid={Boolean(errors.title)}
+              {...errorProps('quick-add-title-error', errors.title)}
               className={INPUT_CLASS}
             />
-            <FieldError message={errors.title} />
+            <FieldError id="quick-add-title-error" message={errors.title} />
           </div>
 
           {/* 시작·종료 두 줄: [날짜 ▾] [시각]. 종료 날짜가 다르면 '다음 날'/'n일 뒤' (D-112·123, v1.4) */}
@@ -266,7 +277,7 @@ export default function QuickAddSchedule({
                 expanded={picker === 'start'}
                 onClick={() => setPicker(picker === 'start' ? null : 'start')}
               />
-              <TimeSelect label="시작 시간" value={values.startTime} onChange={(time) => applyRange(moveStart(range, values.startDate, time))} />
+              <TimeSelect label="시작 시간" value={values.startTime} onChange={(time) => applyRange(moveStart(range, values.startDate, time))} invalid={Boolean(errors.startTime)} errorId={TIME_ERROR_ID} />
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="w-8 shrink-0 font-semibold">종료</span>
@@ -275,11 +286,12 @@ export default function QuickAddSchedule({
                 label={`종료 날짜 ${dateLabel(values.endDate, today)}${offset ? `, ${offset}` : ''}`}
                 text={dateLabel(values.endDate, today)}
                 badge={offset}
-                invalid={Boolean(rangeError)}
+                describedBy={isEndInvalid ? endErrorId : undefined}
+                invalid={Boolean(rangeError || errors.endDate)}
                 expanded={picker === 'end'}
                 onClick={() => setPicker(picker === 'end' ? null : 'end')}
               />
-              <TimeSelect label="종료 시간" value={values.endTime} onChange={(time) => applyRange(changeEndTime(range, time))} invalid={Boolean(rangeError)} />
+              <TimeSelect label="종료 시간" value={values.endTime} onChange={(time) => applyRange(changeEndTime(range, time))} invalid={isEndInvalid} errorId={endErrorId} />
             </div>
             {picker && (
               <DatePicker
@@ -293,13 +305,23 @@ export default function QuickAddSchedule({
               />
             )}
             {rangeError && (
-              <p id="quick-add-range-error" role="alert" className="text-xs font-semibold text-tp-danger">
+              <p id={RANGE_ERROR_ID} role="alert" className="text-xs font-semibold text-tp-danger">
                 {rangeError}
               </p>
             )}
+            <FieldError id={TIME_ERROR_ID} message={serverTimeError} />
           </div>
-          <CategorySelect ariaLabel="카테고리" categories={categories} value={values.categoryId} onChange={(categoryId) => form.setField('categoryId', categoryId)} />
-          <FieldError message={errors.startTime ?? errors.endTime ?? errors.endDate} />
+          <div className="flex flex-col gap-1">
+            <CategorySelect
+              ariaLabel="카테고리"
+              categories={categories}
+              value={values.categoryId}
+              onChange={(categoryId) => form.setField('categoryId', categoryId)}
+              error={errors.categoryId}
+              errorId="quick-add-category-error"
+            />
+            <FieldError id="quick-add-category-error" message={errors.categoryId} />
+          </div>
 
           {form.formError && (
             <p role="alert" className="whitespace-pre-line text-sm text-tp-danger">
@@ -324,7 +346,7 @@ export default function QuickAddSchedule({
                 variant="primary"
                 type="submit"
                 disabled={form.isSubmitting || Boolean(rangeError)}
-                aria-describedby={rangeError ? 'quick-add-range-error' : undefined}
+                aria-describedby={rangeError ? RANGE_ERROR_ID : undefined}
               >
                 저장
               </ThemeButton>
@@ -344,12 +366,14 @@ interface DateButtonProps {
   text: string;
   badge?: string | null;
   invalid?: boolean;
+  /** 버튼에는 aria-invalid를 쓸 수 없어 오류 문장을 설명으로 잇는다 (테두리는 data-invalid) */
+  describedBy?: string;
   expanded: boolean;
   onClick: () => void;
 }
 
 /** 날짜 버튼: 날짜(+다음 날 표식) ▾ → 날짜 선택 (v1.4) */
-function DateButton({ which, label, text, badge = null, invalid = false, expanded, onClick }: DateButtonProps) {
+function DateButton({ which, label, text, badge = null, invalid = false, describedBy, expanded, onClick }: DateButtonProps) {
   return (
     <button
       type="button"
@@ -357,8 +381,7 @@ function DateButton({ which, label, text, badge = null, invalid = false, expande
       aria-label={label}
       aria-haspopup="dialog"
       aria-expanded={expanded}
-      // 버튼에는 aria-invalid를 쓸 수 없어 오류 문장을 설명으로 잇는다 (테두리는 data-invalid)
-      aria-describedby={invalid ? 'quick-add-range-error' : undefined}
+      aria-describedby={describedBy}
       data-invalid={invalid || undefined}
       onClick={onClick}
       className="inline-flex h-10 min-w-0 items-center gap-1 rounded-lg border border-tp-field-line white-area bg-white px-2 text-sm text-ink data-[invalid]:border-danger"
@@ -368,9 +391,4 @@ function DateButton({ which, label, text, badge = null, invalid = false, expande
       <Icon name="chevronDown" size={14} className="shrink-0 text-tp-muted" />
     </button>
   );
-}
-
-function FieldError({ message }: { message?: string }) {
-  if (!message) return null;
-  return <p className="text-xs text-tp-danger">{message}</p>;
 }

@@ -10,6 +10,8 @@ interface TimeSelectProps {
   value: string;
   onChange: (value: string) => void;
   invalid?: boolean;
+  /** 오류 문장의 id. invalid일 때 선택 상자마다 설명으로 잇는다 (#543) */
+  errorId?: string;
   className?: string;
 }
 
@@ -28,12 +30,13 @@ const SELECT_CLASS =
  * 설정의 시간 표시를 따른다 — 24시간 [시 00~23][분 00~59], 12시간 [오전/오후][시 12·1~11][분 00~59].
  * 값은 늘 `HH:mm`(24시간)으로 주고받고, 처음 그릴 때 값을 바꾸지 않는다.
  */
-export default function TimeSelect({ label, value, onChange, invalid = false, className = '' }: TimeSelectProps) {
+export default function TimeSelect({ label, value, onChange, invalid = false, errorId, className = '' }: TimeSelectProps) {
   const { timeFormat } = useAppSelector(selectSettings);
   const hour = Number(value.slice(0, 2)) || 0;
   const minute = Number(value.slice(3, 5)) || 0;
   const emit = (h: number, m: number) => onChange(`${pad2(h)}:${pad2(m)}`);
   const isPm = hour >= 12;
+  const error = { 'aria-invalid': invalid, 'aria-describedby': invalid ? errorId : undefined };
   const hour12 = ((hour + 11) % 12) + 1;
 
   return (
@@ -42,7 +45,7 @@ export default function TimeSelect({ label, value, onChange, invalid = false, cl
         <select
           aria-label={`${label} 오전/오후`}
           value={isPm ? 'PM' : 'AM'}
-          aria-invalid={invalid}
+          {...error}
           onChange={(event) => emit((hour % 12) + (event.target.value === 'PM' ? 12 : 0), minute)}
           className={SELECT_CLASS}
         >
@@ -54,7 +57,7 @@ export default function TimeSelect({ label, value, onChange, invalid = false, cl
         <select
           aria-label={`${label} 시`}
           value={String(hour12)}
-          aria-invalid={invalid}
+          {...error}
           onChange={(event) => emit((Number(event.target.value) % 12) + (isPm ? 12 : 0), minute)}
           className={SELECT_CLASS}
         >
@@ -65,7 +68,7 @@ export default function TimeSelect({ label, value, onChange, invalid = false, cl
           ))}
         </select>
       ) : (
-        <select aria-label={`${label} 시`} value={String(hour)} aria-invalid={invalid} onChange={(event) => emit(Number(event.target.value), minute)} className={SELECT_CLASS}>
+        <select aria-label={`${label} 시`} value={String(hour)} {...error} onChange={(event) => emit(Number(event.target.value), minute)} className={SELECT_CLASS}>
           {HOURS_24.map((h) => (
             <option key={h} value={String(h)}>
               {pad2(h)}
@@ -74,7 +77,7 @@ export default function TimeSelect({ label, value, onChange, invalid = false, cl
         </select>
       )}
       <span aria-hidden="true">:</span>
-      <select aria-label={`${label} 분`} value={String(minute)} aria-invalid={invalid} onChange={(event) => emit(hour, Number(event.target.value))} className={SELECT_CLASS}>
+      <select aria-label={`${label} 분`} value={String(minute)} {...error} onChange={(event) => emit(hour, Number(event.target.value))} className={SELECT_CLASS}>
         {MINUTES.map((m) => (
           <option key={m} value={String(m)}>
             {pad2(m)}

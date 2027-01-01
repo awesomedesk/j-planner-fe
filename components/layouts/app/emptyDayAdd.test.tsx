@@ -33,7 +33,7 @@ const setup = async (mode: 'DAY' | 'LIST', over: { schedules?: () => Answer; tod
       return json(200, [WORK, ...saved].filter((item) => ids.length === 0 || ids.includes(item.categoryId)));
     },
     'POST /schedules': (req) => {
-      const created = schedule({ id: 50, ...(req.body as Partial<Schedule>) });
+      const created = { ...WORK, ...(req.body as object), id: 50 };
       saved.push(created);
       return json(201, created);
     },
@@ -77,7 +77,8 @@ describe.each(VIEWS)('$name (#543)', ({ mode, day, empty }) => {
     expect(add).toHaveClass('min-h-9');
     await user.click(add);
     expect(screen.getByLabelText('시작 날짜')).toHaveValue('2026-09-25');
-    await user.type(screen.getByRole('textbox', { name: '제목' }), '첫 일정{Enter}');
+    await user.type(screen.getByRole('textbox', { name: '제목' }), '첫 일정');
+    await user.click(screen.getAllByRole('button', { name: '저장' })[0]);
     const item = await within(day()).findByRole('button', { name: /첫 일정/ });
     await waitFor(() => expect(item).toHaveFocus());
     expect(within(day()).queryByRole('button', { name: ADD })).not.toBeInTheDocument();
@@ -119,8 +120,8 @@ describe.each(VIEWS)('$name (#543)', ({ mode, day, empty }) => {
     const done = { id: 9, startDate: '2026-09-25', endDate: '2026-09-25', time: { start: '12:00', durationMinutes: 60 } };
     const { user } = await setup(mode, kind === '일정' ? { schedules: answer([]) } : { todos: answer([todo({ title: '자료 정리', ...done })]) });
     expect(await screen.findByText('일정을 불러오지 못했어요. 다시 시도해 주세요.')).toBeInTheDocument();
-    expect(screen.queryByText(empty)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: ADD })).not.toBeInTheDocument();
+    expect(within(day()).queryByText(empty)).not.toBeInTheDocument();
+    expect(within(day()).queryByRole('button', { name: ADD })).not.toBeInTheDocument();
     fail = false;
     await user.click(screen.getByRole('button', { name: '다시 시도' }));
     expect(await within(day()).findByRole('button', { name: kind === '일정' ? ADD : /자료 정리/ })).toBeInTheDocument();

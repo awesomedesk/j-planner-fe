@@ -144,6 +144,8 @@ export const shiftEndWithStart = (
   nextStartDate: LocalDate,
   nextStartTime: string
 ): Pick<ScheduleFormValues, 'endDate' | 'endTime'> => {
+  // 날짜 칸을 비운 동안에는 길이를 알 수 없다 → 종료는 그대로 (#543)
+  if (!prev.startDate || !prev.endDate || !nextStartDate) return { endDate: prev.endDate, endTime: prev.endTime };
   const prevStart = toMinutes(prev.startDate, prev.startTime);
   const prevEnd = toMinutes(prev.endDate, prev.endTime);
   const duration = Math.max(prevEnd - prevStart, 0);
@@ -192,6 +194,16 @@ export const validateScheduleForm = (values: ScheduleFormValues): ScheduleFormEr
   }
 
   return errors;
+};
+
+/**
+ * 고친 칸의 오류만 지운다 (#543). 종료 시간의 오류는 시작과 견준 것이라 종료 날짜로 고쳐도, 종일로 바꿔도 지운다
+ */
+export const clearFixedErrors = (errors: ScheduleFormErrors, field: ScheduleFormField): ScheduleFormErrors => {
+  const next = { ...errors, [field]: undefined };
+  if (field === 'endDate') next.endTime = undefined;
+  if (field === 'allDay') Object.assign(next, { startTime: undefined, endTime: undefined });
+  return next;
 };
 
 /** 서버 오류의 field 이름(API 필드) → 폼 칸 */

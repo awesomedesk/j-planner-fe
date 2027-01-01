@@ -15,6 +15,7 @@ import { useUnsavedWarning } from '@utils/hooks/useUnsavedWarning';
 import {
   TODO_API_FIELD_TO_FORM_FIELD,
   changeTodoType,
+  clearFixedTodoErrors,
   createEmptyTodoValues,
   isTodoFormChanged,
   setTodoDate,
@@ -57,6 +58,8 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onClose, o
   const [values, setValues] = useState(openedValues);
   const [errors, setErrors] = useState<TodoFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  /** 입력이 잘못돼 저장하지 못한 횟수 → 첫 오류 칸으로 (#543) */
+  const [failedCount, setFailedCount] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleteConfirming, setIsDeleteConfirming] = useState(false);
 
@@ -71,7 +74,7 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onClose, o
 
   const setField = useCallback(<K extends TodoFormField>(field: K, value: TodoFormValues[K]) => {
     setValues((prev) => ({ ...prev, [field]: value }));
-    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+    setErrors((prev) => clearFixedTodoErrors(prev, field));
   }, []);
 
   const clearDateErrors = () => setErrors((prev) => ({ ...prev, startDate: undefined, endDate: undefined }));
@@ -98,7 +101,10 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onClose, o
     const validationErrors = validateTodoForm(values);
     setErrors(validationErrors);
     setFormError(null);
-    if (Object.values(validationErrors).some(Boolean)) return;
+    if (Object.values(validationErrors).some(Boolean)) {
+      setFailedCount((count) => count + 1);
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -112,6 +118,7 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onClose, o
       const next = toFormErrors(error, TODO_API_FIELD_TO_FORM_FIELD);
       setErrors(next.errors);
       setFormError(next.formError);
+      if (Object.keys(next.errors).length > 0) setFailedCount((count) => count + 1);
     } finally {
       setIsSubmitting(false);
     }
@@ -143,6 +150,7 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onClose, o
     values,
     errors,
     formError,
+    failedCount,
     isEdit,
     isDirty,
     isSubmitting,

@@ -135,6 +135,14 @@ export const validateTodoForm = (values: TodoFormValues): TodoFormErrors => {
   return errors;
 };
 
+/** 고친 칸의 오류만 지운다 (#543). 종료 시간의 오류는 시작과 견준 것이라 시작 시간으로 고쳐도, 시간 지정을 꺼도 지운다 */
+export const clearFixedTodoErrors = (errors: TodoFormErrors, field: TodoFormField): TodoFormErrors => {
+  const next = { ...errors, [field]: undefined };
+  if (field === 'startTime') next.endTime = undefined;
+  if (field === 'hasTime') Object.assign(next, { startTime: undefined, endTime: undefined });
+  return next;
+};
+
 /** 서버 오류의 field 이름(API 필드) → 폼 칸 */
 export const TODO_API_FIELD_TO_FORM_FIELD: Record<string, TodoFormField> = {
   title: 'title',

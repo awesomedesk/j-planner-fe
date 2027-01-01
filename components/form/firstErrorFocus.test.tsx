@@ -28,7 +28,7 @@ afterEach(() => {
 
 const invalid = (...errors: [string, string][]) =>
   problem(400, 'VALIDATION_FAILED', '입력값을 확인하세요', errors.map(([field, message]) => ({ field, message })));
-const common = { categories: CATEGORIES, onClose: vi.fn() };
+const common = { categories: CATEGORIES, onClose: vi.fn(), onSaved: vi.fn() };
 const openSchedule = (post?: () => MockResponse) => {
   const api = mockApi(post ? { 'POST /schedules': post } : {});
   return { api, ...renderWithStore(<ScheduleFormDialog target={{ mode: 'create', baseDate: '2026-09-24' }} {...common} />) };
@@ -40,7 +40,7 @@ const openTodo = (post?: () => MockResponse) => {
 const openQuick = (post?: () => MockResponse) => {
   const api = mockApi(post ? { 'POST /schedules': post } : {});
   const view = renderWithStore(
-    <QuickAddSchedule variant="popover" date="2026-09-24" startTime="14:00" {...common} onSaved={vi.fn()} onOpenDetail={vi.fn()} onPreviewChange={vi.fn()} />
+    <QuickAddSchedule variant="popover" date="2026-09-24" startTime="14:00" {...common} onOpenDetail={vi.fn()} onPreviewChange={vi.fn()} />
   );
   return { api, ...view };
 };
@@ -65,7 +65,7 @@ describe('일정 창 (#543)', () => {
     expect(title()).not.toBeInvalid();
     expect(url).toBeInvalid();
     expect(url).toHaveValue('주소');
-    await user.keyboard('{Enter}');
+    await save(user);
     expect(url).toHaveFocus();
     expect(api.calls('POST /schedules')).toHaveLength(0);
   });
@@ -133,7 +133,8 @@ describe('Todo 창 (#543)', () => {
     await save(user);
     expect(title()).toHaveFocus();
     expect(title()).toHaveAccessibleDescription('제목을 입력하세요');
-    await user.keyboard('보고서{Enter}');
+    await user.keyboard('보고서');
+    await save(user);
     expect(end).toHaveFocus();
     expect(end).toHaveAccessibleDescription('마감일이 시작일보다 빨라요');
   });

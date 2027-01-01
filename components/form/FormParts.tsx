@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import type { HexColor } from '@/types/api';
 
@@ -48,11 +48,12 @@ interface ColorPickerProps {
 
 /** 항목 색 고르기: '선택 안 함' + 6색 (D-030) */
 export function ColorPicker({ legend, options, value, onChange, error }: ColorPickerProps) {
+  const errorId = useId();
   return (
-    <fieldset className="flex flex-col gap-1.5">
+    <fieldset aria-describedby={error ? errorId : undefined} className="flex flex-col gap-1.5">
       <legend className="mb-1.5 text-[13px] font-semibold">{legend}</legend>
       <div className="flex flex-wrap items-center gap-2.5">
-        <ColorSwatch label="색 선택 안 함 (테마 기본색)" color={null} selected={value === null} onSelect={() => onChange(null)} />
+        <ColorSwatch label="색 선택 안 함 (테마 기본색)" color={null} selected={value === null} invalid={Boolean(error)} onSelect={() => onChange(null)} />
         {options.map((color) => (
           <ColorSwatch
             key={color}
@@ -63,7 +64,7 @@ export function ColorPicker({ legend, options, value, onChange, error }: ColorPi
           />
         ))}
       </div>
-      <FieldError message={error} />
+      <FieldError id={errorId} message={error} />
     </fieldset>
   );
 }
@@ -73,16 +74,19 @@ interface ColorSwatchProps {
   /** null = 선택 안 함 (테마 Theme2) */
   color: string | null;
   selected: boolean;
+  /** 색 오류일 때 초점을 받을 첫 버튼 (#543) */
+  invalid?: boolean;
   onSelect: () => void;
 }
 
-function ColorSwatch({ label, color, selected, onSelect }: ColorSwatchProps) {
+function ColorSwatch({ label, color, selected, invalid = false, onSelect }: ColorSwatchProps) {
   const ringColor = color ?? 'var(--tp-theme1)';
   return (
     <button
       type="button"
       aria-label={label}
       aria-pressed={selected}
+      data-invalid={invalid || undefined}
       onClick={onSelect}
       className={`h-6 w-6 rounded-full shadow-dot-ring ${color ? '' : 'border border-dashed border-tp-muted white-area bg-white'}`}
       style={{

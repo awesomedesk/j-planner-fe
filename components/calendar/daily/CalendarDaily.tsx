@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 
-import type { Id, Schedule, Todo } from '@/types/api';
+import type { Id, LocalDate, Schedule, Todo } from '@/types/api';
 import type { MobileDayTabKey, SidebarItemType } from '@/types/calendar';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { buildMobileDayTabs } from '@components/sidebar/sidebarItems';
@@ -11,7 +11,7 @@ import { useLeaveGuard } from '@components/dialog/LeaveGuard';
 import { selectMobileDayTab, selectViewDate, setMobileDayTab } from '@store/slices/calendarSlice';
 import { selectCategoriesById } from '@store/slices/categorySlice';
 import { refreshSchedules } from '@store/slices/scheduleSlice';
-import { refreshTodos, selectScheduledTodoStatus } from '@store/slices/todoSlice';
+import { refreshTodos } from '@store/slices/todoSlice';
 
 import { formatDayTitle, fromLocalDate, toLocalDate } from '@utils/date/dateUtils';
 import { useNow } from '@utils/hooks/useNow';
@@ -29,6 +29,7 @@ import TimetableTodoBlock from '../common/TimetableTodoBlock';
 import DayListPanel from './DayListPanel';
 import { useRevealDraft, useTimetableQuickAdd, type TimetableSlot } from '../hooks/useQuickAddSlot';
 import { useDayListOpen } from '../hooks/useDayListOpen';
+import { useDayItemsStatus } from '../hooks/useDayItemsStatus';
 import { useDdayMarks } from '../hooks/useDdayMarks';
 import { useScheduleRange } from '../hooks/useScheduleRange';
 import { useTimetableTodos } from '../hooks/useTimetableTodos';
@@ -52,6 +53,8 @@ interface CalendarDailyProps {
   onOpenTodo?: (todo: Todo) => void;
   /** 빈 시간을 누름 → 빠른 추가 (US-10) */
   onAddAt?: (slot: TimetableSlot) => void;
+  /** PC 오른쪽 목록이 비었을 때 [일정 추가] → 그 날짜로 일정 추가 창 (#543) */
+  onAddSchedule?: (date: LocalDate) => void;
   /** 종일 줄 맨 위 D-Day 칩을 누름 → 그 D-Day 수정 창 (US-23) */
   onOpenDday?: (ddayId: Id) => void;
   /** 빠른 추가 중 임시 블록 (D-017) */
@@ -87,7 +90,7 @@ const SIZE = {
  * - 빈 시간을 누르면 빠른 추가 + 점선 임시 블록 (US-10, D-017)
  * - 시간 지정 Todo 블록(US-15)은 일정과 같이 칸을 나눈다. 시간 없는 Todo 안내(US-18)는 timetableNotice로 받는다. D-Day(US-23)는 종일 줄 맨 위 칩
  */
-export default function CalendarDaily({ variant, onOpenSchedule, onOpenTodo = NO_OP, onAddAt, onOpenDday, draft, onDraftChange, coverBottom = 0, tabContent, timetableNotice }: CalendarDailyProps) {
+export default function CalendarDaily({ variant, onOpenSchedule, onOpenTodo = NO_OP, onAddAt, onAddSchedule, onOpenDday, draft, onDraftChange, coverBottom = 0, tabContent, timetableNotice }: CalendarDailyProps) {
   const dispatch = useAppDispatch();
   /** 탭을 바꾸기 전에 쓰던 일기 확인 (06 일기 작성 취소) */
   const { guard } = useLeaveGuard();
@@ -109,9 +112,9 @@ export default function CalendarDaily({ variant, onOpenSchedule, onOpenTodo = NO
   const days = useMemo(() => [day], [day]);
   const range = useMemo(() => ({ from: viewDate, to: viewDate }), [viewDate]);
 
-  const { schedules, isLoaded, isFailed: schedulesFailed, loadedSchedules } = useScheduleRange(range);
+  const { schedules, isLoaded, loadedSchedules } = useScheduleRange(range);
   const todos = useTimetableTodos(range);
-  const todoStatus = useAppSelector(selectScheduledTodoStatus);
+  const dayItems = useDayItemsStatus(range);
 
   // PC 오른쪽 날짜별 목록 (D-131·132·135): 시간표가 받은 일정·Todo 그대로, 접기 상태는 저장하지 않음
   const rowRef = useRef<HTMLDivElement>(null);
@@ -293,8 +296,10 @@ export default function CalendarDaily({ variant, onOpenSchedule, onOpenTodo = NO
           ref={collapseRef}
           date={viewDate}
           items={dayListItems}
-          isLoaded={isLoaded}
-          isFailed={schedulesFailed || todoStatus === 'failed'}
+          isLoaded={dayItems.isKnown}
+          isFailed={dayItems.isFailed}
+          isFiltered={dayItems.isFiltered}
+          onAddSchedule={onAddSchedule}
           onRetry={retryDayList}
           onCollapse={() => {
             focusAfterToggle.current = 'expand';

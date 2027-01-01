@@ -10,6 +10,7 @@ import { isApiError, scheduleApi } from '@utils/api';
 import { useUnsavedWarning } from '@utils/hooks/useUnsavedWarning';
 import {
   API_FIELD_TO_FORM_FIELD,
+  clearFixedErrors,
   createEmptyFormValues,
   isFormChanged,
   scheduleToFormValues,
@@ -61,6 +62,8 @@ export const useScheduleForm = ({ target, onSaved, onDeleted }: UseScheduleFormO
   const [errors, setErrors] = useState<ScheduleFormErrors>({});
   /** 칸에 속하지 않는 오류 (네트워크, 404 등) */
   const [formError, setFormError] = useState<string | null>(null);
+  /** 입력이 잘못돼 저장하지 못한 횟수 → 첫 오류 칸으로 (#543) */
+  const [failedCount, setFailedCount] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleteConfirming, setIsDeleteConfirming] = useState(false);
 
@@ -71,14 +74,15 @@ export const useScheduleForm = ({ target, onSaved, onDeleted }: UseScheduleFormO
   // 2. Handlers
   const setField = useCallback(<K extends ScheduleFormField>(field: K, value: ScheduleFormValues[K]) => {
     setValues((prev) => ({ ...prev, [field]: value }));
-    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+    setErrors((prev) => clearFixedErrors(prev, field));
   }, []);
 
   /** 시작 날짜·시간을 바꾸면 종료도 같은 길이만큼 옮긴다 */
   const setStart = useCallback((startDate: LocalDate, startTime: string) => {
     setValues((prev) => ({ ...prev, startDate, startTime, ...shiftEndWithStart(prev, startDate, startTime) }));
-    setErrors((prev) => ({ ...prev, startDate: undefined, startTime: undefined, endDate: undefined, endTime: undefined }));
-  }, []);
+    // 비어 있는 날짜의 오류는 그 칸을 고를 때까지 남긴다
+    setErrors((prev) => ({ ...prev, startDate: startDate ? undefined : prev.startDate, startTime: undefined, endDate: values.endDate ? undefined : prev.endDate, endTime: undefined }));
+  }, [values.endDate]);
 
   /** 시작·종료를 한 번에 (빠른 추가 임시 블록을 끌어서 바꿀 때, D-053) */
   const setTimes = useCallback((times: Pick<ScheduleFormValues, 'startDate' | 'startTime' | 'endDate' | 'endTime'>) => {
@@ -90,6 +94,7 @@ export const useScheduleForm = ({ target, onSaved, onDeleted }: UseScheduleFormO
     const next = toFormErrors(error, API_FIELD_TO_FORM_FIELD);
     setErrors(next.errors);
     setFormError(next.formError);
+    if (Object.keys(next.errors).length > 0) setFailedCount((count) => count + 1);
   }, []);
 
   const handleSubmit = useCallback(async () => {
@@ -97,7 +102,10 @@ export const useScheduleForm = ({ target, onSaved, onDeleted }: UseScheduleFormO
     const validationErrors = validateScheduleForm(values);
     setErrors(validationErrors);
     setFormError(null);
-    if (Object.values(validationErrors).some(Boolean)) return;
+    if (Object.values(validationErrors).some(Boolean)) {
+      setFailedCount((count) => count + 1);
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -145,6 +153,7 @@ export const useScheduleForm = ({ target, onSaved, onDeleted }: UseScheduleFormO
       values,
       errors,
       formError,
+      failedCount,
       isEdit,
       isDirty,
       isSubmitting,
@@ -156,6 +165,6 @@ export const useScheduleForm = ({ target, onSaved, onDeleted }: UseScheduleFormO
       handleDelete,
       cancelDeleteConfirm,
     }),
-    [values, errors, formError, isEdit, isDirty, isSubmitting, isDeleteConfirming, setField, setStart, setTimes, handleSubmit, handleDelete, cancelDeleteConfirm]
+    [values, errors, formError, failedCount, isEdit, isDirty, isSubmitting, isDeleteConfirming, setField, setStart, setTimes, handleSubmit, handleDelete, cancelDeleteConfirm]
   );
 };

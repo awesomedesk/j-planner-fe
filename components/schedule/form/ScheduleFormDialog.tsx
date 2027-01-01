@@ -7,6 +7,7 @@ import ThemeButton from '@components/button/ThemeButton';
 import DialogFrame, { useDialogRequestClose } from '@components/dialog/DialogFrame';
 import CategorySelect from '@components/form/CategorySelect';
 import { ColorPicker, Field, FieldError, LaterFeature } from '@components/form/FormParts';
+import { errorProps, useFirstErrorFocus } from '@components/form/useFirstErrorFocus';
 import { INPUT_CLASS } from '@components/form/formStyles';
 import Switch from '@components/form/Switch';
 import TimeSelect from '@components/form/TimeSelect';
@@ -31,6 +32,7 @@ export interface ScheduleFormDialogProps {
  * - 600px 이상: 화면 가운데 창 (OV-01, D-017)
  * - 600px 미만: 전체 화면, 위에 ‹ 뒤로 / 제목 / 저장 (MO-08)
  * - 바꾼 것이 있으면 닫기 전에 "작성을 취소할까요?" (D-037)
+ * - 저장을 눌렀는데 입력이 잘못됐으면 맨 위 오류 칸으로 (US-44, #543)
  * - 반복·이동시간은 첫 배포 이후라 자리만 표시 (D-008, D-021)
  */
 export default function ScheduleFormDialog({ target, categories, onClose, onSaved, onDeleted }: ScheduleFormDialogProps) {
@@ -38,6 +40,9 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
   const { values, errors } = form;
   const formId = useId();
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const formRef = useFirstErrorFocus(form.failedCount);
+  const startError = errors.startDate ?? errors.startTime;
+  const endError = errors.endDate ?? errors.endTime;
 
   // 첫 초점은 제목 칸. 연 자리를 기억했다가 돌려주는 것은 DialogFrame이 맡는다 (D-135 #462, #509)
   useEffect(() => {
@@ -57,6 +62,7 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
       footer={<ScheduleFormFooter formId={formId} form={form} />}
     >
       <form
+        ref={formRef}
         id={formId}
         noValidate
         className="flex flex-col gap-4"
@@ -73,8 +79,7 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
             value={values.title}
             maxLength={TITLE_MAX_LENGTH}
             onChange={(e) => form.setField('title', e.target.value)}
-            aria-invalid={Boolean(errors.title)}
-            aria-describedby={errors.title ? 'schedule-title-error' : undefined}
+            {...errorProps('schedule-title-error', errors.title)}
             className={INPUT_CLASS}
           />
         </Field>
@@ -88,7 +93,8 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
               aria-label="시작 날짜"
               value={values.startDate}
               onChange={(e) => form.setStart(e.target.value, values.startTime)}
-              aria-invalid={Boolean(errors.startDate)}
+              // 종일이면 시간 칸이 없어 시간 오류도 날짜 칸에 잇는다
+              {...errorProps('schedule-start-error', values.allDay ? startError : errors.startDate)}
               className={INPUT_CLASS}
             />
             {!values.allDay && (
@@ -97,9 +103,10 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
                 value={values.startTime}
                 onChange={(time) => form.setStart(values.startDate, time)}
                 invalid={Boolean(errors.startTime)}
+                errorId="schedule-start-error"
               />
             )}
-            <FieldError message={errors.startDate ?? errors.startTime} />
+            <FieldError id="schedule-start-error" message={startError} />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <span className="text-[13px] font-semibold">종료</span>
@@ -109,13 +116,13 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
               value={values.endDate}
               min={values.startDate}
               onChange={(e) => form.setField('endDate', e.target.value)}
-              aria-invalid={Boolean(errors.endDate)}
+              {...errorProps('schedule-end-error', values.allDay ? endError : errors.endDate)}
               className={INPUT_CLASS}
             />
             {!values.allDay && (
-              <TimeSelect label="종료 시간" value={values.endTime} onChange={(time) => form.setField('endTime', time)} invalid={Boolean(errors.endTime)} />
+              <TimeSelect label="종료 시간" value={values.endTime} onChange={(time) => form.setField('endTime', time)} invalid={Boolean(errors.endTime)} errorId="schedule-end-error" />
             )}
-            <FieldError message={errors.endDate ?? errors.endTime} />
+            <FieldError id="schedule-end-error" message={endError} />
           </div>
         </div>
 
@@ -130,6 +137,8 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
             categories={categories}
             value={values.categoryId}
             onChange={(categoryId) => form.setField('categoryId', categoryId)}
+            error={errors.categoryId}
+            errorId="schedule-category-error"
           />
         </Field>
 
@@ -141,6 +150,7 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
             type="text"
             value={values.locationName}
             onChange={(e) => form.setField('locationName', e.target.value)}
+            {...errorProps('schedule-location-error', errors.locationName)}
             className={INPUT_CLASS}
           />
         </Field>
@@ -154,8 +164,7 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
             value={values.url}
             maxLength={URL_MAX_LENGTH}
             onChange={(e) => form.setField('url', e.target.value)}
-            aria-invalid={Boolean(errors.url)}
-            aria-describedby={errors.url ? 'schedule-url-error' : undefined}
+            {...errorProps('schedule-url-error', errors.url)}
             className={INPUT_CLASS}
           />
         </Field>
@@ -165,6 +174,7 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
             id="schedule-description"
             value={values.description}
             onChange={(e) => form.setField('description', e.target.value)}
+            {...errorProps('schedule-description-error', errors.description)}
             rows={3}
             className={`${INPUT_CLASS} resize-none`}
           />
