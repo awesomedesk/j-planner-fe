@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import type { Todo } from '@/types/api';
 import { toFormErrors } from '@components/form/serverErrors';
@@ -31,6 +31,8 @@ export const useQuickAddTodo = ({ values, onSaved }: UseQuickAddTodoOptions) => 
   /** 입력이 잘못돼 저장하지 못한 횟수 → 첫 오류 칸으로 (#543) */
   const [failedCount, setFailedCount] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  /** 보내는 중. 상태는 다음에 그릴 때 바뀌므로, 그 전에 또 눌러도 한 번만 보내게 바로 막는다 (D-167) */
+  const sendingRef = useRef(false);
 
   const fail = (next: TodoFormErrors) => {
     setErrors(next);
@@ -38,11 +40,12 @@ export const useQuickAddTodo = ({ values, onSaved }: UseQuickAddTodoOptions) => 
   };
 
   const submit = async () => {
-    if (isSubmitting) return;
+    if (sendingRef.current) return;
     const invalid = validateTodoForm(values);
     setFormError(null);
     fail(invalid);
     if (Object.values(invalid).some(Boolean)) return;
+    sendingRef.current = true;
     setIsSubmitting(true);
     try {
       onSaved(await todoApi.create(toTodoCreateRequest(values)));
@@ -51,6 +54,7 @@ export const useQuickAddTodo = ({ values, onSaved }: UseQuickAddTodoOptions) => 
       fail(next.errors);
       setFormError(next.formError);
     } finally {
+      sendingRef.current = false;
       setIsSubmitting(false);
     }
   };

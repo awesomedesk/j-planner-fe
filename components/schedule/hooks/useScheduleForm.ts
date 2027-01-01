@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { Id, LocalDate, Schedule } from '@/types/api';
 
@@ -65,6 +65,8 @@ export const useScheduleForm = ({ target, onSaved, onDeleted }: UseScheduleFormO
   /** 입력이 잘못돼 저장하지 못한 횟수 → 첫 오류 칸으로 (#543) */
   const [failedCount, setFailedCount] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  /** 보내는 중. 상태는 다음에 그릴 때 바뀌므로, 그 전에 또 눌러도 한 번만 보내게 바로 막는다 (D-167) */
+  const sendingRef = useRef(false);
   const [isDeleteConfirming, setIsDeleteConfirming] = useState(false);
 
   const isEdit = target.mode === 'edit';
@@ -98,7 +100,7 @@ export const useScheduleForm = ({ target, onSaved, onDeleted }: UseScheduleFormO
   }, []);
 
   const handleSubmit = useCallback(async () => {
-    if (isSubmitting) return;
+    if (isSubmitting || sendingRef.current) return;
     const validationErrors = validateScheduleForm(values);
     setErrors(validationErrors);
     setFormError(null);
@@ -107,6 +109,7 @@ export const useScheduleForm = ({ target, onSaved, onDeleted }: UseScheduleFormO
       return;
     }
 
+    sendingRef.current = true;
     setIsSubmitting(true);
     try {
       if (target.mode === 'edit') {
@@ -121,6 +124,7 @@ export const useScheduleForm = ({ target, onSaved, onDeleted }: UseScheduleFormO
     } catch (error) {
       applyServerError(error);
     } finally {
+      sendingRef.current = false;
       setIsSubmitting(false);
     }
   }, [applyServerError, isSubmitting, onSaved, target, values]);
