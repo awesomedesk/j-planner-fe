@@ -85,6 +85,14 @@ describe('일기를 저장하기 직전에 다시 읽어 비교 (US-24, D-166)',
     expect(count('PUT')).toBe(0);
   });
 
+  it('읽은 뒤 보내기 직전에 알려 주고, 그만두라고 하면 보내지 않는다', async () => {
+    const { count } = server(OPENED);
+    const beforeWrite = () => false;
+    expect(await saveDiaryChecked(DATE, { mine: MINE, base: OPENED, beforeWrite })).toEqual({ type: 'cancelled' });
+    expect(await deleteDiaryChecked(DATE, { mine: MINE, base: OPENED, beforeWrite })).toEqual({ type: 'cancelled' });
+    expect([count('PUT'), count('DELETE')]).toEqual([0, 0]);
+  });
+
   it('저장 요청의 실패는 그대로 알린다', async () => {
     server(OPENED, { [`PUT ${PATH}`]: () => problem(413, 'PAYLOAD_TOO_LARGE', 'too large') });
     await expect(saveDiaryChecked(DATE, { mine: MINE, base: OPENED })).rejects.toMatchObject({ status: 413 });

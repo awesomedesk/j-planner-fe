@@ -26,6 +26,8 @@ interface SectionServerOptions {
   shouldPatchFail?: () => boolean;
   /** true를 돌려주면 DELETE가 500 */
   shouldDeleteFail?: () => boolean;
+  /** true를 돌려주면 메모 하나 읽기가 500 */
+  shouldReadFail?: () => boolean;
 }
 
 /** 밖에서 풀어 주는 Promise */
@@ -37,12 +39,17 @@ const deferred = () => {
 
 const mountSection = (
   initialMemos: Memo[] = MEMOS,
-  { patchGates = [], shouldPatchFail = () => false, shouldDeleteFail = () => false }: SectionServerOptions = {}
+  { patchGates = [], shouldPatchFail = () => false, shouldDeleteFail = () => false, shouldReadFail = () => false }: SectionServerOptions = {}
 ) => {
   let serverMemos: Memo[] = [...initialMemos];
   const idOf = (path: string) => Number(path.split('/').pop());
   const api = mockApi({
     'GET /memos': () => json(200, serverMemos),
+    'GET /memos/:id': (req) => {
+      if (shouldReadFail()) return problem(500, 'INTERNAL_ERROR', '서버 오류');
+      const found = serverMemos.find((m) => m.id === idOf(req.path));
+      return found ? json(200, found) : problem(404, 'NOT_FOUND', '찾을 수 없어요.');
+    },
     'PATCH /memos/:id': async (req) => {
       const gate = patchGates.shift();
       if (gate) await gate;
@@ -64,7 +71,11 @@ const mountSection = (
     },
   });
   const view = renderWithStore(<MemoSection />);
-  return { api, ...view };
+  /** 다른 곳에서 고침(null = 지움) */
+  const changeElsewhere = (id: number, change: Partial<Memo> | null) => {
+    serverMemos = serverMemos.flatMap((m) => (m.id !== id ? [m] : change ? [{ ...m, ...change, updatedAt: NOW }] : []));
+  };
+  return { api, changeElsewhere, ...view };
 };
 
 const sectionList = () => screen.getByRole('list', { name: '사이드바 메모' });
@@ -376,6 +387,94 @@ describe('사이드바 펼친 메모 자리 수정 보완 (US-25, D-058)', () =>
     await user.click(items()[2]);
     expect(await screen.findByText('저장 못 했어요')).toBeInTheDocument();
     expect(selectNotices(store.getState())).toHaveLength(0);
+  });
+});
+
+describe('비운 메모를 접을 때 다른 곳에서 바뀌었으면 지우지 않는다 (US-25, D-166 · v1.15, #549)', () => {
+  const KEPT = '다른 곳에서 바뀐 메모라 지우지 않았어요';
+  const box = (name: string) => within(sectionList()).getByRole('textbox', { name });
+  const LATEST = { title: '여행 준비', content: '우산, 지도' };
+
+  /** '여행 준비물'(id 2)을 펼쳐 모두 비운다 */
+  const emptyTravel = async (options?: SectionServerOptions) => {
+    const view = mountSection(MEMOS, options);
+    await waitFor(() => expect(items()).toHaveLength(3));
+    await view.user.click(items()[2]);
+    await view.user.clear(box('메모 제목'));
+    await view.user.clear(box('메모 내용'));
+    return view;
+  };
+
+  it('펼친 채 최신 글을 채우고 알린다. 초점은 접기 버튼, 채운 글은 저장하지 않는다', async () => {
+    const { api, user, changeElsewhere } = await emptyTravel();
+    changeElsewhere(2, LATEST);
+    await user.click(items()[2]);
+    expect(await screen.findByText(KEPT)).toHaveAttribute('role', 'status');
+    expect(box('메모 제목')).toHaveValue(LATEST.title);
+    expect(box('메모 내용')).toHaveValue(LATEST.content);
+    expect(items()[2]).toHaveTextContent(LATEST.title);
+    expect(items()[2]).toHaveAttribute('aria-expanded', 'true');
+    expect(items()[2]).toHaveFocus();
+    await user.click(document.body);
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(api.calls('DELETE /memos/:id')).toHaveLength(0);
+    expect(api.calls('PATCH /memos/:id')).toHaveLength(0);
+    // 접으면 그대로 접히고 안내도 없다
+    await user.click(items()[2]);
+    await waitFor(() => expect(items()[2]).toHaveAttribute('aria-expanded', 'false'));
+    await user.click(items()[2]);
+    expect(screen.queryByText(KEPT)).not.toBeInTheDocument();
+  });
+
+  it('안내는 글을 고치면 지워지고, 고친 글은 최신 글을 기준으로 저장된다', async () => {
+    const { api, user, changeElsewhere } = await emptyTravel();
+    changeElsewhere(2, LATEST);
+    await user.click(items()[2]);
+    await screen.findByText(KEPT);
+    await user.type(box('메모 제목'), '!');
+    expect(screen.queryByText(KEPT)).not.toBeInTheDocument();
+    await user.click(items()[2]);
+    await waitFor(() => expect(api.calls('PATCH /memos/:id').map((call) => call.body)).toEqual([{ title: '여행 준비!' }]));
+  });
+
+  it('다른 메모를 펼치거나 메모 창을 열려던 동작은 진행하지 않는다', async () => {
+    const { user, changeElsewhere } = await emptyTravel();
+    changeElsewhere(2, LATEST);
+    await user.click(items()[0]);
+    await screen.findByText(KEPT);
+    expect(items()[0]).toHaveAttribute('aria-expanded', 'false');
+    expect(items()[2]).toHaveFocus();
+    await user.clear(box('메모 제목'));
+    await user.clear(box('메모 내용'));
+    changeElsewhere(2, { title: '또 바뀜' });
+    await user.click(screen.getByRole('button', { name: '메모 4개 모두 보기' }));
+    await screen.findByText(KEPT);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('이미 지워졌으면 목록에서 뺀다', async () => {
+    const { api, user, changeElsewhere } = await emptyTravel();
+    changeElsewhere(2, null);
+    await user.click(items()[2]);
+    expect(await screen.findByRole('button', { name: '메모 3개 모두 보기' })).toBeInTheDocument();
+    expect(sectionList()).not.toHaveTextContent('여행 준비물');
+    expect(api.calls('DELETE /memos/:id')).toHaveLength(0);
+  });
+
+  it("다시 읽기에 실패하면 지우지 않고 '지우지 못했어요'", async () => {
+    const { api, user } = await emptyTravel({ shouldReadFail: () => true });
+    await user.click(items()[2]);
+    expect(await screen.findByText('지우지 못했어요')).toBeInTheDocument();
+    expect(items()[2]).toHaveAttribute('aria-expanded', 'true');
+    expect(api.calls('DELETE /memos/:id')).toHaveLength(0);
+  });
+
+  it('사이드바를 닫았으면 막지 않고 같은 문장을 화면 아래에 띄운다', async () => {
+    const { api, store, unmount, changeElsewhere } = await emptyTravel();
+    changeElsewhere(2, LATEST);
+    unmount();
+    await waitFor(() => expect(selectNotices(store.getState()).map((n) => [n.message, n.tone])).toEqual([[KEPT, 'info']]));
+    expect(api.calls('DELETE /memos/:id')).toHaveLength(0);
   });
 });
 
