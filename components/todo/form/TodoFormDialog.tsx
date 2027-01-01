@@ -34,11 +34,12 @@ export interface TodoFormDialogProps {
  * - 600px 미만: 전체 화면, 위에 ‹ 뒤로 / 제목 / 저장, 수정이면 본문 맨 아래 'Todo 삭제' (MO-09, D-030)
  * - 종류: 하루 / 기간(시작일~마감일) / 주간 목표(그 주) / 월간 목표(그 달) (D-007)
  * - 시간 지정을 켜면 시간표에 블록 (TODO-10, 시간표 표시는 US-15)
+ * - 수정이면 맨 위에 '완료로 표시 / 완료 취소' — 저장과 따로 바로 반영 (D-151)
  * - 즐겨찾기·완성도는 첫 배포 이후 자리만 (D-008·D-021)
  */
 export default function TodoFormDialog({ target, categories, onClose, onSaved, onDeleted }: TodoFormDialogProps) {
   const weekStart = useAppSelector(selectWeekStartDay);
-  const form = useTodoForm({ target, weekStart, onSaved, onDeleted });
+  const form = useTodoForm({ target, weekStart, onClose, onSaved, onDeleted });
   const { values, errors } = form;
   const formId = useId();
   const titleInputRef = useRef<HTMLInputElement>(null);
@@ -54,7 +55,7 @@ export default function TodoFormDialog({ target, categories, onClose, onSaved, o
       onClose={onClose}
       isDirty={form.isDirty}
       mobileHeaderAction={
-        <button data-save-button type="submit" form={formId} disabled={form.isSubmitting} className="h-11 min-w-11 px-2 text-[15px] font-bold disabled:opacity-60">
+        <button data-save-button type="submit" form={formId} disabled={form.isBusy} className="h-11 min-w-11 px-2 text-[15px] font-bold disabled:opacity-60">
           저장
         </button>
       }
@@ -69,6 +70,23 @@ export default function TodoFormDialog({ target, categories, onClose, onSaved, o
           void form.handleSubmit();
         }}
       >
+        {form.isEdit && (
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              // disabled로 두면 누른 버튼이 초점을 잃는다
+              aria-disabled={form.isBusy}
+              onClick={() => void form.completion.toggle()}
+              className="min-h-11 w-full rounded-[9px] border border-tp-primary px-4 text-sm font-bold text-tp-primary aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            >
+              {form.completion.isCompleted ? '완료 취소' : '완료로 표시'}
+            </button>
+            <p role="status" className="text-[13px] font-semibold text-tp-primary empty:hidden">
+              {form.completion.message}
+            </p>
+          </div>
+        )}
+
         <Field label="제목" htmlFor="todo-title" error={errors.title}>
           <input
             ref={titleInputRef}
@@ -125,7 +143,7 @@ export default function TodoFormDialog({ target, categories, onClose, onSaved, o
         {/* 모바일: 삭제는 본문 맨 아래 'Todo 삭제' (MO-09, D-030) */}
         {form.isEdit && (
           <div className="flex items-center gap-3 fold:hidden">
-            <ThemeButton variant="danger" className="px-0" onClick={() => void form.handleDelete()} disabled={form.isSubmitting}>
+            <ThemeButton variant="danger" className="px-0" onClick={() => void form.handleDelete()} disabled={form.isBusy}>
               {form.isDeleteConfirming ? 'Todo 삭제 확인' : 'Todo 삭제'}
             </ThemeButton>
             {form.isDeleteConfirming && <ThemeButton onClick={form.cancelDeleteConfirm}>취소</ThemeButton>}
@@ -252,7 +270,7 @@ function TodoFormFooter({ formId, form }: { formId: string; form: TodoForm }) {
     <>
       <div className="flex items-center gap-3">
         {form.isEdit && (
-          <ThemeButton variant="danger" className="px-0" onClick={() => void form.handleDelete()} disabled={form.isSubmitting}>
+          <ThemeButton variant="danger" className="px-0" onClick={() => void form.handleDelete()} disabled={form.isBusy}>
             {form.isDeleteConfirming ? '삭제 확인' : '삭제'}
           </ThemeButton>
         )}
@@ -262,7 +280,7 @@ function TodoFormFooter({ formId, form }: { formId: string; form: TodoForm }) {
         <ThemeButton size="md" onClick={requestClose}>
           취소
         </ThemeButton>
-        <ThemeButton data-save-button type="submit" form={formId} size="md" variant="primary" disabled={form.isSubmitting}>
+        <ThemeButton data-save-button type="submit" form={formId} size="md" variant="primary" disabled={form.isBusy}>
           {form.isSubmitting ? '저장 중…' : '저장'}
         </ThemeButton>
       </div>

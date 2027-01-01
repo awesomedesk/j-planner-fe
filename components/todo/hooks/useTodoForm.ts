@@ -1,12 +1,15 @@
 "use client";
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Id, LocalDate, Todo, TodoType } from '@/types/api';
+import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { toFormErrors } from '@components/form/serverErrors';
+import { selectTodoById, setTodoCompleted } from '@store/slices/todoSlice';
 
 import { isApiError, todoApi } from '@utils/api';
 import { DEFAULT_WEEK_START, type WeekStartDay } from '@utils/date/dateUtils';
+import { useLatest } from '@utils/hooks/useLatest';
 import { useUnsavedWarning } from '@utils/hooks/useUnsavedWarning';
 
 import {
@@ -34,6 +37,8 @@ interface UseTodoFormOptions {
   target: TodoFormTarget;
   /** 주간 목표의 주 시작 요일. 설정 연결은 US-26 (그 전에는 기본 일요일) */
   weekStart?: WeekStartDay;
+  /** 완료만 바꾸고 고친 것이 없을 때 창을 닫는다 (D-151) */
+  onClose?: () => void;
   onSaved?: (todo: Todo) => void;
   onDeleted?: (id: Id) => void;
 }
@@ -41,8 +46,9 @@ interface UseTodoFormOptions {
 /**
  * Todo 입력 창(OV-02, MO-09)의 상태·저장·삭제 (US-12)
  * 일정 입력 창(useScheduleForm)과 같은 흐름: FE 검사 → 저장, 서버 오류는 칸별로. 수정은 바뀐 필드만 PATCH
+ * 완료·완료 취소는 저장과 따로 바로 반영한다 (useTodoCompletion, D-151)
  */
-export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onSaved, onDeleted }: UseTodoFormOptions) => {
+export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onClose, onSaved, onDeleted }: UseTodoFormOptions) => {
   const [initialValues] = useState<TodoFormValues>(() =>
     target.mode === 'edit' ? todoToFormValues(target.todo) : createEmptyTodoValues(target.baseDate)
   );
@@ -58,6 +64,10 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onSaved, o
   const isDirty = useMemo(() => isTodoFormChanged(initialValues, values), [initialValues, values]);
   // 브라우저 경고는 사용자가 직접 바꾼 것이 있을 때만
   useUnsavedWarning(isDirty && isTodoFormChanged(openedValues, values));
+
+  const completion = useTodoCompletion({ todo: target.mode === 'edit' ? target.todo : null, isDirty, isBlocked: isSubmitting, onClose });
+  /** 저장·삭제·완료 요청은 한 번에 하나만 (D-151) */
+  const isBusy = isSubmitting || completion.isCompleting;
 
   const setField = useCallback(<K extends TodoFormField>(field: K, value: TodoFormValues[K]) => {
     setValues((prev) => ({ ...prev, [field]: value }));
@@ -84,7 +94,7 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onSaved, o
   );
 
   const handleSubmit = useCallback(async () => {
-    if (isSubmitting) return;
+    if (isBusy) return;
     const validationErrors = validateTodoForm(values);
     setErrors(validationErrors);
     setFormError(null);
@@ -105,11 +115,11 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onSaved, o
     } finally {
       setIsSubmitting(false);
     }
-  }, [isSubmitting, onSaved, target, values]);
+  }, [isBusy, onSaved, target, values]);
 
   /** 삭제는 두 번 눌러 확인 (일정과 같게) */
   const handleDelete = useCallback(async () => {
-    if (target.mode !== 'edit' || isSubmitting) return;
+    if (target.mode !== 'edit' || isBusy) return;
     if (!isDeleteConfirming) {
       setIsDeleteConfirming(true);
       return;
@@ -125,7 +135,7 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onSaved, o
     } finally {
       setIsSubmitting(false);
     }
-  }, [isDeleteConfirming, isSubmitting, onDeleted, target]);
+  }, [isBusy, isDeleteConfirming, onDeleted, target]);
 
   const cancelDeleteConfirm = useCallback(() => setIsDeleteConfirming(false), []);
 
@@ -136,7 +146,9 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onSaved, o
     isEdit,
     isDirty,
     isSubmitting,
+    isBusy,
     isDeleteConfirming,
+    completion,
     setField,
     setType,
     setDate,
@@ -145,5 +157,63 @@ export const useTodoForm = ({ target, weekStart = DEFAULT_WEEK_START, onSaved, o
     cancelDeleteConfirm,
   };
 };
+
+interface UseTodoCompletionOptions {
+  /** 수정할 Todo. 새 Todo면 null */
+  todo: Todo | null;
+  isDirty: boolean;
+  /** 저장·삭제 중 */
+  isBlocked: boolean;
+  onClose?: () => void;
+}
+
+/**
+ * 수정 창의 '완료로 표시 / 완료 취소' (D-151)
+ * - 완료 상태만 바로 저장한다 (목록·시간표도 함께 바뀜). 실패하면 setTodoCompleted가 되돌리고 알린다
+ * - 성공했을 때 고친 것이 없으면 창을 닫고, 있으면 창과 입력을 두고 안내한다. 작성을 취소해도 완료는 남는다
+ */
+function useTodoCompletion({ todo, isDirty, isBlocked, onClose }: UseTodoCompletionOptions) {
+  const dispatch = useAppDispatch();
+  const todoId = todo?.id ?? null;
+  const listed = useAppSelector((state) => (todoId === null ? undefined : selectTodoById(state, todoId)));
+  /** 지금 보이는 목록에 없는 Todo면 이 값으로 */
+  const [fallback, setFallback] = useState(todo?.completed ?? false);
+  const completed = listed?.completed ?? fallback;
+  /** 요청을 보낼 때의 상태. 끝날 때까지 버튼 글자를 바꾸지 않는다 */
+  const [requestedFrom, setRequestedFrom] = useState<boolean | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const isCompleting = requestedFrom !== null;
+  /** 요청하는 사이에 고쳤을 수도, 창을 닫았을 수도 있다 */
+  const latest = useLatest({ isDirty, onClose });
+  const isOpenRef = useRef(false);
+  useEffect(() => {
+    isOpenRef.current = true;
+    return () => {
+      isOpenRef.current = false;
+    };
+  }, []);
+
+  const toggle = async () => {
+    if (todoId === null || isBlocked || isCompleting) return;
+    const next = !completed;
+    setRequestedFrom(completed);
+    setMessage(null);
+    const result = await dispatch(setTodoCompleted({ id: todoId, completed: next }));
+    if (!isOpenRef.current) return;
+    setRequestedFrom(null);
+    if (!setTodoCompleted.fulfilled.match(result)) return;
+    setFallback(next);
+    if (latest.current.isDirty) setMessage(`${next ? '완료했어요.' : '완료를 취소했어요.'} 고친 내용은 아직 저장하지 않았어요.`);
+    else latest.current.onClose?.();
+  };
+
+  return {
+    isCompleted: requestedFrom ?? completed,
+    isCompleting,
+    /** 고친 내용을 되돌려 놓으면 안내도 지운다 */
+    message: isDirty ? message : null,
+    toggle,
+  };
+}
 
 export type TodoForm = ReturnType<typeof useTodoForm>;

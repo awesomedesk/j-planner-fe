@@ -183,6 +183,9 @@ export const moveTodo = createAsyncThunk<void, { id: Id; afterId: Id | null }, {
 );
 
 export const selectDayTodos = (state: { todo: TodoState }) => state.todo.items;
+/** 지금 받아 둔 박스·시간표 목록에서 찾는다. 없으면 undefined */
+export const selectTodoById = (state: { todo: TodoState }, id: Id) =>
+  state.todo.items.find((todo) => todo.id === id) ?? state.todo.scheduled.items.find((todo) => todo.id === id);
 export const selectDayTodoQuery = (state: { todo: TodoState }) => state.todo.query;
 export const selectScheduledTodos = (state: { todo: TodoState }) => state.todo.scheduled.items;
 export const selectScheduledTodoQuery = (state: { todo: TodoState }) => state.todo.scheduled.query;

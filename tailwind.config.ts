@@ -103,6 +103,8 @@ const config: Config = {
   plugins: [
     // 약관·처리방침 문서 안쪽 폭이 680px 미만 (390px · 1440px의 200% 확대) — 표의 행을 카드로 (#494, 공통 규칙 v1.9)
     plugin(({ addVariant }) => addVariant("doc-narrow", "@container (max-width: 679px)")),
+    // 시간표 Todo 블록의 테두리 안이 52×24px 이상 — 24px 완료 영역을 둔다 (#537, D-154, 공통 규칙 v1.12)
+    plugin(({ addVariant }) => addVariant("todo-roomy", "@container (min-width: 52px) and (min-height: 24px)")),
   ],
 };
 export default config;

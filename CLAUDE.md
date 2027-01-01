@@ -158,13 +158,17 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   - `hooks/useQuickAddSlot` (`useTimetableQuickAdd`) — empty-slot click (30-min snap) / PC drag-create → `onAddAt(slot)`, draft handle·body drag
     → `onDraftChange(range)` (`hooks/useTimetableDrag`), mobile scroll so the sheet doesn't hide the draft (US-10, D-053). AppShell state: `layouts/app/useQuickAddState`.
     Quick add starts only from empty time (#527): a press that begins on `[data-block]` (stripe, padding, checkbox, title) never clicks or drags into the column,
-    even when released on empty time; outside click on a block's stripe closes the open quick add. New timetable blocks need `data-block`.
+    even when released on empty time; outside click on a block's stripe closes the open quick add. New timetable blocks need `data-block`. Touch: Chrome may retarget a tap near a block's edge to the next
+    day column, so the hook finds the pressed block from the raw `pointerdown` coordinates and opens that block instead (#537).
   - `common/` — `ScheduleBar` (month), `TimetableBlock`, `DraftBlock` (dashed quick-add block), `AllDayRow` + `AllDayChip`
     (week/day all-day row: spanning bars, 3 lanes + '+n', `layoutAllDayRow`, D-052), `DayListPopover`, `NowLine`, `HourLabels`.
   - Todo blocks (US-15, D-007·019·027): `hooks/useTimetableTodos(range)` → store `todo.scheduled` (`GET /todos?from&to&scheduled=true`,
     category filter), `layoutDayBlocks(schedules, date, hours, todos)` lays out schedules and timed Todos together (a layout has either
     `schedule` or `todo`; Todos repeat every day of their range, past-midnight part shows on the next day), `common/TimetableTodoBlock`
-    (stripe + white + item-color border + checkbox; title → `onOpenTodo` prop from AppShell). After saving a Todo call `refreshTodos()`
+    (stripe + white + item-color border + checkbox; title → `onOpenTodo` prop from AppShell). Completion area (D-152·154, design v1.12, #537): by the
+    block's own inner size, not screen width — `todo-roomy:` (container query, ≥52×24px, `tailwind.config.ts`) gives one `label` 24px × full height, smaller
+    blocks keep the 10/13px checkbox only; everything else in the block opens the edit dialog. The show/hide setting (stage 2, D-155) waits for BE #536.
+    Edit dialog '완료로 표시/완료 취소' (D-151) = `useTodoCompletion` in `useTodoForm`: saved at once, one request at a time (`isBusy`), closes only when not dirty. After saving a Todo call `refreshTodos()`
     (box + timetable); `setTodoCompleted` updates both lists.
   - Mobile day Todo tab agenda (US-17, D-022 · MO-10 ③): `common/DayAgendaList` under the Todo box — schedules + timed Todos of that
     day in time order (`utils/dayAgendaUtils` `dayAgendaItems`), reads what CalendarDaily already fetched (no new request). Slot render

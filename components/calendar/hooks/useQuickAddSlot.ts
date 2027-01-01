@@ -64,17 +64,28 @@ export function useTimetableQuickAdd({ hourHeight, enableDragCreate, onAddAt, dr
   const { startDrag } = useDraftDrag(draft, hourHeight, onDraftChange);
 
   // 블록을 누른 채 빈 시간에서 놓으면 브라우저는 날짜 칸에 click을 보낸다 → 누른 자리가 블록이면 그 click은 버린다 (#527)
-  const pressedOnBlock = useRef(false);
+  // 터치는 브라우저가 가까운 다른 것(옆 날짜 칸)을 누른 것으로 옮기기도 한다 → 대상이 아니라 실제로 닿은 좌표로 찾는다 (#537)
+  const pressed = useRef<{ block: HTMLElement | null; isTouch: boolean }>({ block: null, isTouch: false });
   useEffect(() => {
+    const blockOf = (target: EventTarget | null | undefined) => (target instanceof Element ? target.closest<HTMLElement>('[data-block]') : null);
     const handlePress = (event: PointerEvent) => {
-      pressedOnBlock.current = event.target instanceof Element && event.target.closest('[data-block]') !== null;
+      const isTouch = event.pointerType === 'touch';
+      const touched = isTouch ? document.elementFromPoint?.(event.clientX, event.clientY) : null;
+      pressed.current = { block: blockOf(touched) ?? blockOf(event.target), isTouch };
     };
     window.addEventListener('pointerdown', handlePress, true);
     return () => window.removeEventListener('pointerdown', handlePress, true);
   }, []);
 
   const handleClick = (date: LocalDate) => (event: MouseEvent<HTMLElement>) => {
-    if (create.consumeClick() || pressedOnBlock.current || !onAddAt || (event.target as HTMLElement).closest(INTERACTIVE)) return;
+    if (create.consumeClick() || (event.target as HTMLElement).closest(INTERACTIVE)) return;
+    const { block, isTouch } = pressed.current;
+    if (block) {
+      // 블록에 닿은 터치가 날짜 칸으로 옮겨 왔다 → 닿은 일정·Todo를 연다
+      if (isTouch) block.querySelector('button')?.click();
+      return;
+    }
+    if (!onAddAt) return;
     const column = event.currentTarget.getBoundingClientRect();
     const start = clockToMinutes(slotStartTime(event.clientY - column.top, hourHeight));
     onAddAt({
