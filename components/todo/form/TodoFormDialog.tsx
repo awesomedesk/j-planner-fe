@@ -9,12 +9,13 @@ import DialogFrame, { useDialogRequestClose } from '@components/dialog/DialogFra
 import CategorySelect from '@components/form/CategorySelect';
 import { ColorPicker, Field, FieldError, LaterFeature } from '@components/form/FormParts';
 import { errorProps, useFirstErrorFocus } from '@components/form/useFirstErrorFocus';
-import { INPUT_CLASS, PAIR_COLUMN_CLASS, PAIR_ROW_CLASS } from '@components/form/formStyles';
+import { INPUT_CLASS, PAIR_COLUMN_CLASS, PAIR_ROW_CLASS, timeColumnClass } from '@components/form/formStyles';
 import Switch from '@components/form/Switch';
 import TimeSelect from '@components/form/TimeSelect';
 
 import { selectWeekStartDay } from '@store/slices/settingsSlice';
 import { formatShortDay } from '@utils/date/dateUtils';
+import { useTimetableDisplay } from '@utils/hooks/useTimeFormat';
 
 import { useTodoForm, type TodoForm, type TodoFormTarget } from '../hooks/useTodoForm';
 import { TODO_COLOR_OPTIONS, TODO_TITLE_MAX_LENGTH, TODO_TYPES, TODO_TYPE_LABEL, TODO_TYPE_SHORT_LABEL } from '../utils/todoFormUtils';
@@ -261,8 +262,9 @@ interface TimeInputProps {
 }
 
 function TimeInput({ label, ariaLabel, value, invalid, onChange }: TimeInputProps) {
+  const { timeFormat } = useTimetableDisplay();
   return (
-    <div className="flex min-w-0 flex-1 basis-[8.5rem] flex-col gap-1.5">
+    <div className={timeColumnClass(timeFormat)}>
       <span className="text-[13px] font-semibold" aria-hidden="true">
         {label}
       </span>

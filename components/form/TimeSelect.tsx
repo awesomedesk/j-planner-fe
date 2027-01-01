@@ -23,11 +23,12 @@ const HOURS_12 = [12, ...Array.from({ length: 11 }, (_, i) => i + 1)];
 const MINUTES = Array.from({ length: 60 }, (_, m) => m);
 
 const SELECT_CLASS =
-  'h-10 min-w-0 rounded-lg border border-tp-field-line white-area bg-white px-1.5 text-sm text-ink aria-[invalid=true]:border-danger';
+  'h-10 shrink-0 rounded-lg border border-tp-field-line white-area bg-white text-sm text-ink aria-[invalid=true]:border-danger';
 
 /**
  * TimeSelect - 시간 고르기 (D-040·127, US-26): 브라우저 선택 상자라 키보드·화면 읽기가 안정적이다.
  * 설정의 시간 표시를 따른다 — 24시간 [시 00~23][분 00~59], 12시간 [오전/오후][시 12·1~11][분 00~59].
+ * 숫자가 잘리지 않게 상자를 줄이지 않는다. 12시간은 좁거나 글자가 크면 [오전/오후] 아래로 [시 : 분]이 내려간다 (D-168).
  * 값은 늘 `HH:mm`(24시간)으로 주고받고, 처음 그릴 때 값을 바꾸지 않는다.
  */
 export default function TimeSelect({ label, value, onChange, invalid = false, errorId, className = '' }: TimeSelectProps) {
@@ -36,54 +37,57 @@ export default function TimeSelect({ label, value, onChange, invalid = false, er
   const minute = Number(value.slice(3, 5)) || 0;
   const emit = (h: number, m: number) => onChange(`${pad2(h)}:${pad2(m)}`);
   const isPm = hour >= 12;
+  const selectClass = `${SELECT_CLASS} ${timeFormat === '12H' ? 'px-1' : 'px-1.5'}`;
   const error = { 'aria-invalid': invalid, 'aria-describedby': invalid ? errorId : undefined };
   const hour12 = ((hour + 11) % 12) + 1;
 
   return (
-    <div role="group" aria-label={label} data-time-value={value} className={`flex min-w-0 items-center gap-1 ${className}`}>
+    <div role="group" aria-label={label} data-time-value={value} className={`flex min-w-0 flex-wrap items-center gap-1 ${className}`}>
       {timeFormat === '12H' && (
         <select
           aria-label={`${label} 오전/오후`}
           value={isPm ? 'PM' : 'AM'}
           {...error}
           onChange={(event) => emit((hour % 12) + (event.target.value === 'PM' ? 12 : 0), minute)}
-          className={SELECT_CLASS}
+          className={selectClass}
         >
           <option value="AM">오전</option>
           <option value="PM">오후</option>
         </select>
       )}
-      {timeFormat === '12H' ? (
-        <select
-          aria-label={`${label} 시`}
-          value={String(hour12)}
-          {...error}
-          onChange={(event) => emit((Number(event.target.value) % 12) + (isPm ? 12 : 0), minute)}
-          className={SELECT_CLASS}
-        >
-          {HOURS_12.map((h) => (
-            <option key={h} value={String(h)}>
-              {h}
+      <span className="flex items-center gap-1">
+        {timeFormat === '12H' ? (
+          <select
+            aria-label={`${label} 시`}
+            value={String(hour12)}
+            {...error}
+            onChange={(event) => emit((Number(event.target.value) % 12) + (isPm ? 12 : 0), minute)}
+            className={selectClass}
+          >
+            {HOURS_12.map((h) => (
+              <option key={h} value={String(h)}>
+                {h}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <select aria-label={`${label} 시`} value={String(hour)} {...error} onChange={(event) => emit(Number(event.target.value), minute)} className={selectClass}>
+            {HOURS_24.map((h) => (
+              <option key={h} value={String(h)}>
+                {pad2(h)}
+              </option>
+            ))}
+          </select>
+        )}
+        <span aria-hidden="true">:</span>
+        <select aria-label={`${label} 분`} value={String(minute)} {...error} onChange={(event) => emit(hour, Number(event.target.value))} className={selectClass}>
+          {MINUTES.map((m) => (
+            <option key={m} value={String(m)}>
+              {pad2(m)}
             </option>
           ))}
         </select>
-      ) : (
-        <select aria-label={`${label} 시`} value={String(hour)} {...error} onChange={(event) => emit(Number(event.target.value), minute)} className={SELECT_CLASS}>
-          {HOURS_24.map((h) => (
-            <option key={h} value={String(h)}>
-              {pad2(h)}
-            </option>
-          ))}
-        </select>
-      )}
-      <span aria-hidden="true">:</span>
-      <select aria-label={`${label} 분`} value={String(minute)} {...error} onChange={(event) => emit(hour, Number(event.target.value))} className={SELECT_CLASS}>
-        {MINUTES.map((m) => (
-          <option key={m} value={String(m)}>
-            {pad2(m)}
-          </option>
-        ))}
-      </select>
+      </span>
     </div>
   );
 }

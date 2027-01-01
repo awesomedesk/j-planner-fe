@@ -8,9 +8,10 @@ import DialogFrame, { useDialogRequestClose } from '@components/dialog/DialogFra
 import CategorySelect from '@components/form/CategorySelect';
 import { ColorPicker, Field, FieldError, LaterFeature } from '@components/form/FormParts';
 import { errorProps, useFirstErrorFocus } from '@components/form/useFirstErrorFocus';
-import { INPUT_CLASS, PAIR_COLUMN_CLASS, PAIR_ROW_CLASS } from '@components/form/formStyles';
+import { INPUT_CLASS, PAIR_COLUMN_CLASS, PAIR_ROW_CLASS, timeColumnClass } from '@components/form/formStyles';
 import Switch from '@components/form/Switch';
 import TimeSelect from '@components/form/TimeSelect';
+import { useTimetableDisplay } from '@utils/hooks/useTimeFormat';
 
 import { useScheduleForm, type ScheduleFormTarget } from '../hooks/useScheduleForm';
 import { SCHEDULE_COLOR_OPTIONS, TITLE_MAX_LENGTH, URL_MAX_LENGTH } from '../utils/scheduleFormUtils';
@@ -38,6 +39,8 @@ export interface ScheduleFormDialogProps {
 export default function ScheduleFormDialog({ target, categories, onClose, onSaved, onDeleted }: ScheduleFormDialogProps) {
   const form = useScheduleForm({ target, onSaved, onDeleted });
   const { values, errors } = form;
+  const { timeFormat } = useTimetableDisplay();
+  const columnClass = timeFormat === '12H' ? timeColumnClass(timeFormat) : PAIR_COLUMN_CLASS;
   const formId = useId();
   const titleInputRef = useRef<HTMLInputElement>(null);
   const formRef = useFirstErrorFocus(form.failedCount);
@@ -86,7 +89,7 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
 
         {/* 시작·종료 (종일이면 시간 칸 숨김). 시작을 바꾸면 종료도 따라 움직인다 */}
         <div className={PAIR_ROW_CLASS}>
-          <div className={PAIR_COLUMN_CLASS}>
+          <div className={columnClass}>
             <span className="text-[13px] font-semibold">시작</span>
             <input
               type="date"
@@ -108,7 +111,7 @@ export default function ScheduleFormDialog({ target, categories, onClose, onSave
             )}
             <FieldError id="schedule-start-error" message={startError} />
           </div>
-          <div className={PAIR_COLUMN_CLASS}>
+          <div className={columnClass}>
             <span className="text-[13px] font-semibold">종료</span>
             <input
               type="date"
