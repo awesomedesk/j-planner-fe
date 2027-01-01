@@ -398,6 +398,16 @@ describe('시간표의 Todo 블록 (US-15, D-007 · D-019 · D-027)', () => {
     expect(onOpenTodo).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
   });
 
+  it('완료 영역은 화면 폭이 아니라 블록 안쪽 크기(52×24px 이상)로 나눈다 — 체크칸은 하나 (D-154, #537)', async () => {
+    await setupTodos('mobile');
+    const check = within(column('9월 25일 (금)')).getByRole('checkbox', { name: '기획서 초안 완료' });
+    const area = check.closest('label') as HTMLElement;
+    expect(check.closest('[data-todo-block]')).toHaveClass('[container-type:size]');
+    // 작은 칸에서는 영역이 없고 체크칸만, 여유 있는 칸에서는 폭 24px × 전체 높이 (실제 크기는 Chrome에서 잰다)
+    expect(area).toHaveClass('contents', 'todo-roomy:flex', 'todo-roomy:w-6', 'todo-roomy:h-full');
+    expect(check).toHaveClass('h-[10px]', 'todo-roomy:h-[14px]');
+  });
+
   it('모바일 7칸에서도 체크박스가 있다', async () => {
     await setupTodos('mobile');
     expect(within(column('9월 25일 (금)')).getByRole('checkbox', { name: '기획서 초안 완료' })).toBeInTheDocument();

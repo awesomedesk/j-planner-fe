@@ -8,6 +8,7 @@ import { renderWithStore } from '@/test/render';
 import { setTime, timeValue } from '@/test/time';
 
 import { applySettings } from '@store/slices/settingsSlice';
+import { fetchDayTodos } from '@store/slices/todoSlice';
 import { makeStore } from '@store/store';
 
 import TodoFormDialog from './TodoFormDialog';
@@ -226,6 +227,152 @@ describe('시간 미지정 Todo에 시간 정하기 (US-18 Q4)', () => {
     const { user, onClose } = openWithTime();
     await user.keyboard('{Escape}');
     expect(screen.getByText('작성을 취소할까요?')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('수정 창의 완료로 표시·완료 취소 (US-15, D-151, #537)', () => {
+  const completeButton = () => screen.getByRole('button', { name: /^완료(로 표시| 취소)$/ });
+  const patched = (todo: Todo) => ({ 'PATCH /todos/:id': (req: { body?: unknown }) => json(200, { ...todo, ...(req.body as object) }) });
+  const openTodo = (todo: Todo, routes: Parameters<typeof mockApi>[0] = patched(todo), withTime = false) => {
+    const api = mockApi(routes);
+    const handlers = { onSaved: vi.fn(), onDeleted: vi.fn(), onClose: vi.fn() };
+    const view = renderWithStore(<TodoFormDialog target={{ mode: 'edit', todo, withTime }} categories={CATEGORIES} {...handlers} />);
+    return { api, ...handlers, ...view };
+  };
+  const bodies = (api: ReturnType<typeof mockApi>) => api.calls('PATCH /todos/:id').map((call) => call.body);
+  /** 응답을 직접 끝낼 때까지 기다리는 요청 */
+  const held = () => {
+    type Reply = ReturnType<typeof json>;
+    let release: (response: Reply) => void = () => undefined;
+    const reply = new Promise<Reply>((resolve) => (release = resolve));
+    return { reply, release };
+  };
+  const titleBox = () => screen.getByRole('textbox', { name: '제목' });
+
+  it('새 Todo 창에는 없고, 시간 없는 Todo의 수정 창에도 있다', () => {
+    const { unmount } = openCreate();
+    expect(screen.queryByRole('button', { name: /^완료/ })).not.toBeInTheDocument();
+    unmount();
+    openTodo({ ...TODO, time: null });
+    expect(completeButton()).toHaveAccessibleName('완료로 표시');
+  });
+
+  it('고친 것이 없으면 완료만 저장하고 창을 닫는다', async () => {
+    const { api, user, onClose, onSaved } = openTodo(TODO);
+    await user.click(completeButton());
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(bodies(api)).toEqual([{ completed: true }]);
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('완료한 Todo는 완료 취소', async () => {
+    const { api, user, onClose } = openTodo({ ...TODO, completed: true });
+    expect(completeButton()).toHaveAccessibleName('완료 취소');
+    await user.click(completeButton());
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(bodies(api)).toEqual([{ completed: false }]);
+  });
+
+  it('고치던 중이면 창·입력을 두고 안내하며 버튼이 바뀐다. 저장하면 고친 칸만 보낸다', async () => {
+    const { api, user, onClose, onSaved } = openTodo(TODO);
+    await user.type(titleBox(), ' 2차');
+    await user.click(completeButton());
+    expect(await screen.findByText('완료했어요. 고친 내용은 아직 저장하지 않았어요.')).toHaveAttribute('role', 'status');
+    expect(completeButton()).toHaveAccessibleName('완료 취소');
+    expect(completeButton()).toHaveFocus();
+    expect(titleBox()).toHaveValue('기획서 초안 2차');
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.click(completeButton());
+    expect(await screen.findByText('완료를 취소했어요. 고친 내용은 아직 저장하지 않았어요.')).toBeInTheDocument();
+    await user.click(completeButton());
+    await screen.findByText('완료했어요. 고친 내용은 아직 저장하지 않았어요.');
+    await user.click(saveButton());
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(bodies(api)).toEqual([{ completed: true }, { completed: false }, { completed: true }, { title: '기획서 초안 2차' }]);
+  });
+
+  it('고치던 중 완료한 뒤 작성 취소: 고친 내용만 버리고 완료를 되돌리는 요청은 없다', async () => {
+    const { api, user, onClose } = openTodo(TODO);
+    await user.type(titleBox(), '!');
+    await user.click(completeButton());
+    await screen.findByText(/^완료했어요/);
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: '작성 취소' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(bodies(api)).toEqual([{ completed: true }]);
+  });
+
+  it("'시간 지정'이 켜진 채 연 창은 저장 전 변경이 있으므로 남는다 (D-037)", async () => {
+    const { user, onClose } = openTodo({ ...TODO, time: null }, undefined, true);
+    await user.click(completeButton());
+    expect(await screen.findByText('완료했어요. 고친 내용은 아직 저장하지 않았어요.')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('요청 중에 고치기 시작해도 창을 닫지 않는다', async () => {
+    const { reply, release } = held();
+    const { user, onClose } = openTodo(TODO, { 'PATCH /todos/:id': () => reply });
+    await user.click(completeButton());
+    await user.type(titleBox(), '!');
+    release(json(200, { ...TODO, completed: true }));
+    expect(await screen.findByText(/^완료했어요/)).toBeInTheDocument();
+    expect(titleBox()).toHaveValue('기획서 초안!');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('완료 요청 중에는 저장·삭제·완료를 더 보내지 않는다', async () => {
+    const { reply, release } = held();
+    const { api, user, onClose } = openTodo(TODO, { 'PATCH /todos/:id': () => reply, 'DELETE /todos/:id': () => json(204) });
+    await user.click(completeButton());
+    expect(completeButton()).toHaveAttribute('aria-disabled', 'true');
+    expect(completeButton()).toHaveAccessibleName('완료로 표시');
+    await user.click(completeButton());
+    await user.click(saveButton());
+    await user.type(titleBox(), '{Enter}');
+    expect(screen.getByRole('button', { name: '삭제' })).toBeDisabled();
+    expect(api.calls('PATCH /todos/:id')).toHaveLength(1);
+    release(json(200, { ...TODO, completed: true }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('저장 중에는 완료를 보내지 않는다', async () => {
+    const { reply, release } = held();
+    const { api, user, onSaved } = openTodo(TODO, { 'PATCH /todos/:id': () => reply });
+    await user.type(titleBox(), '!');
+    await user.click(saveButton());
+    await user.click(completeButton());
+    expect(bodies(api)).toEqual([{ title: '기획서 초안!' }]);
+    release(json(200, TODO));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  });
+
+  it('실패하면 상태를 되돌리고 창과 입력을 둔 채 알린다', async () => {
+    const { user, store, onClose } = openTodo(TODO, {
+      'GET /todos': () => json(200, [TODO]),
+      'PATCH /todos/:id': () => problem(500, 'INTERNAL_ERROR', '저장하지 못했어요.'),
+    });
+    await store.dispatch(fetchDayTodos({ date: '2026-09-24' }));
+    await user.type(titleBox(), '!');
+    await user.click(completeButton());
+    await waitFor(() => expect(store.getState().notice.items).toHaveLength(1));
+    expect(completeButton()).toHaveAccessibleName('완료로 표시');
+    expect(completeButton()).toHaveAttribute('aria-disabled', 'false');
+    expect(store.getState().todo.items[0].completed).toBe(false);
+    expect(titleBox()).toHaveValue('기획서 초안!');
+    expect(screen.queryByText(/아직 저장하지 않았어요/)).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('요청 중에 창을 닫았으면 나중에 온 성공이 닫기를 다시 부르지 않는다', async () => {
+    const { reply, release } = held();
+    const { user, store, onClose, unmount } = openTodo(TODO, { 'GET /todos': () => json(200, [TODO]), 'PATCH /todos/:id': () => reply });
+    await store.dispatch(fetchDayTodos({ date: '2026-09-24' }));
+    await user.click(completeButton());
+    unmount();
+    release(json(200, { ...TODO, completed: true, title: '응답' }));
+    await waitFor(() => expect(store.getState().todo.items[0].title).toBe('응답'));
     expect(onClose).not.toHaveBeenCalled();
   });
 });
