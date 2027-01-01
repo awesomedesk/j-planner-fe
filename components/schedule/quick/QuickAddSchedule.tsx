@@ -14,7 +14,7 @@ import { errorProps, useFirstErrorFocus } from '@components/form/useFirstErrorFo
 import { INPUT_CLASS } from '@components/form/formStyles';
 import Icon from '@components/icons/LineIcon';
 
-import { formatDayTitle, toLocalDate } from '@utils/date/dateUtils';
+import { formatDayTitle, todayInSeoul } from '@utils/date/dateUtils';
 import { placePopover, type Rect } from '@utils/dom/placement';
 
 import { useScheduleForm } from '../hooks/useScheduleForm';
@@ -123,7 +123,7 @@ export default function QuickAddSchedule({
   /** 열린 날짜 선택 (시작/종료) */
   const [picker, setPicker] = useState<'start' | 'end' | null>(null);
   const { ref: panelRef, style } = usePopoverStyle(variant, anchor);
-  const today = toLocalDate(new Date());
+  const today = todayInSeoul();
   const range: QuickAddRange = { startDate: values.startDate, startTime: values.startTime, endDate: values.endDate, endTime: values.endTime, endDateManual };
   const applyRange = (next: QuickAddRange) => {
     setEndDateManual(next.endDateManual);

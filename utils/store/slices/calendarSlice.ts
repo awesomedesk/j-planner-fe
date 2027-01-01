@@ -3,18 +3,25 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { LocalDate } from '@/types/api';
 import type { CalendarViewMode, CategoryFilter, MobileDayTabKey } from '@/types/calendar';
 
-import { shiftDate, toLocalDate, type DateStepUnit } from '@utils/date/dateUtils';
+import { shiftDate, todayInSeoul, type DateStepUnit } from '@utils/date/dateUtils';
 
 /**
  * 달력 보기 상태 (US-06~09)
  * - viewDate: 보고 있는 날짜(달·주·일의 기준). 날짜 이동은 US-09
  * - selectedDate: 고른 날짜 (사이드바·날짜 시트 기준, 기본 오늘, D-015)
+ * - 켜 둔 화면에서 날이 바뀔 때 (D-165): 화면을 처음 열었거나 '오늘'을 누른 상태(isFollowingToday)면 새 오늘로 옮기고,
+ *   날짜를 직접 골랐거나 기간을 넘겼으면 그대로 둔다
  */
 
 interface CalendarState {
   viewMode: CalendarViewMode;
   viewDate: LocalDate;
   selectedDate: LocalDate;
+  /** 지금 화면 자료가 기준으로 삼은 오늘 (한국 날짜) */
+  knownToday: LocalDate;
+  isFollowingToday: boolean;
+  /** 1 늘면 일정·Todo·D-Day·일기 표시를 지금 보이는 기간으로 한 번씩 다시 받는다 (날이 바뀌었을 때, '오늘'을 눌렀을 때) */
+  dataRevision: number;
   /**
    * 시간표(주간·일간)에서 보던 시간 = 맨 위에 보이는 시각 (00:00부터의 분)
    * 시간표 화면끼리 바꿀 때는 그대로, 월간으로 가거나 월간에서 들어오면 null → 처음 위치 규칙 (D-046)
@@ -42,11 +49,14 @@ const isTimetableless = (mode: CalendarViewMode) => mode === 'MONTH' || mode ===
 
 /** store를 만들 때의 오늘로 시작한다 (테스트에서 시각을 고정할 수 있게 함수로) */
 const initialState = (): CalendarState => {
-  const today = toLocalDate(new Date());
+  const today = todayInSeoul();
   return {
     viewMode: 'MONTH', // 첫 화면 = 월간 (D-009). 설정의 처음 화면은 US-27
     viewDate: today,
     selectedDate: today,
+    knownToday: today,
+    isFollowingToday: true,
+    dataRevision: 0,
     timetableTopMinutes: null,
     timetableScrollReset: 0,
     categoryFilter: null,
@@ -67,6 +77,7 @@ const calendarSlice = createSlice({
     },
     selectDate(state, action: PayloadAction<LocalDate>) {
       state.selectedDate = action.payload;
+      state.isFollowingToday = false;
     },
     /** 날짜를 두 번 눌렀을 때: 그날 일간으로 (D-015) */
     openDayView(state, action: PayloadAction<LocalDate>) {
@@ -75,6 +86,21 @@ const calendarSlice = createSlice({
       state.selectedDate = action.payload;
       state.viewDate = action.payload;
       state.viewMode = 'DAY';
+      state.isFollowingToday = false;
+    },
+    /** 모바일 ≡ 메뉴에서 오늘 일간으로: 날짜를 고른 것이 아니라서 오늘을 따라간다 (D-165) */
+    followToday(state) {
+      state.isFollowingToday = true;
+    },
+    /** 날이 바뀐 것을 알았을 때 (D-165). canMove = 쓰는 중이 아님. 시간표에서 보던 시간은 그대로 */
+    dayChanged(state, action: PayloadAction<{ today: LocalDate; canMove: boolean }>) {
+      const { today, canMove } = action.payload;
+      state.knownToday = today;
+      state.dataRevision += 1;
+      if (!canMove) state.isFollowingToday = false;
+      if (!state.isFollowingToday) return;
+      state.viewDate = today;
+      state.selectedDate = today;
     },
     /**
      * ‹ › · 스와이프: 보기 단위만큼 옮긴다 (월간 한 달, 주간·목록 한 주, 3일은 3일, 일간 하루)
@@ -85,11 +111,15 @@ const calendarSlice = createSlice({
       const { unit, size } = STEP[state.viewMode];
       state.viewDate = shiftDate(state.viewDate, unit, action.payload * size);
       state.selectedDate = shiftDate(state.selectedDate, unit, action.payload * size);
+      state.isFollowingToday = false;
     },
-    /** '오늘': 오늘로 돌아오고, 시간표는 처음 위치 규칙으로 다시 (현재 시각 가운데) */
+    /** '오늘': 오늘로 돌아오고, 시간표는 처음 위치 규칙으로 다시 (현재 시각 가운데). 이미 오늘이어도 자료를 다시 받는다 (D-165) */
     goToday(state, action: PayloadAction<LocalDate>) {
       state.viewDate = action.payload;
       state.selectedDate = action.payload;
+      state.knownToday = action.payload;
+      state.isFollowingToday = true;
+      state.dataRevision += 1;
       state.timetableTopMinutes = null;
       state.timetableScrollReset += 1;
     },
@@ -106,11 +136,15 @@ const calendarSlice = createSlice({
   },
 });
 
-export const { setViewMode, selectDate, openDayView, moveView, goToday, setTimetableTopMinutes, setCategoryFilter, setMobileDayTab } = calendarSlice.actions;
+export const { setViewMode, selectDate, openDayView, moveView, goToday, followToday, dayChanged, setTimetableTopMinutes, setCategoryFilter, setMobileDayTab } = calendarSlice.actions;
 
 export const selectViewMode = (state: { calendar: CalendarState }) => state.calendar.viewMode;
 export const selectViewDate = (state: { calendar: CalendarState }) => state.calendar.viewDate;
 export const selectSelectedDate = (state: { calendar: CalendarState }) => state.calendar.selectedDate;
+
+export const selectKnownToday = (state: { calendar: CalendarState }) => state.calendar.knownToday;
+/** 자료를 다시 받는 신호. 받는 훅의 effect 조건에 넣는다 (D-165) */
+export const selectDataRevision = (state: { calendar: CalendarState }) => state.calendar.dataRevision;
 
 export const selectCategoryFilter = (state: { calendar: CalendarState }) => state.calendar.categoryFilter;
 export const selectMobileDayTab = (state: { calendar: CalendarState }) => state.calendar.mobileDayTab;

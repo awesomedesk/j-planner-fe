@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react';
 
 import type { LocalDate } from '@/types/api';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
-import { selectCategoryFilter } from '@store/slices/calendarSlice';
+import { selectCategoryFilter, selectDataRevision } from '@store/slices/calendarSlice';
 import {
   fetchSchedules,
   isSameScheduleQuery,
@@ -35,13 +35,14 @@ export function useScheduleRange(range: DateRange) {
   const status = useAppSelector(selectScheduleStatus);
   const loadedRange = useAppSelector(selectScheduleRange);
   const categoryFilter = useAppSelector(selectCategoryFilter);
+  const revision = useAppSelector(selectDataRevision);
   const query = useMemo(() => (categoryFilter ? { ...range, categoryId: categoryFilter } : range), [range, categoryFilter]);
 
   useEffect(() => {
     dispatch(fetchSchedules(query))
       .unwrap()
       .catch((message: string) => dispatch(showNotice(message, 'error')));
-  }, [dispatch, query]);
+  }, [dispatch, query, revision]);
 
   const isCurrent = isSameScheduleQuery(loadedRange, query);
   const isLoaded = isCurrent && (status === 'succeeded' || status === 'failed');

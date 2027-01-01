@@ -1,5 +1,5 @@
 import type { LocalDate } from '@/types/api';
-import { daysBetween, nextTopOfHour } from '@utils/date/dateUtils';
+import { daysBetween, minutesInSeoul, nextTopOfHour } from '@utils/date/dateUtils';
 
 import { clockToMinutes } from './timetableUtils';
 
@@ -14,7 +14,7 @@ const DEFAULT_DURATION = 60;
  * - 연 순간의 시각으로 한 번만 정한다 (열린 뒤 자정이 지나도 바꾸지 않음)
  */
 export const monthQuickAddTimes = (now: Date): { startTime: string; durationMinutes: number } => {
-  if (now.getHours() === 23) return { startTime: '23:00', durationMinutes: LATE_NIGHT_DURATION };
+  if (minutesInSeoul(now) >= 23 * 60) return { startTime: '23:00', durationMinutes: LATE_NIGHT_DURATION };
   return { startTime: `${String(nextTopOfHour(now)).padStart(2, '0')}:00`, durationMinutes: DEFAULT_DURATION };
 };
 

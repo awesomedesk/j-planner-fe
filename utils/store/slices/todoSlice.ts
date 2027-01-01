@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import type { PayloadAction } from '@reduxjs/toolkit';
+import type { PayloadAction, ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
 
 import type { Id, LocalDate, Todo } from '@/types/api';
 
@@ -18,6 +18,8 @@ export interface DayTodoQuery {
   date: LocalDate;
   /** 카테고리 필터 (US-11). 없으면 전체, 빈 목록이면 요청 없이 빈 박스 */
   categoryId?: Id[];
+  /** 화면이 부탁한 다시 받기 번호 (calendar.dataRevision). 같은 조회인지 볼 때는 쓰지 않는다 */
+  revision?: number;
 }
 
 /** 시간표(주간·일간) Todo 블록 조회 조건 (US-15, 08-api-design 11절) */
@@ -54,6 +56,13 @@ export const fetchDayTodos = createAsyncThunk<Todo[], DayTodoQuery, { rejectValu
     }
   }
 );
+
+/** 화면에 나타날 때 받기: 같은 박스를 같은 번호로 이미 받는 중이면 또 부르지 않는다 (D-165 종류마다 한 번) */
+export const loadDayTodos = (query: DayTodoQuery) => async (dispatch: ThunkDispatch<{ todo: TodoState }, unknown, UnknownAction>, getState: () => { todo: TodoState }) => {
+  const { query: current, status } = getState().todo;
+  if (status === 'loading' && isSameTodoQuery(current, query) && current?.revision === query.revision) return;
+  await dispatch(fetchDayTodos(query)).unwrap();
+};
 
 /** 시간표 Todo 블록 받기 (US-15). 카테고리를 하나도 안 고르면 요청 없이 빈 목록 (US-11) */
 export const fetchScheduledTodos = createAsyncThunk<Todo[], ScheduledTodoQuery, { rejectValue: string }>(

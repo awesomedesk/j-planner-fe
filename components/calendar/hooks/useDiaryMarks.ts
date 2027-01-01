@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 
 import type { LocalDate } from '@/types/api';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
+import { selectDataRevision } from '@store/slices/calendarSlice';
 import { fetchDiaryMarks, selectDiaryDates } from '@store/slices/diarySlice';
 import { showNotice } from '@store/slices/noticeSlice';
 
@@ -14,12 +15,13 @@ import { showNotice } from '@store/slices/noticeSlice';
 export function useDiaryMarks(range: { from: LocalDate; to: LocalDate }) {
   const dispatch = useAppDispatch();
   const dates = useAppSelector(selectDiaryDates);
+  const revision = useAppSelector(selectDataRevision);
 
   useEffect(() => {
     dispatch(fetchDiaryMarks(range))
       .unwrap()
       .catch((message: string) => dispatch(showNotice(message, 'error')));
-  }, [dispatch, range]);
+  }, [dispatch, range, revision]);
 
   return dates;
 }

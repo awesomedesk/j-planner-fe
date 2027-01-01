@@ -7,7 +7,7 @@ import { useAppSelector } from '@/app/hooks';
 import Icon from '@components/icons/LineIcon';
 import { selectSchedules } from '@store/slices/scheduleSlice';
 import { selectScheduledTodos } from '@store/slices/todoSlice';
-import { toLocalDate } from '@utils/date/dateUtils';
+import { todayInSeoul } from '@utils/date/dateUtils';
 import { useNow } from '@utils/hooks/useNow';
 
 import { dayAgendaItems } from '../utils/dayAgendaUtils';
@@ -26,7 +26,7 @@ interface DayAgendaListProps {
 export default function DayAgendaList({ date, onOpenSchedule }: DayAgendaListProps) {
   const schedules = useAppSelector(selectSchedules);
   const todos = useAppSelector(selectScheduledTodos);
-  const today = toLocalDate(useNow());
+  const today = todayInSeoul(useNow());
   const items = useMemo(() => dayAgendaItems(schedules, todos, date), [schedules, todos, date]);
   const title = date === today ? '오늘 일정' : '이날 일정';
 

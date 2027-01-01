@@ -4,6 +4,7 @@ import { useEffect, useMemo } from 'react';
 
 import type { LocalDate } from '@/types/api';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
+import { selectDataRevision } from '@store/slices/calendarSlice';
 import { fetchDdayMarks, fetchDdays, selectDdayMarks, selectDdayStatus, selectDdays } from '@store/slices/ddaySlice';
 import { showNotice } from '@store/slices/noticeSlice';
 
@@ -19,13 +20,14 @@ export function useDdayMarks(range: { from: LocalDate; to: LocalDate }) {
   const dispatch = useAppDispatch();
   const marks = useAppSelector(selectDdayMarks);
   const ddays = useAppSelector(selectDdays);
+  const revision = useAppSelector(selectDataRevision);
   const listStatus = useAppSelector(selectDdayStatus);
 
   useEffect(() => {
     dispatch(fetchDdayMarks(range))
       .unwrap()
       .catch((message: string) => dispatch(showNotice(message, 'error')));
-  }, [dispatch, range]);
+  }, [dispatch, range, revision]);
 
   useEffect(() => {
     if (listStatus === 'idle') void dispatch(fetchDdays());

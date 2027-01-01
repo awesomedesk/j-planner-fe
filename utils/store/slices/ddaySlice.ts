@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSelector, createSlice } from '@reduxjs/toolkit';
-import type { PayloadAction } from '@reduxjs/toolkit';
+import type { PayloadAction, ThunkDispatch, UnknownAction } from '@reduxjs/toolkit';
 
 import type { Dday, DdayMark, Id, LocalDate } from '@/types/api';
 
@@ -24,20 +24,28 @@ type Status = 'idle' | 'loading' | 'succeeded' | 'failed';
 interface DdayState {
   items: Dday[];
   status: Status;
+  /** 목록을 받는 중이면 그 요청의 다시 받기 번호 (calendar.dataRevision). 번호 없이 받는 중이거나 쉬면 null */
+  loadingRevision: number | null;
   marks: { items: DdayMark[]; range: DdayRange | null; status: Status };
 }
 
 const isSameRange = (a: DdayRange | null, b: DdayRange) => a !== null && a.from === b.from && a.to === b.to;
 
-const initialState: DdayState = { items: [], status: 'idle', marks: { items: [], range: null, status: 'idle' } };
+const initialState: DdayState = { items: [], status: 'idle', loadingRevision: null, marks: { items: [], range: null, status: 'idle' } };
 
-export const fetchDdays = createAsyncThunk<Dday[], void, { rejectValue: string }>('dday/fetchDdays', async (_, { rejectWithValue }) => {
+export const fetchDdays = createAsyncThunk<Dday[], number | void, { rejectValue: string }>('dday/fetchDdays', async (_, { rejectWithValue }) => {
   try {
     return await ddayApi.getList();
   } catch (error) {
     return rejectWithValue(toErrorMessage(error));
   }
 });
+
+/** 목록이 나타날 때 받기: 같은 번호로 이미 받는 중이면 또 부르지 않는다 (D-165 종류마다 한 번) */
+export const loadDdays = (revision: number) => async (dispatch: ThunkDispatch<{ dday: DdayState }, unknown, UnknownAction>, getState: () => { dday: DdayState }) => {
+  if (getState().dday.loadingRevision === revision) return;
+  await dispatch(fetchDdays(revision)).unwrap();
+};
 
 export const fetchDdayMarks = createAsyncThunk<DdayMark[], DdayRange, { rejectValue: string }>(
   'dday/fetchDdayMarks',
@@ -70,14 +78,17 @@ const ddaySlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchDdays.pending, (state) => {
+      .addCase(fetchDdays.pending, (state, action) => {
+        state.loadingRevision = action.meta.arg ?? null;
         if (state.status === 'idle') state.status = 'loading';
       })
       .addCase(fetchDdays.fulfilled, (state, action) => {
         state.status = 'succeeded';
+        state.loadingRevision = null;
         state.items = action.payload;
       })
       .addCase(fetchDdays.rejected, (state) => {
+        state.loadingRevision = null;
         state.status = 'failed';
       })
       .addCase(fetchDdayMarks.pending, (state, action) => {

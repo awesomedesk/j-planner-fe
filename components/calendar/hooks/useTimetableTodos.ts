@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react';
 
 import type { LocalDate } from '@/types/api';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
-import { selectCategoryFilter } from '@store/slices/calendarSlice';
+import { selectCategoryFilter, selectDataRevision } from '@store/slices/calendarSlice';
 import { showNotice } from '@store/slices/noticeSlice';
 import { fetchScheduledTodos, isSameScheduledTodoQuery, selectScheduledTodoQuery, selectScheduledTodos } from '@store/slices/todoSlice';
 
@@ -19,13 +19,14 @@ export function useTimetableTodos(range: { from: LocalDate; to: LocalDate }) {
   const todos = useAppSelector(selectScheduledTodos);
   const loadedQuery = useAppSelector(selectScheduledTodoQuery);
   const categoryFilter = useAppSelector(selectCategoryFilter);
+  const revision = useAppSelector(selectDataRevision);
   const query = useMemo(() => (categoryFilter ? { ...range, categoryId: categoryFilter } : range), [range, categoryFilter]);
 
   useEffect(() => {
     dispatch(fetchScheduledTodos(query))
       .unwrap()
       .catch((message: string) => dispatch(showNotice(message, 'error')));
-  }, [dispatch, query]);
+  }, [dispatch, query, revision]);
 
   return isSameScheduledTodoQuery(loadedQuery, query) ? todos : EMPTY;
 }

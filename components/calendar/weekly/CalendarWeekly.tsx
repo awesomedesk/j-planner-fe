@@ -8,7 +8,7 @@ import { openDayView, selectDate, selectSelectedDate, selectViewDate } from '@st
 import { selectCategoriesById } from '@store/slices/categorySlice';
 
 import { selectShowWeekNumbers, selectWeekStartDay } from '@store/slices/settingsSlice';
-import { formatDayTitle, toLocalDate } from '@utils/date/dateUtils';
+import { formatDayTitle, todayInSeoul } from '@utils/date/dateUtils';
 import { useNow } from '@utils/hooks/useNow';
 import { useTimetableDisplay } from '@utils/hooks/useTimeFormat';
 import { useScrollbarWidth } from '@utils/hooks/useScrollbarWidth';
@@ -90,7 +90,7 @@ export default function CalendarWeekly({ variant, span = 'week', onOpenSchedule,
   const timetableDisplay = useTimetableDisplay();
 
   const now = useNow();
-  const today = toLocalDate(now);
+  const today = todayInSeoul(now);
 
   const isThreeDays = span === 'threeDays';
   const weekStart = useAppSelector(selectWeekStartDay);

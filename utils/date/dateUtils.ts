@@ -49,16 +49,32 @@ export const formatDayTitle = (date: LocalDate) => format(fromLocalDate(date), '
 /** `9/24 (목)` — 좁은 자리용 날짜 (빠른 추가 PC-03) */
 export const formatShortDay = (date: LocalDate) => format(fromLocalDate(date), 'M/d (EEE)', { locale: ko });
 
-/** `14:30` (현재 시각 선) */
+/**
+ * 한국 시각 (D-165): '오늘'과 현재 시각 선, 새 항목의 기본 날짜·시각은 기기 시간대와 상관없이 한국 기준이다.
+ * 한국은 서머타임이 없어 늘 UTC+9. 돌려준 값은 UTC 읽기(getUTC…)로만 쓴다
+ */
+const toSeoul = (now: Date) => new Date(now.getTime() + 9 * 60 * 60_000);
+/** 한국의 오늘 날짜. 달력 날짜 계산용 Date(fromLocalDate)에는 쓰지 않는다 → toLocalDate */
+export const todayInSeoul = (now: Date = new Date()): LocalDate => toSeoul(now).toISOString().slice(0, 10);
+/** 한국 시각 00:00부터의 분 (0~1439) */
+export const minutesInSeoul = (now: Date) => {
+  const seoul = toSeoul(now);
+  return seoul.getUTCHours() * 60 + seoul.getUTCMinutes();
+};
+/** 한국 시각 `14:30` (현재 시각 선) */
+export const formatSeoulClock = (now: Date) => toSeoul(now).toISOString().slice(11, 16);
+
+/** 기기 시각 `14:30` (점검 안내의 끝 시각) */
 export const formatClock = (date: Date) => format(date, 'HH:mm');
 
 /**
- * '지금 이후 가장 가까운 정각' (D-037). 정각이면 그 시각. 14:17 → 15:00
+ * 한국 시각으로 '지금 이후 가장 가까운 정각' (D-037·165). 정각이면 그 시각. 14:17 → 15:00
  * @returns 시(0~24). 24면 다음 날 00:00
  */
 export const nextTopOfHour = (now: Date) => {
-  const isExactHour = now.getMinutes() === 0 && now.getSeconds() === 0 && now.getMilliseconds() === 0;
-  return isExactHour ? now.getHours() : now.getHours() + 1;
+  const isExactHour = now.getTime() % (60 * 60_000) === 0;
+  const hour = toSeoul(now).getUTCHours();
+  return isExactHour ? hour : hour + 1;
 };
 
 /** 시간 표시 형식 (설정 SET-03, 08 §9 timeFormat) */

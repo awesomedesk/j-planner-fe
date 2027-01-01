@@ -6,6 +6,7 @@ import AppDataLoader from '@components/app/AppDataLoader';
 import AppShell from '@components/layouts/app/AppShell';
 import { createDemoBackend, installDemoMode } from '@utils/api/demo/demoBackend';
 import { buildDemoData } from '@utils/api/demo/demoData';
+import { fromLocalDate, todayInSeoul } from '@utils/date/dateUtils';
 import { useLatest } from '@utils/hooks/useLatest';
 
 import DemoBanner from './DemoBanner';
@@ -24,7 +25,7 @@ export default function DemoPage() {
   const openBlocked = useLatest(() => setBlocked(true));
   // 자식이 첫 요청을 보내기 전에 설치돼 있어야 해서 처음 그릴 때 만든다 (같은 값을 두 번 만들어도 무해)
   const [backend] = useState(() => {
-    const created = createDemoBackend(buildDemoData(new Date()), () => openBlocked.current());
+    const created = createDemoBackend(buildDemoData(fromLocalDate(todayInSeoul())), () => openBlocked.current());
     installDemoMode(created);
     return created;
   });

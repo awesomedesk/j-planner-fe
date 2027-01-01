@@ -8,7 +8,7 @@ import { openDayView, selectViewDate } from '@store/slices/calendarSlice';
 import { refreshSchedules } from '@store/slices/scheduleSlice';
 import { selectWeekStartDay } from '@store/slices/settingsSlice';
 import { refreshTodos } from '@store/slices/todoSlice';
-import { formatDayTitle, toLocalDate } from '@utils/date/dateUtils';
+import { formatDayTitle, todayInSeoul } from '@utils/date/dateUtils';
 import { focusMain } from '@utils/dom/returnFocus';
 import { useNow } from '@utils/hooks/useNow';
 
@@ -44,7 +44,7 @@ interface CalendarListProps {
 export default function CalendarList({ onOpenSchedule, onAddSchedule, onOpenDday }: CalendarListProps) {
   const dispatch = useAppDispatch();
   const viewDate = useAppSelector(selectViewDate);
-  const today = toLocalDate(useNow());
+  const today = todayInSeoul(useNow());
 
   const weekStart = useAppSelector(selectWeekStartDay);
   const days = useMemo(() => buildWeekDays(viewDate, weekStart, today), [viewDate, weekStart, today]);

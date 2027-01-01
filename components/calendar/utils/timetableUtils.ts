@@ -3,7 +3,7 @@ import { addDays, format, startOfWeek } from 'date-fns';
 import type { LocalDate, Schedule, Todo } from '@/types/api';
 
 import { lastDateOf, occursOn, startDateOf, type CalendarDay } from './calendarUtils';
-import { fromLocalDate, shiftDate, toLocalDate, weekStartsOn, type WeekStartDay } from '@utils/date/dateUtils';
+import { fromLocalDate, minutesInSeoul, shiftDate, toLocalDate, weekStartsOn, type WeekStartDay } from '@utils/date/dateUtils';
 
 /**
  * 시간표(주간·일간) 계산 (US-07, US-08)
@@ -253,7 +253,7 @@ export const layoutDayBlocks = (
 
 /** 현재 시각 선 위치 (그리는 시작부터의 분). 그리는 시간 밖이면 null */
 export const nowLineMinutes = (now: Date, { startHour, endHour }: TimetableHours) => {
-  const minutes = now.getHours() * 60 + now.getMinutes();
+  const minutes = minutesInSeoul(now);
   if (minutes < startHour * 60 || minutes >= endHour * 60) return null;
   return minutes - startHour * 60;
 };
@@ -272,7 +272,7 @@ export interface ScrollTarget {
 }
 const EARLIEST_MARGIN_MINUTES = 60;
 export const initialScrollTarget = (days: CalendarDay[], schedules: Schedule[], now: Date): ScrollTarget => {
-  const nowTarget: ScrollTarget = { minutes: now.getHours() * 60 + now.getMinutes(), align: 'center' };
+  const nowTarget: ScrollTarget = { minutes: minutesInSeoul(now), align: 'center' };
   if (days.some((day) => day.isToday)) return nowTarget;
   const tops = days.flatMap((day) => layoutDayBlocks(schedules, day.date, DEFAULT_TIMETABLE_HOURS).map((block) => block.top));
   if (!tops.length) return nowTarget;

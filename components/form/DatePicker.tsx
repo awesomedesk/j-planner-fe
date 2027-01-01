@@ -7,7 +7,7 @@ import { useAppSelector } from '@/app/hooks';
 import Icon from '@components/icons/LineIcon';
 import { buildMonthGrid, weekdayTextClass } from '@components/calendar/utils/calendarUtils';
 import { selectWeekStartDay } from '@store/slices/settingsSlice';
-import { formatDayTitle, formatMonthTitle, shiftDate, toLocalDate } from '@utils/date/dateUtils';
+import { formatDayTitle, formatMonthTitle, shiftDate, todayInSeoul } from '@utils/date/dateUtils';
 
 interface DatePickerProps {
   /** 화면 읽기 이름 ('종료 날짜 선택') */
@@ -28,7 +28,7 @@ export default function DatePicker({ label, value, onSelect, onClose }: DatePick
   const [focusDate, setFocusDate] = useState(value);
   const gridRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const today = toLocalDate(new Date());
+  const today = todayInSeoul();
   const weeks = useMemo(() => buildMonthGrid(focusDate, weekStart, today), [focusDate, weekStart, today]);
 
   useEffect(() => {

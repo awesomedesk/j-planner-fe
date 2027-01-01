@@ -13,7 +13,7 @@ import { selectCategoriesById } from '@store/slices/categorySlice';
 import { refreshSchedules } from '@store/slices/scheduleSlice';
 import { refreshTodos } from '@store/slices/todoSlice';
 
-import { formatDayTitle, fromLocalDate, toLocalDate } from '@utils/date/dateUtils';
+import { formatDayTitle, fromLocalDate, todayInSeoul } from '@utils/date/dateUtils';
 import { useNow } from '@utils/hooks/useNow';
 import { useTimetableDisplay } from '@utils/hooks/useTimeFormat';
 import { useScrollbarWidth } from '@utils/hooks/useScrollbarWidth';
@@ -103,7 +103,7 @@ export default function CalendarDaily({ variant, onOpenSchedule, onOpenTodo = NO
   const timetableDisplay = useTimetableDisplay();
 
   const now = useNow();
-  const today = toLocalDate(now);
+  const today = todayInSeoul(now);
 
   const day: CalendarDay = useMemo(() => {
     const date = fromLocalDate(viewDate);

@@ -2,6 +2,8 @@ import { format, parseISO } from 'date-fns';
 
 import type { LocalDateTime, Memo, MemoRequest } from '@/types/api';
 
+import { todayInSeoul } from '@utils/date/dateUtils';
+
 /** 제목 최대 길이 (08-api-design 8절, 넘으면 400) */
 export const MEMO_TITLE_MAX_LENGTH = 255;
 
@@ -109,5 +111,5 @@ export const getMemoPreview = (memo: Memo): string =>
 /** 수정일 'M/D', 올해가 아니면 'YYYY. M/D' */
 export const formatMemoDate = (dateTime: LocalDateTime, now: Date): string => {
   const date = parseISO(dateTime);
-  return date.getFullYear() === now.getFullYear() ? format(date, 'M/d') : format(date, 'yyyy. M/d');
+  return dateTime.slice(0, 4) === todayInSeoul(now).slice(0, 4) ? format(date, 'M/d') : format(date, 'yyyy. M/d');
 };

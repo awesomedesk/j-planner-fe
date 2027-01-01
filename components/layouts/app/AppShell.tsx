@@ -32,6 +32,7 @@ import DiscardConfirm from '@components/dialog/DiscardConfirm';
 import QuickAddSchedule, { QUICK_ADD_SHEET_HEIGHT } from '@components/schedule/quick/QuickAddSchedule';
 import type { ScheduleFormValues } from '@components/schedule/utils/scheduleFormUtils';
 import {
+  followToday,
   goToday,
   moveView,
   openDayView,
@@ -50,9 +51,10 @@ import { refreshSchedules, selectSchedules } from '@store/slices/scheduleSlice';
 import { refreshTodos } from '@store/slices/todoSlice';
 
 import { ddayApi } from '@utils/api';
-import { formatDayTitle, toLocalDate } from '@utils/date/dateUtils';
+import { formatDayTitle, todayInSeoul } from '@utils/date/dateUtils';
 import { useErrorNotice } from '@utils/hooks/useErrorNotice';
 import { BREAKPOINT, useMediaQuery } from '@utils/hooks/useMediaQuery';
+import { refreshNow } from '@utils/hooks/useNow';
 import { useSwipe } from '@utils/hooks/useSwipe';
 
 import type { AddTarget } from './addMenuItems';
@@ -72,6 +74,7 @@ import { CalendarSettingsContext } from '@components/settings/CalendarSettingsCo
 import { saveLastView } from '@utils/storage/lastViewStorage';
 import { saveSettings, selectSidebarItems, selectSidebarOpenSetting, selectWeekStartDay } from '@store/slices/settingsSlice';
 import PaperPlane from './PaperPlane';
+import { useDayChange } from './useDayChange';
 import { useHiddenSaveNotice } from './useHiddenSaveNotice';
 import { usePeriodAnnouncement } from './usePeriodAnnouncement';
 import { useQuickAddState } from './useQuickAddState';
@@ -107,6 +110,7 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
   const isTabletUp = useMediaQuery(`(min-width: ${BREAKPOINT.tablet}px)`, true);
   const isFoldUp = useMediaQuery(`(min-width: ${BREAKPOINT.fold}px)`, true);
 
+  useDayChange();
   const viewMode = useAppSelector(selectViewMode);
   const viewDate = useAppSelector(selectViewDate);
   const selectedDate = useAppSelector(selectSelectedDate);
@@ -292,7 +296,9 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
     guard(() => {
       setSheetDate(null);
       closeQuickAdd();
-      dispatch(goToday(toLocalDate(new Date())));
+      // 오늘 표시도 같은 순간으로 맞춘다 (자정 직후)
+      refreshNow();
+      dispatch(goToday(todayInSeoul()));
     });
   const changeViewMode = (mode: CalendarViewMode) =>
     guard(() => {
@@ -328,7 +334,8 @@ function AppShellContent({ topBanner }: { topBanner?: ReactNode }) {
     guard(() => {
       setSheetDate(null);
       closeQuickAdd();
-      dispatch(openDayView(toLocalDate(new Date())));
+      dispatch(openDayView(todayInSeoul()));
+      dispatch(followToday());
       dispatch(setMobileDayTab(key));
     });
   };

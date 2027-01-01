@@ -9,7 +9,7 @@ import { selectCategoriesById } from '@store/slices/categorySlice';
 
 import { selectShowWeekNumbers, selectWeekStartDay } from '@store/slices/settingsSlice';
 import { useClockText } from '@utils/hooks/useTimeFormat';
-import { formatDayTitle, toLocalDate } from '@utils/date/dateUtils';
+import { formatDayTitle, todayInSeoul } from '@utils/date/dateUtils';
 import { useNow } from '@utils/hooks/useNow';
 
 import Icon from '@components/icons/LineIcon';
@@ -78,12 +78,14 @@ export default function CalendarMonthly({ variant, onOpenSchedule, onTapDate, on
   const viewDate = useAppSelector(selectViewDate);
   const selectedDate = useAppSelector(selectSelectedDate);
 
-  const today = toLocalDate(useNow());
+  const today = todayInSeoul(useNow());
   const weekStart = useAppSelector(selectWeekStartDay);
   /** 주차 열 표시 (D-130). 숨기면 열을 빼서 날짜 칸이 넓어진다 */
   const showWeekNumbers = useAppSelector(selectShowWeekNumbers);
   const weeks = useMemo(() => buildMonthGrid(viewDate, weekStart, today), [viewDate, weekStart, today]);
-  const range = useMemo(() => getGridRange(weeks), [weeks]);
+  // 오늘만 바뀌면 같은 기간이다 → 날이 바뀔 때 다시 받기는 dataRevision으로 한 번만 (D-165)
+  const { from, to } = getGridRange(weeks);
+  const range = useMemo(() => ({ from, to }), [from, to]);
   const categoriesById = useAppSelector(selectCategoriesById);
 
   // 보이는 기간의 일정 받기

@@ -6,7 +6,7 @@ import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import { buildMonthGrid, weekdayTextClass } from '@components/calendar/utils/calendarUtils';
 import { selectDate, selectSelectedDate } from '@store/slices/calendarSlice';
 import { selectWeekStartDay } from '@store/slices/settingsSlice';
-import { formatDayTitle, formatMonthTitle, toLocalDate } from '@utils/date/dateUtils';
+import { formatDayTitle, formatMonthTitle, todayInSeoul } from '@utils/date/dateUtils';
 import { useNow } from '@utils/hooks/useNow';
 
 /**
@@ -17,7 +17,7 @@ import { useNow } from '@utils/hooks/useNow';
 export default function MiniCalendar() {
   const dispatch = useAppDispatch();
   const selectedDate = useAppSelector(selectSelectedDate);
-  const today = toLocalDate(useNow());
+  const today = todayInSeoul(useNow());
   const weekStart = useAppSelector(selectWeekStartDay);
   const weeks = useMemo(() => buildMonthGrid(selectedDate, weekStart, today), [selectedDate, weekStart, today]);
   const weekdays = weeks[0].days.map((day) => day.weekday);

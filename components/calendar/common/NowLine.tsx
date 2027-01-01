@@ -1,4 +1,4 @@
-import { formatClock } from '@utils/date/dateUtils';
+import { formatSeoulClock } from '@utils/date/dateUtils';
 import { useClockText } from '@utils/hooks/useTimeFormat';
 
 interface NowLineProps {
@@ -16,7 +16,7 @@ export default function NowLine({ minutes, hourHeight, now, showDot = true }: No
   return (
     <div
       role="separator"
-      aria-label={`현재 시각 ${clock(formatClock(now))}`}
+      aria-label={`현재 시각 ${clock(formatSeoulClock(now))}`}
       className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-tp-danger"
       style={{ top: `${(minutes / 60) * hourHeight}px` }}
     >
