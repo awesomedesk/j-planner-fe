@@ -12,6 +12,8 @@ interface MemoInlineEditorProps {
   memo: Memo;
   onSaved: (memo: Memo) => void;
   onDeleted: (id: Id) => void;
+  /** 다른 곳에서 바뀌어 지우지 않고 최신 글을 채움 → 접기 버튼으로 초점 (D-166) */
+  onKept?: () => void;
 }
 
 export interface MemoInlineEditorHandle {
@@ -26,10 +28,10 @@ const INLINE_INPUT_CLASS = 'w-full rounded-md border border-tp-field-line white-
  * 자동 저장은 useMemoAutosave. 칸 밖을 누르면 바로 저장하고, 실패하면 '저장 못 했어요'.
  */
 const MemoInlineEditor = forwardRef<MemoInlineEditorHandle, MemoInlineEditorProps>(function MemoInlineEditor(
-  { memo, onSaved, onDeleted },
+  { memo, onSaved, onDeleted, onKept },
   ref
 ) {
-  const { values, errorMessage, setField, saveNow, finish } = useMemoAutosave({ memo, onSaved, onDeleted });
+  const { values, errorMessage, keptMessage, setField, saveNow, finish } = useMemoAutosave({ memo, onSaved, onDeleted, onKept });
 
   useImperativeHandle(ref, () => ({ finish }), [finish]);
 
@@ -58,6 +60,9 @@ const MemoInlineEditor = forwardRef<MemoInlineEditorHandle, MemoInlineEditorProp
         rows={4}
         className={`${INLINE_INPUT_CLASS} resize-y leading-relaxed`}
       />
+      <p role="status" className="break-keep rounded-lg bg-tp-secondary px-2.5 py-2 text-[13px] text-tp-on-secondary empty:-mt-1.5 empty:p-0">
+        {keptMessage}
+      </p>
       {errorMessage && (
         <p role="alert" className="text-xs text-tp-danger">
           {errorMessage}

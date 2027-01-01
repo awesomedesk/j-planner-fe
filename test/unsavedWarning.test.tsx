@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -45,8 +45,9 @@ interface Form {
 const FORMS: Record<string, Form> = {
   일기: {
     useForm: () => {
-      const form = useDiaryForm(DIARY.date, DIARY);
-      return { type: form.change, save: form.save };
+      const contentRef = useRef<HTMLTextAreaElement>(null);
+      const form = useDiaryForm(DIARY.date, DIARY, { contentRef });
+      return { type: form.change, save: () => form.save(document.body) };
     },
     route: 'PUT /diaries/2026-09-25',
     saved: { ...DIARY, content: '바꿈' },
@@ -98,6 +99,8 @@ const openForm = (name: string, respond: () => MockResponse | Promise<MockRespon
   mockApi({
     [route]: respond,
     'GET /auth/csrf': () => json(204),
+    // 저장하기 직전에 다시 읽는다 (D-166)
+    'GET /diaries/2026-09-25': () => json(200, DIARY),
     'GET /diaries': () => json(200, []),
   });
   const box: { close: () => void } = { close: () => undefined };
@@ -130,7 +133,7 @@ describe.each(Object.keys(FORMS))('저장하지 않은 글이 있으면 창을 �
     act(() => {
       saving = result.current.save();
     });
-    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => !String(url).includes('/auth/csrf'))).toBe(true));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([, init]) => (init?.method ?? 'GET') !== 'GET')).toBe(true));
     expect(warnsOnClose()).toBe(true);
     await act(async () => {
       respond(json(200, FORMS[name].saved));

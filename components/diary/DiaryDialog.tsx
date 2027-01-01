@@ -9,7 +9,8 @@ import { INPUT_CLASS } from '@components/form/formStyles';
 
 import { formatDayTitle } from '@utils/date/dateUtils';
 
-import DiaryDeleteConfirm from './DiaryDeleteConfirm';
+import { DiaryDeleteButton, DiarySaveButton, DiaryStatus, saveLabel } from './DiaryActions';
+import DiaryConfirms from './DiaryConfirms';
 import DiaryEditor from './DiaryEditor';
 import { useDiaryEntry } from './hooks/useDiaryEntry';
 import { useDiaryForm, type DiaryForm } from './hooks/useDiaryForm';
@@ -47,18 +48,12 @@ interface LoadedProps extends DiaryDialogProps {
 }
 
 function LoadedDiaryDialog({ title, date, diary, onClose, onSaved, onDeleted }: LoadedProps) {
-  const form = useDiaryForm(date, diary);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const form = useDiaryForm(date, diary, { contentRef: textareaRef, onSaved, onDeleted });
 
   useEffect(() => {
     textareaRef.current?.focus();
   }, []);
-
-  const submit = async () => {
-    const saved = await form.save();
-    if (saved) onSaved?.(saved);
-    else textareaRef.current?.focus();
-  };
 
   return (
     <DialogFrame
@@ -66,43 +61,36 @@ function LoadedDiaryDialog({ title, date, diary, onClose, onSaved, onDeleted }: 
       onClose={onClose}
       isDirty={form.isDirty}
       mobileHeaderAction={
-        <button type="button" onClick={() => void submit()} disabled={form.isSubmitting} className="h-11 min-w-11 px-2 text-[15px] font-bold disabled:opacity-60">
-          저장
+        <button
+          type="button"
+          onClick={(event) => void form.save(event.currentTarget)}
+          aria-disabled={form.busy !== null}
+          className="h-11 min-w-11 shrink-0 whitespace-nowrap px-2 text-[15px] font-bold aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+        >
+          {saveLabel(form)}
         </button>
       }
-      footer={<DiaryFooter form={form} onSubmit={() => void submit()} />}
+      footer={<DiaryFooter form={form} />}
     >
       <DiaryEditor date={date} form={form} isLoading={false} textareaRef={textareaRef} />
-      {form.isDeleteConfirming && (
-        <DiaryDeleteConfirm
-          onCancel={form.cancelDelete}
-          onConfirm={async () => {
-            if (await form.confirmDelete()) onDeleted?.();
-          }}
-        />
-      )}
+      <DiaryStatus form={form} className="empty:-mt-4" />
+      <DiaryConfirms form={form} />
     </DialogFrame>
   );
 }
 
-function DiaryFooter({ form, onSubmit }: { form: DiaryForm; onSubmit: () => void }) {
+function DiaryFooter({ form }: { form: DiaryForm }) {
   const requestClose = useDialogRequestClose();
   return (
     <>
       <div className="flex items-center gap-3">
-        {form.saved && (
-          <ThemeButton variant="danger" className="px-0" onClick={form.requestDelete} disabled={form.isSubmitting}>
-            삭제
-          </ThemeButton>
-        )}
+        <DiaryDeleteButton form={form} />
       </div>
       <div className="flex gap-2">
         <ThemeButton size="md" onClick={requestClose}>
           취소
         </ThemeButton>
-        <ThemeButton size="md" variant="primary" onClick={onSubmit} disabled={form.isSubmitting}>
-          {form.isSubmitting ? '저장 중…' : '저장'}
-        </ThemeButton>
+        <DiarySaveButton form={form} />
       </div>
     </>
   );

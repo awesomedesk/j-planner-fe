@@ -4,11 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, type MockResponse } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
 import { setViewportWidth } from '@/test/viewport';
+import RequireLogin from '@components/auth/RequireLogin';
 import { selectDiaryDates } from '@store/slices/diarySlice';
 import { hasUnsaved } from '@utils/unsavedWarning';
 
 import DiaryDialog from './DiaryDialog';
 import DiaryTab from './DiaryTab';
+
+vi.mock('@utils/navigation', () => ({ goTo: vi.fn(), currentPath: () => '/' }));
 
 const DATE = '2026-11-12';
 const PATH = `/diaries/${DATE}`;
@@ -289,5 +292,59 @@ describe('일기 창을 다시 읽는 동안 닫으면 (D-037·166, #549)', () =
     await other.finish(OTHER);
     expect(other.count('DELETE')).toBe(0);
     expect(other.store.getState().notice.items.map((n) => n.message)).toEqual(['다른 곳에서 바뀐 일기라 지우지 않았어요']);
+  });
+});
+
+describe('다시 읽다가 로그인이 끝나면 (D-156·166, #549)', () => {
+  const ME = { email: 'qa@example.com', name: '검수', hasPassword: true, loginMethods: ['EMAIL'] };
+
+  /** 저장하기 직전의 읽기가 401 → 같은 계정으로 다시 로그인. 그사이 저장된 글은 `after` */
+  const expireAndSignIn = async (after: string) => {
+    const state = { text: OPENED, expired: false };
+    const guarded = (answer: () => MockResponse) => () => (state.expired ? problem(401, 'UNAUTHENTICATED', '로그인이 필요해요') : answer());
+    const api = mockApi({
+      'GET /auth/csrf': () => json(204),
+      'GET /me': () => json(200, ME),
+      'GET /todos': guarded(() => json(200, [])),
+      'POST /auth/login': () => {
+        Object.assign(state, { expired: false, text: after });
+        return json(200, ME);
+      },
+      [`GET ${PATH}`]: guarded(() => json(200, diary(state.text))),
+      [`PUT ${PATH}`]: (req) => {
+        state.text = (req.body as { content: string }).content;
+        return json(200, diary(state.text));
+      },
+    });
+    const onSaved = vi.fn();
+    const { user } = renderWithStore(
+      <RequireLogin>
+        <DiaryDialog date={DATE} onClose={vi.fn()} onSaved={onSaved} />
+      </RequireLogin>
+    );
+    await waitFor(() => expect(content()).toBeEnabled());
+    await write(user, '내 글');
+    state.expired = true;
+    await user.click(button('저장'));
+    const login = await screen.findByRole('dialog', { name: '계속하려면 다시 로그인해 주세요' });
+    expect(api.calls(`PUT ${PATH}`)).toHaveLength(0);
+    await user.type(within(login).getByLabelText('비밀번호'), 'password-1234567');
+    await user.click(within(login).getByRole('button', { name: '로그인' }));
+    return { user, api, state, onSaved };
+  };
+
+  it('같은 계정으로 돌아오면 쓴 글이 남아 이어서 저장된다', async () => {
+    const { api, state, onSaved } = await expireAndSignIn(OPENED);
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(state.text).toBe('내 글');
+    expect(api.calls(`PUT ${PATH}`)).toHaveLength(1);
+  });
+
+  it('그사이 다른 곳에서 고쳤으면 저장하지 않고 묻는다', async () => {
+    const { api, user } = await expireAndSignIn(OTHER);
+    expect(await confirm(CHANGED)).toBeVisible();
+    await user.click(confirmButton('취소'));
+    expect(content()).toHaveValue('내 글');
+    expect(api.calls(`PUT ${PATH}`)).toHaveLength(0);
   });
 });

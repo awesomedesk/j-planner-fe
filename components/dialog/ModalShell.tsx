@@ -16,16 +16,18 @@ interface ModalShellProps {
   onCancel: () => void;
   /** 처음 초점 (없으면 창 안 첫 칸·버튼) */
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** 600px 이상에서 창의 최대 폭 */
+  widthClassName?: string;
   children: ReactNode;
 }
 
 /**
  * 내 계정의 대화창 틀 (US-37, 06 SITE-09) — 본인 확인·해제/로그아웃/탈퇴 확인
- * - 모바일은 전체 폭, 600px 이상은 가운데 카드
+ * - 모바일은 전체 폭, 600px 이상은 가운데 카드. 화면보다 길면 창 안에서 스크롤
  * - 초점 가두기: Tab·Shift+Tab이 창 안에서만 돈다. Esc는 [취소]와 같다
  * - 닫히면 창을 연 버튼으로 초점을 돌려준다
  */
-export default function ModalShell({ role = 'dialog', title, description, onCancel, initialFocusRef, children }: ModalShellProps) {
+export default function ModalShell({ role = 'dialog', title, description, onCancel, initialFocusRef, widthClassName = 'fold:max-w-[400px]', children }: ModalShellProps) {
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -61,7 +63,7 @@ export default function ModalShell({ role = 'dialog', title, description, onCanc
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        className="relative flex w-full flex-col gap-3 rounded-t-2xl white-area bg-white p-5 text-ink shadow-2xl fold:max-w-[400px] fold:rounded-2xl fold:p-6"
+        className={`relative flex max-h-full w-full flex-col gap-3 overflow-y-auto rounded-t-2xl white-area bg-white p-5 text-ink shadow-2xl fold:rounded-2xl fold:p-6 ${widthClassName}`}
       >
         <h2 id={titleId} className="text-lg font-bold">
           {title}

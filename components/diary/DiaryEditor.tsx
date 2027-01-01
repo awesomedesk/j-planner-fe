@@ -39,6 +39,7 @@ export default function DiaryEditor({ date, form, isLoading, textareaRef, headin
           data-diary-content=""
           value={form.content}
           disabled={isLoading}
+          readOnly={form.busy !== null}
           onChange={(e) => form.change(e.target.value)}
           aria-invalid={Boolean(form.error)}
           aria-describedby={form.error ? errorId : undefined}

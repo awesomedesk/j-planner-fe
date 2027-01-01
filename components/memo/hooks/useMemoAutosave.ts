@@ -10,6 +10,7 @@ import { showNotice } from '@store/slices/noticeSlice';
 import { memoApi } from '@utils/api';
 import { isDemoBlocked } from '@utils/api/demo/demoBackend';
 
+import { removeEmptiedMemo } from '../utils/memoRecheck';
 import {
   MEMO_AUTOSAVE_DELAY_MS,
   isMemoEmpty,
@@ -27,11 +28,15 @@ interface UseMemoAutosaveOptions {
   memo: Memo;
   onSaved: (memo: Memo) => void;
   onDeleted: (id: Id) => void;
+  /** 비운 메모가 다른 곳에서 바뀌어 지우지 않고 최신 글을 채웠다 (D-166) */
+  onKept?: () => void;
 }
 
 /** 실패 안내 (D-058) */
 export const AUTOSAVE_FAILED_MESSAGE = '저장 못 했어요';
 export const AUTODELETE_FAILED_MESSAGE = '지우지 못했어요';
+/** 다른 곳에서 바뀐 메모 (D-166) */
+export const KEPT_MESSAGE = '다른 곳에서 바뀐 메모라 지우지 않았어요';
 
 /**
  * 사이드바에서 펼친 메모를 그 자리에서 고치는 상태 — 이 자리만 자동 저장 (D-057, D-030의 예외)
@@ -39,18 +44,20 @@ export const AUTODELETE_FAILED_MESSAGE = '지우지 못했어요';
  * - 입력이 1초 멈추면 바뀐 칸만 PATCH. `saveNow()`(칸 밖을 누를 때)는 바로 저장
  * - 제목·내용이 모두 빈 동안에는 저장하지 않는다
  * - `finish()`(접기·메모 창 열기): 남은 변경을 저장하고, 모두 비었으면 그 메모를 삭제 (확인 없음).
+ *   지우기 직전에 다시 읽어, 다른 곳에서 바뀌었으면 지우지 않고 최신 글을 채운 뒤 false (D-166).
  *   성공하면 true → 부르는 쪽이 접는다. 실패하면 false → 펼친 채 '저장 못 했어요' (D-058)
  * - 저장·삭제는 한 줄로 차례대로 보낸다: 앞 요청이 끝나야 다음 요청을 보내고,
  *   보낼 값은 보낼 때 다시 계산한다 → 늦게 온 옛 응답이 기준을 덮거나, 삭제 뒤에 저장이 가는 일이 없다 (D-058)
  * - 비운 채 사이드바가 사라지면(언마운트) 접은 것과 같이 삭제, 고친 채 사라지면 저장 (D-058)
  */
-export const useMemoAutosave = ({ memo, onSaved, onDeleted }: UseMemoAutosaveOptions) => {
+export const useMemoAutosave = ({ memo, onSaved, onDeleted, onKept }: UseMemoAutosaveOptions) => {
   const dispatch = useAppDispatch();
   const [values, setValues] = useState<MemoFormValues>(() => memoToFormValues(memo));
   /** 서버에 저장된 값 (화면용, savedRef와 같다) — 저장 안 한 글이 있는지 볼 때 */
   const [saved, setSaved] = useState<Memo>(memo);
   useUnsavedWarning(Object.keys(toMemoUpdateRequest(saved, values)).length > 0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [keptMessage, setKeptMessage] = useState('');
   /** 화면 값과 같지만 타이머·줄 선 요청·정리 함수에서 최신 값을 읽으려고 둔다 */
   const valuesRef = useRef(values);
   /** 서버에 저장된 값 (줄 선 요청만 고친다) */
@@ -61,7 +68,7 @@ export const useMemoAutosave = ({ memo, onSaved, onDeleted }: UseMemoAutosaveOpt
   /** 저장·삭제 요청 줄. 앞 요청이 끝난 뒤 이어 붙인다 */
   const queueRef = useRef<Promise<unknown>>(Promise.resolve());
   const timerRef = useRef<number | null>(null);
-  const callbacksRef = useLatest({ onSaved, onDeleted });
+  const callbacksRef = useLatest({ onSaved, onDeleted, onKept });
 
   /** 실패 안내: 펼친 채면 칸 안 한 줄, 사라진 뒤면 화면 아래 안내 */
   const reportFailure = useCallback(
@@ -111,17 +118,35 @@ export const useMemoAutosave = ({ memo, onSaved, onDeleted }: UseMemoAutosaveOpt
   const finishInQueue = useCallback(async (): Promise<boolean> => {
     if (isDeletedRef.current) return true;
     if (!isMemoEmpty(valuesRef.current)) return saveInQueue();
-    const { id } = savedRef.current;
     try {
-      await memoApi.remove(id);
-      isDeletedRef.current = true;
-      callbacksRef.current.onDeleted(id);
-      return true;
+      const result = await removeEmptiedMemo(savedRef.current, () => isMemoEmpty(valuesRef.current));
+      if (result.type === 'deleted') {
+        isDeletedRef.current = true;
+        callbacksRef.current.onDeleted(savedRef.current.id);
+        return true;
+      }
+      if (result.type === 'typed') {
+        await saveInQueue();
+        return false;
+      }
+      savedRef.current = result.memo;
+      setSaved(result.memo);
+      callbacksRef.current.onSaved(result.memo);
+      if (isUnmountedRef.current) {
+        dispatch(showNotice(KEPT_MESSAGE, 'info'));
+        return true;
+      }
+      valuesRef.current = memoToFormValues(result.memo);
+      setValues(valuesRef.current);
+      setErrorMessage(null);
+      setKeptMessage(KEPT_MESSAGE);
+      callbacksRef.current.onKept?.();
+      return false;
     } catch (error) {
       if (!isDemoBlocked(error)) reportFailure(AUTODELETE_FAILED_MESSAGE);
       return false;
     }
-  }, [reportFailure, saveInQueue, callbacksRef]);
+  }, [dispatch, reportFailure, saveInQueue, callbacksRef]);
 
   const saveNow = useCallback(() => {
     clearTimer();
@@ -138,6 +163,7 @@ export const useMemoAutosave = ({ memo, onSaved, onDeleted }: UseMemoAutosaveOpt
       const next = { ...valuesRef.current, [field]: value };
       valuesRef.current = next;
       setValues(next);
+      setKeptMessage('');
       clearTimer();
       if (!isMemoEmpty(next)) timerRef.current = window.setTimeout(() => void saveNow(), MEMO_AUTOSAVE_DELAY_MS);
     },
@@ -154,5 +180,5 @@ export const useMemoAutosave = ({ memo, onSaved, onDeleted }: UseMemoAutosaveOpt
     };
   }, [finish]);
 
-  return { values, errorMessage, setField, saveNow, finish };
+  return { values, errorMessage, keptMessage, setField, saveNow, finish };
 };

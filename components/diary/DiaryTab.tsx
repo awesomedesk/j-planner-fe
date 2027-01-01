@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from 'react';
+import { useRef } from 'react';
 
 import type { Diary, LocalDate } from '@/types/api';
-import ThemeButton from '@components/button/ThemeButton';
 import { useGuardWhileDirty } from '@components/dialog/LeaveGuard';
 import { INPUT_CLASS } from '@components/form/formStyles';
 
 import { formatDayTitle } from '@utils/date/dateUtils';
 
-import DiaryDeleteConfirm from './DiaryDeleteConfirm';
+import { DiaryDeleteButton, DiarySaveButton, DiaryStatus } from './DiaryActions';
+import DiaryConfirms from './DiaryConfirms';
 import DiaryEditor from './DiaryEditor';
 import { useDiaryEntry } from './hooks/useDiaryEntry';
 import { useDiaryForm } from './hooks/useDiaryForm';
@@ -33,44 +33,21 @@ export default function DiaryTab({ date }: { date: LocalDate }) {
 }
 
 function LoadedDiaryTab({ date, diary }: { date: LocalDate; diary: Diary | null }) {
-  const form = useDiaryForm(date, diary);
-  const [savedNotice, setSavedNotice] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const form = useDiaryForm(date, diary, { contentRef: textareaRef });
   useGuardWhileDirty(form.isDirty);
-
-  const formForEditor = {
-    ...form,
-    change: (value: string) => {
-      setSavedNotice(false);
-      form.change(value);
-    },
-  };
 
   return (
     <>
-      <DiaryEditor date={date} form={formForEditor} isLoading={false} headingAs="h2" />
+      <DiaryEditor date={date} form={form} isLoading={false} textareaRef={textareaRef} headingAs="h2" />
       <div className="flex items-center justify-between gap-2">
         <div>
-          {form.saved && (
-            <ThemeButton variant="danger" className="px-0" onClick={form.requestDelete} disabled={form.isSubmitting}>
-              삭제
-            </ThemeButton>
-          )}
+          <DiaryDeleteButton form={form} />
         </div>
-        <ThemeButton
-          size="md"
-          variant="primary"
-          disabled={form.isSubmitting}
-          onClick={async () => {
-            if (await form.save()) setSavedNotice(true);
-          }}
-        >
-          저장
-        </ThemeButton>
+        <DiarySaveButton form={form} />
       </div>
-      <p role="status" className="text-right text-[13px] text-tp-muted">
-        {savedNotice ? '저장했어요.' : ''}
-      </p>
-      {form.isDeleteConfirming && <DiaryDeleteConfirm onCancel={form.cancelDelete} onConfirm={() => void form.confirmDelete()} />}
+      <DiaryStatus form={form} className="text-right" />
+      <DiaryConfirms form={form} />
     </>
   );
 }
