@@ -289,6 +289,31 @@ describe('빠른 추가 시간 조절 (D-053)', () => {
     column.remove();
     Reflect.deleteProperty(document, 'elementFromPoint');
   });
+
+  it('바깥을 눌렀는데 그 아래가 블록의 띠·여백이면 빈 칸이 아니라 닫기 요청, 체크칸은 그대로 완료로 넘긴다 (#527)', () => {
+    const column = document.createElement('div');
+    column.setAttribute('data-quick-add-slot', '');
+    column.innerHTML = '<div data-block><div data-todo-block><input type="checkbox" /></div></div>';
+    const onColumnClick = vi.fn();
+    column.addEventListener('click', onColumnClick);
+    document.body.appendChild(column);
+    const checkbox = column.querySelector('input')!;
+    const elementFromPoint = vi.fn((): Element => checkbox);
+    Object.defineProperty(document, 'elementFromPoint', { value: elementFromPoint, configurable: true });
+
+    const { onClose } = open();
+    fireEvent.click(screen.getByTestId('quick-add-backdrop'), { clientX: 120, clientY: 400 });
+    expect(checkbox.checked).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+
+    onColumnClick.mockClear();
+    elementFromPoint.mockReturnValue(column.querySelector('[data-todo-block]')!);
+    fireEvent.click(screen.getByTestId('quick-add-backdrop'), { clientX: 110, clientY: 400 });
+    expect(onColumnClick).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    column.remove();
+    Reflect.deleteProperty(document, 'elementFromPoint');
+  });
 });
 
 describe('빠른 추가 시작·종료 날짜 (D-112·123, #369 · 6b94e9a v1.4)', () => {
