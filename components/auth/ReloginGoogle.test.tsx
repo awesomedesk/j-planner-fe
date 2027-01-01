@@ -174,4 +174,23 @@ describe('다시 로그인 창의 [구글로 계속하기] (US-36 AC4, D-072·D-
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('구글 로그인을 마치지 못했어요');
     expect(api.calls('POST /todos')).toHaveLength(1);
   });
+
+  it('팝업을 연 채 취소하면 팝업을 닫고, 늦은 결과로 가림을 풀거나 저장을 보내지 않는다 (D-156, #542)', async () => {
+    const popup = fakePopup();
+    vi.spyOn(window, 'open').mockReturnValue(popup);
+    const { api, googleDone } = expiredServer();
+    const { user } = await openAndExpire();
+    await user.click(screen.getByRole('button', { name: '구글로 계속하기' }));
+    // 팝업에서 로그인하는 동안 이메일 로그인을 겹쳐 보내지 않는다
+    expect(screen.getByRole('button', { name: '로그인' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: '취소' }));
+    expect(popup.close).toHaveBeenCalled();
+    googleDone();
+    popupSays(popup);
+    await user.click(await screen.findByRole('button', { name: '다시 로그인' }));
+    await screen.findByRole('dialog', { name: '계속하려면 다시 로그인해 주세요' });
+    await waitFor(() => expect(screen.getByRole('button', { name: '로그인' })).toBeEnabled());
+    expect(screen.getByRole('button', { name: '구글로 계속하기' })).toBeEnabled();
+    expect(api.calls('POST /todos')).toHaveLength(1);
+  });
 });

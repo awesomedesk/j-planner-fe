@@ -786,3 +786,136 @@ describe('메모 자동 저장과 로그인 만료 (D-156·161, #542)', () => {
     expect(api.calls('POST /todos')).toHaveLength(2);
   });
 });
+
+describe('로그인 처리 중에 취소하고 다시 로그인할 때 (D-156, #542)', () => {
+  const WAITING = '앞서 보낸 로그인을 마치는 중이에요. 잠시만 기다려 주세요.';
+  /** 로그인 응답을 손으로 하나씩 준다 */
+  const slowLogin = async () => {
+    const answers: ((value: MockResponse) => void)[] = [];
+    const server = expiredServer({ 'POST /auth/login': () => new Promise((resolve) => answers.push(resolve)) });
+    const view = await openBySave();
+    const answer = (index: number, value: MockResponse) =>
+      act(async () => {
+        if (value.status === 200) server.as.signedIn = true;
+        answers[index](value);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+    const logins = () => server.api.calls('POST /auth/login').length;
+    return { ...server, ...view, answer, logins };
+  };
+  const loginButton = () => screen.getByRole('button', { name: '로그인' });
+  /** A로 로그인을 보내고 취소 */
+  const cancelSlow = async () => {
+    const view = await slowLogin();
+    await signIn(view.user);
+    await press(view.user, '취소');
+    await card(TITLE.held);
+    return view;
+  };
+
+  it('취소한 로그인이 늦게 성공해도 가림을 풀거나 저장을 이어 보내지 않고, 직접 다시 로그인하면 돌아온다', async () => {
+    const { api, user, field, answer } = await cancelSlow();
+    await answer(0, json(200, ME));
+    await card(TITLE.held);
+    expectCovered(field);
+    expect(api.calls('POST /todos')).toHaveLength(1);
+    await press(user, '다시 로그인');
+    await signIn(user);
+    await answer(1, json(200, ME));
+    await waitFor(() => expectBack(field));
+    expect(field).toHaveValue('오늘 할 일');
+    expect(api.calls('POST /todos')).toHaveLength(1);
+  });
+
+  it('앞 로그인이 끝나기 전에는 새 로그인을 보내지 않고 기다리라고 알리며, 끝나면 보낼 수 있다', async () => {
+    const { user, field, answer, logins } = await cancelSlow();
+    await press(user, '다시 로그인');
+    await card(TITLE.login);
+    expect(screen.getByRole('status')).toHaveTextContent(WAITING);
+    expect(loginButton()).toBeDisabled();
+    expect(screen.getByRole('button', { name: '구글로 계속하기' })).toBeDisabled();
+    await user.clear(screen.getByLabelText('이메일'));
+    await user.type(screen.getByLabelText('이메일'), OTHER.email);
+    await user.type(screen.getByLabelText('비밀번호'), 'password-1234567{Enter}');
+    fireEvent.submit(screen.getByLabelText('비밀번호').closest('form') as HTMLFormElement);
+    expect(logins()).toBe(1);
+
+    await answer(0, json(200, ME));
+    await card(TITLE.login);
+    expectCovered(field);
+    expect(screen.getByLabelText('이메일')).toHaveValue(OTHER.email);
+    expect(screen.queryByText(WAITING)).not.toBeInTheDocument();
+    await press(user, '로그인');
+    expect(logins()).toBe(2);
+    await answer(1, json(200, OTHER));
+    await card(TITLE.other);
+    expectCovered(field);
+  });
+
+  it('취소한 로그인이 늦게 실패하면 새 카드에 그 오류를 보이지 않고 다시 로그인할 수 있다', async () => {
+    const { user, field, answer } = await cancelSlow();
+    await press(user, '다시 로그인');
+    await answer(0, problem(401, 'UNAUTHENTICATED', '이메일 또는 비밀번호가 맞지 않아요'));
+    await card(TITLE.login);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(loginButton()).toBeEnabled();
+    await signIn(user);
+    await answer(1, json(200, ME));
+    await waitFor(() => expectBack(field));
+  });
+
+  it('로그인은 됐지만 CSRF를 새로 받는 동안 취소하면 가린 채로 남고 저장을 보내지 않는다', async () => {
+    let isSlow = false;
+    let finish: (value: MockResponse) => void = () => undefined;
+    const { api } = expiredServer({
+      'GET /auth/csrf': () => (isSlow ? new Promise<MockResponse>((resolve) => (finish = resolve)) : json(204)),
+    });
+    const { user, field } = await openBySave();
+    isSlow = true;
+    await signIn(user);
+    await press(user, '취소');
+    await card(TITLE.held);
+    await press(user, '다시 로그인');
+    expect(loginButton()).toBeDisabled();
+    isSlow = false;
+    await act(async () => {
+      finish(json(204));
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    await card(TITLE.login);
+    expectCovered(field);
+    expect(api.calls('POST /todos')).toHaveLength(1);
+    expect(loginButton()).toBeEnabled();
+    await signIn(user);
+    await waitFor(() => expectBack(field));
+    expect(api.calls('POST /todos')).toHaveLength(1);
+  });
+
+  it('원래 계정으로 다시 로그인하다 취소하면 늦게 성공해도 계정 선택 화면에 남는다', async () => {
+    const { api, user, field, answer } = await slowLogin();
+    await signIn(user, OTHER.email);
+    await answer(0, json(200, OTHER));
+    await card(TITLE.other);
+    await press(user, '원래 계정으로 다시 로그인');
+    await signIn(user, ME.email);
+    await press(user, '취소');
+    await answer(1, json(200, ME));
+    await card(TITLE.other);
+    expectCovered(field);
+    expect(api.calls('POST /todos')).toHaveLength(1);
+  });
+
+  it('로그인을 연달아 보내도 요청은 한 번, 저장도 한 번만 이어 보낸다', async () => {
+    const { api, user, answer, logins } = await slowLogin();
+    await user.type(screen.getByLabelText('비밀번호'), 'password-1234567');
+    const form = screen.getByLabelText('비밀번호').closest('form') as HTMLFormElement;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await user.dblClick(loginButton());
+    await waitFor(() => expect(logins()).toBe(1));
+    await answer(0, json(200, ME));
+    expect(await screen.findByText('/todos 저장됨')).toBeInTheDocument();
+    expect(logins()).toBe(1);
+    expect(api.calls('POST /todos')).toHaveLength(2);
+  });
+});
