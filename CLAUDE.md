@@ -141,12 +141,16 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   wraps AppShell and draws it only after settings + start view are applied, or after settings fail — no SUN/month flash, #443).
 - **Dependency direction**: `types/`, `utils/` (date, theme, api, store, hooks) never import from `components/`. Features may import `utils/`,
   the store and shared modules (`components/sidebar`, `components/dialog`, …), but not another feature's screens or `layouts/`.
-- **Dates**: `utils/date/dateUtils.ts` — `toLocalDate`/`fromLocalDate`, week start, `formatMonthTitle` / `formatDayTitle` / `formatClock`.
+- **Dates**: `utils/date/dateUtils.ts` — `toLocalDate`/`fromLocalDate`, week start, `formatMonthTitle` / `formatDayTitle`.
   "Now" comes from `useNow()` (`utils/hooks`, one shared clock: every minute + focus · visible · pageshow · online). Today and the clock are always **Korean time** whatever
   the device zone: `todayInSeoul` / `minutesInSeoul` / `formatSeoulClock` / `nextTopOfHour` (D-165); never `toLocalDate(new Date())` or `now.getHours()`.
   **Day change (D-165, #545)**: `layouts/app/useDayChange` → `dayChanged` (moves only while `calendar.isFollowingToday` and nothing is being written; picking a date or ‹ ›
   ends following, '오늘' restarts it). `calendar.dataRevision` +1 = every range hook refetches once; a new fetch hook must have it in its effect deps, and one used twice on a
   screen needs a `load…` thunk that skips the same revision (`loadDayTodos`, `loadDdays`). Offline → waits for `online`. View-mode type: `types/calendar.ts`.
+  Dates and times shown in notices are Korean too (#549); only the signed-in device list shows device time, with its zone name (06 SITE-09).
+- **Checks right before saving (D-166·167, #549, not wired to screens yet — wait for design PRs #547·#548)**: `diary/utils/diaryRecheck` (`saveDiaryChecked` / `deleteDiaryChecked`:
+  re-read, compare text with `base` = text at open, or the text just shown after asking → saved · ask · checkFailed; write failures throw), `memo/utils/memoRecheck` (`removeEmptiedMemo`),
+  `schedule/utils/quickAddTodo` (both tabs share one `QuickAddRange`; the Todo tab only shows it cut at 24:00, so going back keeps the original end or length).
 - **Calendar** (`components/calendar/`): monthly (US-06), weekly (US-07), daily (US-08), mobile 3-day + list (US-29).
   - View modes (`types/calendar.ts`): `MONTH | WEEK | THREE_DAY | DAY | LIST`; PC buttons only `PcViewMode` (월·주·일). 3일·목록 are mobile
     views — at tablet+ AppShell shows them as WEEK (`displayedViewMode`, store keeps the mode). Swipe: 3일 three days (D-128), 목록 one week.
