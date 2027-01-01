@@ -235,6 +235,11 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   Saving into a filtered-out category (D-056): `layouts/app/useHiddenSaveNotice` → `PaperPlane` (save button `[data-save-button]` →
   `[data-category-filter-button]`) → `reveal` prop → `useFilterReveal` (auto open, marked row, 0.4s guard, auto close).
   The mobile filter button is z-47 only while the plane flies / pulse (`isPlaneFlying`), otherwise it would cover the date sheet (z-10, #443).
+- **Form errors (#543, US-44)**: schedule, Todo and quick add forms call `useFirstErrorFocus(form.failedCount)` (`components/form/`): a save stopped by FE or server field
+  errors focuses the first `[aria-invalid=true]`/`[data-invalid]` in form order and scrolls it to the middle. New fields spread `errorProps(errorId, message)` and give `FieldError` that id.
+  Only the fixed field's error clears (`clearFixedErrors` / `clearFixedTodoErrors`: a range error also clears from the other end). An emptied start/end date never changes the other values.
+- **Empty days (#543)**: `calendar/common/EmptyDay` (text + [일정 추가], or [필터 해제] first while a category filter is on) in the date sheet/panel, PC day list and mobile list.
+  The last two say "empty" only when `useDayItemsStatus` knows both schedules and timed Todos loaded; failure shows [다시 시도]. Saving from it focuses the new item (`useFocusAddedItem`).
 - **Shared form parts**: `components/form/` — `CategorySelect`, `FormParts` (`Field`, `FieldError`, `ColorPicker`, `LaterFeature`),
   `formStyles` (`INPUT_CLASS`), `serverErrors` (`toFormErrors`: VALIDATION_FAILED → per-field errors). Used by schedule and todo forms.
 - **Features**: `components/category/` (US-04; #368 D-111 ef2c8b7: '새 카테고리' fieldset 이름 → 색상(`itemColorName` 6색, ✓·aria-pressed) →
