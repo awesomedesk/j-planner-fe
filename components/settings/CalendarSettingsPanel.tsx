@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useStore } from 'react-redux';
 
 import type { Settings, SettingsUpdateRequest } from '@/types/api';
 import { useAppDispatch, useAppSelector } from '@/app/hooks';
 import Switch from '@components/form/Switch';
 import Icon from '@components/icons/LineIcon';
 import SidebarItemsEditor from '@components/sidebar/SidebarItemsEditor';
-import { noticeOfSaveResult, saveSettingsQuietly, selectSettings, SETTINGS_RECHECKED, SETTINGS_UNCONFIRMED, type SaveResult } from '@store/slices/settingsSlice';
+import { noticeOfSaveResult, saveSettingsQuietly, selectSettings, selectSupportsSmallTodoCheckboxes, SETTINGS_RECHECKED, SETTINGS_UNCONFIRMED, type SaveResult } from '@store/slices/settingsSlice';
+import type { RootState } from '@store/store';
 import { isRequestIntercepted } from '@utils/api';
 import { useFocusTrap } from '@utils/hooks/useFocusTrap';
 import { COLOR_THEMES, type ColorThemeCode } from '@utils/theme/theme_color';
@@ -30,6 +32,7 @@ const SETTING_LABEL: Record<keyof SettingsUpdateRequest, string> = {
   startView: '처음 화면',
   timeFormat: '시간 표시',
   slotMinutes: '시간표 칸',
+  showSmallTodoCheckboxes: '작은 Todo 체크칸',
   darkMode: '다크 모드',
   colorTheme: '색 테마',
   sidebarOpen: '사이드바 열림',
@@ -58,12 +61,14 @@ const COLOR_THEME_LABEL: Record<ColorThemeCode, string> = { GREEN: '녹색', BRO
 /**
  * CalendarSettingsPanel - 달력 설정 (US-26·27, #396 승인 3dbb81f · 규칙 v1.3·1.3.1)
  * 머리 ‹ 설정 및 계정으로 · 제목(열면 초점) · × 닫기(PC·태블릿만) → 안내 '바꾸면 바로 저장되고 달력에 적용돼요.' + 결과 줄
- * 항목: 주 시작 요일 · 주차 표시 · 처음 화면 · 시간 표시 · 시간표 칸(눈금선) · 다크 모드 · 색 테마 · 사이드바 섹션(섹션 편집과 같은 행) · 카테고리 관리 ›
+ * 항목: 주 시작 요일 · 주차 표시 · 처음 화면 · 시간 표시 · 시간표 칸(눈금선) · 작은 Todo 체크칸(서버가 아는 항목일 때만, D-155) · 다크 모드 · 색 테마 · 사이드바 섹션(섹션 편집과 같은 행) · 카테고리 관리 ›
  * 바꾸면 그 항목만 바로 저장(SET-05), 거절되면 값이 되돌아가고, 응답이 없으면 다시 읽어 결과 줄에 항목 이름과 함께 알린다 (D-149). 둘러보기는 바꿀 수 없다고 안내하고(#443) 누르면 가입 안내(allowWrite)만
  */
 export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpenCategories }: CalendarSettingsPanelProps) {
   const dispatch = useAppDispatch();
   const settings = useAppSelector(selectSettings);
+  const hasSmallTodoChoice = useAppSelector(selectSupportsSmallTodoCheckboxes);
+  const store = useStore<RootState>();
   // 저장되지 않았거나 확인이 필요한 항목은 다시 바꿀 때까지 남긴다. 다른 항목의 '저장했어요.'가 덮지 않는다 (D-149, #463)
   const [status, setStatus] = useState<{ problems: ProblemItem[]; saved: boolean }>({ problems: [], saved: false });
   const containerRef = useRef<HTMLElement>(null);
@@ -74,6 +79,10 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
 
   useFocusTrap(containerRef, isScreen);
   useEffect(() => titleRef.current?.focus(), []);
+  // 고르던 선택란이 사라지면(D-155) 초점을 잃지 않게 제목으로
+  useLayoutEffect(() => {
+    if (!hasSmallTodoChoice && document.activeElement === document.body) titleRef.current?.focus();
+  }, [hasSmallTodoChoice]);
 
   // Esc: 패널은 닫기, 모바일 화면은 뒤로. 다른 창(카테고리 관리 등)이 떠 있으면 그 창이 먼저
   useEffect(() => {
@@ -96,8 +105,12 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
       setStatus((prev) => {
         if (result === 'saved') return { ...prev, saved: true };
         const others = withoutNames(prev.problems, names).map((problem) =>
-          // 다시 읽었으면 전에 확인하지 못한 항목도 함께 맞춰졌다
-          result === 'rechecked' && problem.kind === 'unconfirmed' ? { ...problem, kind: result } : problem
+          // 다시 읽었으면 전에 확인하지 못한 항목도 함께 맞춰졌다 (읽은 설정에 없던 작은 Todo 체크칸은 아직 모른다, D-155)
+          result === 'rechecked' &&
+          problem.kind === 'unconfirmed' &&
+          (problem.name !== 'showSmallTodoCheckboxes' || selectSupportsSmallTodoCheckboxes(store.getState()))
+            ? { ...problem, kind: result }
+            : problem
         );
         return { problems: [...others, ...names.map((name) => ({ name, kind: result }))], saved: false };
       });
@@ -105,7 +118,7 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
     return () => {
       if (openPanel.report === report) openPanel.report = null;
     };
-  }, []);
+  }, [store]);
 
   const save = async (patch: SettingsUpdateRequest) => {
     const names = Object.keys(patch) as SettingName[];
@@ -212,6 +225,20 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
         ]}
         onChange={(slot) => void save({ slotMinutes: Number(slot) as Settings['slotMinutes'] })}
       />
+      {hasSmallTodoChoice && (
+        <Choices
+          legend="작은 Todo 체크칸"
+          legendNote="주·일간 시간표"
+          description="좁거나 낮은 블록의 작은 체크칸이에요. 숨기면 블록을 눌러 수정 창에서 완료해요."
+          name={`${name}-small-todo`}
+          value={settings.showSmallTodoCheckboxes ? 'SHOW' : 'HIDE'}
+          options={[
+            { value: 'SHOW', label: '표시' },
+            { value: 'HIDE', label: '숨김' },
+          ]}
+          onChange={(choice) => void save({ showSmallTodoCheckboxes: choice === 'SHOW' })}
+        />
+      )}
       <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-semibold">
         다크 모드
         <Switch
@@ -279,6 +306,8 @@ export default function CalendarSettingsPanel({ variant, onBack, onClose, onOpen
 interface ChoicesProps<T extends string> {
   legend: string;
   legendNote?: string;
+  /** 선택지 아래 설명 한 줄 */
+  description?: string;
   name: string;
   value: T;
   options: { value: T; label: string; note?: string; swatch?: [string, string] }[];
@@ -287,9 +316,10 @@ interface ChoicesProps<T extends string> {
 }
 
 /** 둘~넷 중 하나 고르기 (나란히 선택 버튼 / 처음 화면은 세로 목록, v1.3) */
-function Choices<T extends string>({ legend, legendNote, name, value, options, vertical = false, onChange }: ChoicesProps<T>) {
+function Choices<T extends string>({ legend, legendNote, description, name, value, options, vertical = false, onChange }: ChoicesProps<T>) {
+  const descriptionId = useId();
   return (
-    <fieldset className="flex flex-col gap-1.5">
+    <fieldset aria-describedby={description && descriptionId} className="flex flex-col gap-1.5">
       <legend className="mb-1.5 text-sm font-bold">
         {legend}
         {legendNote && ' '}
@@ -327,6 +357,11 @@ function Choices<T extends string>({ legend, legendNote, name, value, options, v
           </label>
         ))}
       </div>
+      {description && (
+        <p id={descriptionId} className="text-[13px] text-tp-muted">
+          {description}
+        </p>
+      )}
     </fieldset>
   );
 }

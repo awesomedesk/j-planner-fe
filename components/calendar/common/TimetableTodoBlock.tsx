@@ -3,7 +3,8 @@
 import { useRef, type MouseEvent } from 'react';
 
 import type { Category, Todo } from '@/types/api';
-import { useAppDispatch } from '@/app/hooks';
+import { useAppDispatch, useAppSelector } from '@/app/hooks';
+import { selectShowSmallTodoCheckboxes } from '@store/slices/settingsSlice';
 import { setTodoCompleted } from '@store/slices/todoSlice';
 import { useClockText } from '@utils/hooks/useTimeFormat';
 
@@ -38,15 +39,19 @@ const timeText = (todo: Todo, clock: (hhmm: string) => string) => {
  * - 왼쪽 카테고리 띠 + 흰 바탕 + 항목 색(없으면 Theme2) 테두리 + 체크박스
  * - 체크박스로 바로 완료 (박스와 같이 바뀜). 완료해도 블록은 남고 체크 + 줄 긋기
  * - 완료 영역은 블록 안쪽이 52×24px 이상이면 폭 24px × 전체 높이, 작으면 체크칸 크기 그대로 (D-154, 공통 규칙 v1.12)
+ * - 달력 설정에서 작은 체크칸을 숨기면 작은 블록은 체크칸 없이 전체가 수정 창, 완료는 줄 긋기 + 제목 앞 ✓ (D-154)
  * - 그 밖(제목·띠·여백)을 누르면 Todo 수정 창 (US-12)
  */
 export default function TimetableTodoBlock({ layout, category, hourHeight, fontSize, onOpen, compact = false }: TimetableTodoBlockProps) {
   const clock = useClockText();
   const dispatch = useAppDispatch();
+  const showSmallCheckbox = useAppSelector(selectShowSmallTodoCheckboxes);
   const { todo } = layout;
   const toPx = (minutes: number) => (minutes / 60) * hourHeight;
   const height = toPx(layout.height);
   const stripe = compact ? 4 : 5;
+  /** 체크칸이 없는 작은 칸에서 완료를 알리는 표시 */
+  const isMarked = todo.completed && !showSmallCheckbox;
   const titleRef = useRef<HTMLButtonElement>(null);
   const openForm = (event: MouseEvent) => {
     event.stopPropagation();
@@ -81,7 +86,7 @@ export default function TimetableTodoBlock({ layout, category, hourHeight, fontS
         {/* 여유 있는 칸: 띠 옆 폭 24px × 전체 높이가 완료 영역. 작은 칸: 영역 없이 체크칸만 (D-154) */}
         <label
           onClick={(event) => event.stopPropagation()}
-          className={`contents shrink-0 cursor-pointer todo-roomy:flex todo-roomy:h-full todo-roomy:w-6 todo-roomy:items-start todo-roomy:justify-center ${compact ? 'todo-roomy:ml-1' : 'todo-roomy:ml-[5px]'}`}
+          className={`${showSmallCheckbox ? 'contents' : 'hidden'} shrink-0 cursor-pointer todo-roomy:flex todo-roomy:h-full todo-roomy:w-6 todo-roomy:items-start todo-roomy:justify-center ${compact ? 'todo-roomy:ml-1' : 'todo-roomy:ml-[5px]'}`}
         >
           <input
             type="checkbox"
@@ -94,15 +99,20 @@ export default function TimetableTodoBlock({ layout, category, hourHeight, fontS
         <button
           ref={titleRef}
           type="button"
-          aria-label={`${todo.title} Todo, ${timeText(todo, clock)}`}
+          aria-label={`${todo.title} Todo, ${timeText(todo, clock)}${isMarked ? ', 완료' : ''}`}
           title={todo.title}
-          className="white-area flex h-full min-w-0 flex-1 items-start overflow-hidden pl-1 pr-0.5 pt-0.5 text-left font-semibold todo-roomy:pl-0.5"
+          className={`white-area flex h-full min-w-0 flex-1 items-start overflow-hidden ${showSmallCheckbox ? 'pl-1' : compact ? 'pl-[7px]' : 'pl-2'} pr-0.5 pt-0.5 text-left font-semibold todo-roomy:pl-0.5`}
           style={{ fontSize: `${fontSize}px` }}
         >
           <span
             className={`overflow-hidden break-all leading-[1.25] ${todo.completed ? 'text-tp-muted line-through' : ''}`}
             style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lineClampFor(height - GAP * 2, fontSize) }}
           >
+            {isMarked && (
+              <span aria-hidden="true" className="todo-roomy:hidden">
+                {'✓ '}
+              </span>
+            )}
             {todo.title}
           </span>
         </button>

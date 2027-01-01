@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   timeFormat: '24H',
   slotMinutes: 60,
   showWeekNumbers: true,
+  showSmallTodoCheckboxes: true,
   darkMode: false,
   colorTheme: 'GREEN',
   sidebarOpen: true,
@@ -35,15 +36,26 @@ export const SETTINGS_SAVE_FAILED = '설정을 저장하지 못해 이전 값으
 
 interface SettingsState {
   value: Settings;
+  /** 서버가 작은 Todo 체크칸 설정을 아는지. 읽은 설정에 항목이 있을 때만 true → 선택란을 보인다 (D-155) */
+  supportsSmallTodoCheckboxes: boolean;
   status: 'idle' | 'loading' | 'loaded' | 'failed';
 }
 
-const initialState: SettingsState = { value: DEFAULT_SETTINGS, status: 'idle' };
+const initialState: SettingsState = { value: DEFAULT_SETTINGS, supportsSmallTodoCheckboxes: false, status: 'idle' };
 
 type SettingsKey = keyof Settings;
 const keysOf = (patch: SettingsUpdateRequest) => Object.keys(patch) as SettingsKey[];
 const pick = (settings: Settings, keys: SettingsKey[]): SettingsUpdateRequest =>
   Object.fromEntries(keys.map((key) => [key, settings[key]])) as SettingsUpdateRequest;
+
+/** 이 항목을 모르는 예전 서버는 PATCH를 무시하고 200을 준다 → 읽은 값·저장 응답에 정말 있는지 본다 (08 §9, D-155) */
+const SMALL_TODO = 'showSmallTodoCheckboxes';
+/** 읽은 설정. 빠진 항목은 기본값으로 채우되, 작은 Todo 체크칸이 정말 있었는지는 따로 남긴다 (실제 false와 누락을 구분) */
+const readSettings = (received: Partial<Settings>) => {
+  const isSupported = typeof received[SMALL_TODO] === 'boolean';
+  const value: Settings = { ...DEFAULT_SETTINGS, ...received };
+  return { isSupported, value: isSupported ? value : { ...value, [SMALL_TODO]: DEFAULT_SETTINGS[SMALL_TODO] } };
+};
 
 /**
  * 저장 결과 (#463, D-149)
@@ -118,8 +130,17 @@ const runRecheck = async (queue: SaveQueue, isStale: () => boolean, dispatch: (a
   const value = await settingsApi.get().catch(() => null);
   if (isStale()) return void dropQueue(queue);
   if (queue.version !== version) return;
-  if (!value) return finishRecheck(queue, 'unconfirmed');
-  dispatch(applySettings(pick({ ...DEFAULT_SETTINGS, ...value }, [...lost])));
+  if (!value) {
+    // 숨김이 저장됐는지 모르면 선택란 없이 표시로 동작한다 (D-155)
+    if (lost.has(SMALL_TODO)) {
+      dispatch(applySettings({ [SMALL_TODO]: DEFAULT_SETTINGS[SMALL_TODO] }));
+      dispatch(smallTodoCheckboxSupportRead(false));
+    }
+    return finishRecheck(queue, 'unconfirmed');
+  }
+  const read = readSettings(value);
+  dispatch(applySettings(pick(read.value, [...lost, SMALL_TODO])));
+  dispatch(smallTodoCheckboxSupportRead(read.isSupported));
   lost.forEach((key) => confirmed.delete(key));
   lost.clear();
   finishRecheck(queue, 'rechecked');
@@ -150,11 +171,12 @@ const runSave = async (
   });
   dispatch(applySettings(patch));
 
-  const send = async (): Promise<'saved' | 'rejected' | 'lost' | 'stale'> => {
+  const send = async (): Promise<'saved' | 'ignored' | 'rejected' | 'lost' | 'stale'> => {
     if (isStale()) return 'stale';
     try {
-      await settingsApi.update(patch);
-      return isStale() ? 'stale' : 'saved';
+      const reply: Partial<Settings> | null | undefined = await settingsApi.update(patch);
+      if (isStale()) return 'stale';
+      return SMALL_TODO in patch && reply?.[SMALL_TODO] !== patch[SMALL_TODO] ? 'ignored' : 'saved';
     } catch (error) {
       if (isStale()) return 'stale';
       return isResultUnknown(error) ? 'lost' : 'rejected';
@@ -171,12 +193,13 @@ const runSave = async (
     keys.forEach((key) => lost.add(key));
     queue.recheck ??= newRecheck();
   }
-  if (outcome === 'saved') {
-    keys.forEach((key) => confirmed.set(key, patch[key]));
-    if (!queue.recheck) keys.forEach((key) => lost.delete(key));
-  }
-  if (outcome === 'rejected' && mine().length > 0) {
-    dispatch(applySettings(Object.fromEntries(mine().map((key) => [key, confirmed.get(key)])) as SettingsUpdateRequest));
+  // ignored: 응답은 왔지만 작은 Todo 체크칸만 저장되지 않았다 (D-155)
+  const savedKeys = outcome === 'saved' ? keys : outcome === 'ignored' ? keys.filter((key) => key !== SMALL_TODO) : [];
+  savedKeys.forEach((key) => confirmed.set(key, patch[key]));
+  if (!queue.recheck) savedKeys.forEach((key) => lost.delete(key));
+  const reverted = outcome === 'rejected' || outcome === 'ignored' ? mine().filter((key) => !savedKeys.includes(key)) : [];
+  if (reverted.length > 0) {
+    dispatch(applySettings(Object.fromEntries(reverted.map((key) => [key, confirmed.get(key)])) as SettingsUpdateRequest));
   }
 
   const isUnsure = keys.some((key) => lost.has(key));
@@ -185,7 +208,10 @@ const runSave = async (
   mine().forEach((key) => {
     if (!lost.has(key)) confirmed.delete(key);
   });
-  const result = recheck ? await recheck : outcome === 'saved' ? 'saved' : isUnsure ? 'unconfirmed' : 'failed';
+  const answer = recheck ? await recheck : outcome === 'saved' ? 'saved' : isUnsure ? 'unconfirmed' : 'failed';
+  // 다시 읽었어도 이 항목이 없으면 저장 여부는 모른다 (D-155)
+  const isStillUnknown = answer === 'rechecked' && SMALL_TODO in patch && !getState().settings.supportsSmallTodoCheckboxes;
+  const result: SaveResult = isStillUnknown ? 'unconfirmed' : answer;
   return mine().length > 0 ? result : 'superseded';
 };
 
@@ -206,7 +232,7 @@ export const fetchSettings = createAsyncThunk<Settings, void, { state: SaveState
     const savingAtStart = new Set(confirmed.keys());
     const latestAtStart = new Map(latest);
     try {
-      const value = { ...DEFAULT_SETTINGS, ...(await settingsApi.get()) };
+      const { value, isSupported } = readSettings(await settingsApi.get());
       if (isStale()) return rejectWithValue('');
       const current = getState().settings.value;
       // 남은 저장 없이 시작해 그대로 끝난 읽기는 새로고침과 같다 → 저장 여부를 모르던 항목도 읽은 값으로 (#521)
@@ -221,6 +247,7 @@ export const fetchSettings = createAsyncThunk<Settings, void, { state: SaveState
       const next: Settings = { ...value, ...pick(current, kept) };
       // 고르는 것과 반영을 한 번에 — 그 사이 저장 결과가 끼어들지 않게
       dispatch(applySettings(next));
+      if (!kept.includes(SMALL_TODO)) dispatch(smallTodoCheckboxSupportRead(isSupported));
       return next;
     } catch (error) {
       if (isStale()) return rejectWithValue('');
@@ -258,6 +285,10 @@ const settingsSlice = createSlice({
     applySettings(state, action: PayloadAction<SettingsUpdateRequest>) {
       state.value = { ...state.value, ...action.payload };
     },
+    /** 읽은 설정에 작은 Todo 체크칸 항목이 있었는지 (D-155) */
+    smallTodoCheckboxSupportRead(state, action: PayloadAction<boolean>) {
+      state.supportsSmallTodoCheckboxes = action.payload;
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -273,13 +304,17 @@ const settingsSlice = createSlice({
   },
 });
 
-export const { applySettings } = settingsSlice.actions;
+export const { applySettings, smallTodoCheckboxSupportRead } = settingsSlice.actions;
 
 export const selectSettings = (state: { settings: SettingsState }) => state.settings.value;
 /** 주 시작 요일 (SET-01): 월간·주간·목록·미니 달력·주간 목표 Todo가 따른다 */
 export const selectWeekStartDay = (state: { settings: SettingsState }) => state.settings.value.weekStartDay;
 /** 월간·PC 주간 주차 표시 (D-130). 예전 서버가 안 보내도 fetchSettings가 기본값(true)으로 채운다 (D-136) */
 export const selectShowWeekNumbers = (state: { settings: SettingsState }) => state.settings.value.showWeekNumbers;
+/** 시간표의 작은 칸에도 Todo 체크칸을 그릴지 (D-154) */
+export const selectShowSmallTodoCheckboxes = (state: { settings: SettingsState }) => state.settings.value.showSmallTodoCheckboxes;
+/** 달력 설정에 작은 Todo 체크칸 선택란을 보일지 (D-155) */
+export const selectSupportsSmallTodoCheckboxes = (state: { settings: SettingsState }) => state.settings.supportsSmallTodoCheckboxes;
 export const selectSidebarItems = (state: { settings: SettingsState }) => state.settings.value.sidebarItems;
 export const selectSidebarOpenSetting = (state: { settings: SettingsState }) => state.settings.value.sidebarOpen;
 

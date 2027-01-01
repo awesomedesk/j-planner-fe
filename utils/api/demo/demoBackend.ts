@@ -26,6 +26,7 @@ const DEMO_SETTINGS: Settings = {
   timeFormat: '24H',
   slotMinutes: 60,
   showWeekNumbers: true,
+  showSmallTodoCheckboxes: true,
   darkMode: false,
   colorTheme: 'GREEN',
   sidebarOpen: true,

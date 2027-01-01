@@ -168,7 +168,10 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
     `schedule` or `todo`; Todos repeat every day of their range, past-midnight part shows on the next day), `common/TimetableTodoBlock`
     (stripe + white + item-color border + checkbox; title → `onOpenTodo` prop from AppShell). Completion area (D-152·154, design v1.12, #537): by the
     block's own inner size, not screen width — `todo-roomy:` (container query, ≥52×24px, `tailwind.config.ts`) gives one `label` 24px × full height, smaller
-    blocks keep the 10/13px checkbox only; everything else in the block opens the edit dialog. The show/hide setting (stage 2, D-155) waits for BE #536.
+    blocks keep the 10/13px checkbox only; everything else in the block opens the edit dialog. Setting `showSmallTodoCheckboxes`
+    (D-154·155, default true): off → small blocks draw no checkbox, the title gets `✓` and the name '완료'; roomy blocks stay the same. An old server drops the field and still
+    answers 200, so `settingsSlice` checks it in GET and PATCH replies: `supportsSmallTodoCheckboxes` (field really read) shows the choice; missing/different PATCH reply = failed + reverted;
+    lost reply and the re-read fails or lacks it → choice hidden, checkboxes shown, '저장 여부를 확인하지 못했어요' stays.
     Edit dialog '완료로 표시/완료 취소' (D-151) = `useTodoCompletion` in `useTodoForm`: saved at once, one request at a time (`isBusy`), closes only when not dirty. After saving a Todo call `refreshTodos()`
     (box + timetable); `setTodoCompleted` updates both lists.
   - Mobile day Todo tab agenda (US-17, D-022 · MO-10 ③): `common/DayAgendaList` under the Todo box — schedules + timed Todos of that

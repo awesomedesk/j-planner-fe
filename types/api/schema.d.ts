@@ -1081,6 +1081,8 @@ export interface components {
             slotMinutes: 30 | 60;
             /** @description 월간·PC 주간의 ISO 주차 표시 (D-130). 기본 true */
             showWeekNumbers: boolean;
+            /** @description 시간표의 작은 칸에도 Todo 체크칸 표시 (D-154). 기본 true */
+            showSmallTodoCheckboxes: boolean;
             darkMode: boolean;
             /** @enum {string} */
             colorTheme: "GREEN" | "BROWN" | "GRAY";
@@ -1102,6 +1104,8 @@ export interface components {
             slotMinutes?: 30 | 60;
             /** @description 월간·PC 주간의 ISO 주차 표시 (D-130). 기본 true */
             showWeekNumbers?: boolean;
+            /** @description 시간표의 작은 칸에도 Todo 체크칸 표시 (D-154). 기본 true */
+            showSmallTodoCheckboxes?: boolean;
             darkMode?: boolean;
             /** @enum {string} */
             colorTheme?: "GREEN" | "BROWN" | "GRAY";
