@@ -137,7 +137,7 @@ describe('다시 로그인 창의 [구글로 계속하기] (US-36 AC4, D-072·D-
     popupSays(popup, 'GOOGLE_NOT_REGISTERED');
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('이 구글 계정으로 가입된 계정이 없어요');
-    expect(within(dialog).getByLabelText('비밀번호')).toHaveFocus(); // v1.13
+    await waitFor(() => expect(within(dialog).getByLabelText('비밀번호')).toHaveFocus()); // v1.13
     expect(within(dialog).getByLabelText('비밀번호')).toHaveAccessibleDescription('이 구글 계정으로 가입된 계정이 없어요');
   });
 
