@@ -9,6 +9,7 @@ import { SEED_SCHEDULES } from '@/test/seed';
 import { stripedBackground } from '@/test/style';
 import { goToday, moveView, selectDate, setCategoryFilter, setTimetableTopMinutes, setViewMode } from '@store/slices/calendarSlice';
 import { fetchCategories } from '@store/slices/categorySlice';
+import { applySettings } from '@store/slices/settingsSlice';
 import { makeStore } from '@store/store';
 
 import CalendarWeekly from './CalendarWeekly';
@@ -406,6 +407,33 @@ describe('시간표의 Todo 블록 (US-15, D-007 · D-019 · D-027)', () => {
     // 작은 칸에서는 영역이 없고 체크칸만, 여유 있는 칸에서는 폭 24px × 전체 높이 (실제 크기는 Chrome에서 잰다)
     expect(area).toHaveClass('contents', 'todo-roomy:flex', 'todo-roomy:w-6', 'todo-roomy:h-full');
     expect(check).toHaveClass('h-[10px]', 'todo-roomy:h-[14px]');
+  });
+
+  it("작은 체크칸을 숨기면 작은 칸에는 체크칸 없이 제목 앞 ✓, 이름에 '완료'. 여유 있는 칸의 24px 영역은 그대로 (D-154, v1.12, #537)", async () => {
+    const { user, store, onOpenTodo, api } = await setupTodos('mobile');
+    const day = within(column('9월 25일 (금)'));
+    const check = day.getByRole('checkbox', { name: '기획서 초안 완료' });
+    await user.click(check);
+    await waitFor(() => expect(api.calls('PATCH /todos/:id')).toHaveLength(1));
+    expect(day.queryByText('✓')).not.toBeInTheDocument(); // 표시일 때는 체크칸이 알린다
+    act(() => void store.dispatch(applySettings({ showSmallTodoCheckboxes: false })));
+    // 작은 칸에서는 체크칸을 그리지 않는다 (실제 크기에 따른 모습은 Chrome에서 확인)
+    const area = check.closest('label') as HTMLElement;
+    expect(area).toHaveClass('hidden', 'todo-roomy:flex', 'todo-roomy:w-6');
+    expect(area).not.toHaveClass('contents');
+    const mark = day.getByText('✓');
+    expect(mark).toHaveAttribute('aria-hidden', 'true');
+    expect(mark).toHaveClass('todo-roomy:hidden');
+    await user.click(day.getByRole('button', { name: '기획서 초안 Todo, 11:00~12:30, 완료' }));
+    expect(onOpenTodo).toHaveBeenCalledTimes(1);
+  });
+
+  it('작은 체크칸을 숨겨도 완료하지 않은 Todo에는 ✓도 완료라는 이름도 없다 (#537)', async () => {
+    const { store } = await setupTodos('mobile');
+    act(() => void store.dispatch(applySettings({ showSmallTodoCheckboxes: false })));
+    const day = within(column('9월 25일 (금)'));
+    expect(day.queryByText('✓')).not.toBeInTheDocument();
+    expect(day.getByRole('button', { name: '기획서 초안 Todo, 11:00~12:30' })).toBeInTheDocument();
   });
 
   it('모바일 7칸에서도 체크박스가 있다', async () => {

@@ -57,6 +57,11 @@ const openFromPcMenu = async (user: User) => {
   await user.click(within(screen.getByRole('dialog', { name: '설정 및 계정' })).getByRole('button', { name: '달력 설정' }));
   return screen.getByRole('region', { name: '달력 설정' });
 };
+type Panel = Pick<ReturnType<typeof within>, 'getByRole'>;
+/** [표시][숨김]은 주차 표시와 작은 Todo 체크칸에 모두 있어 묶음 이름으로 찾는다 */
+const weekNumberChoice = (panel: Panel, name: '표시' | '숨김') => within(panel.getByRole('group', { name: '주차 표시' })).getByRole('radio', { name });
+const SMALL = /^작은 Todo 체크칸/;
+const smallChoice = (panel: Panel, name: '표시' | '숨김') => within(panel.getByRole('group', { name: SMALL })).getByRole('radio', { name });
 const lastPatch = (api: Awaited<ReturnType<typeof setup>>['api']) => api.calls('PATCH /settings').at(-1)?.body;
 
 describe('달력 설정 패널 — PC (US-26, #396 3dbb81f · v1.3.1)', () => {
@@ -69,13 +74,13 @@ describe('달력 설정 패널 — PC (US-26, #396 3dbb81f · v1.3.1)', () => {
     expect(within(panel).getByText('바꾸면 바로 저장되고 달력에 적용돼요.')).toBeInTheDocument();
   });
 
-  it('항목 순서: 주 시작 요일 · 주차 표시(D-130 v1.8) · 처음 화면 · 시간 표시 · 시간표 칸 · 다크 모드 · 색 테마 · 사이드바 섹션 · 카테고리 관리, 지금 값이 골라져 있다', async () => {
+  it('항목 순서: 주 시작 요일 · 주차 표시(D-130 v1.8) · 처음 화면 · 시간 표시 · 시간표 칸 · 작은 Todo 체크칸(D-154) · 다크 모드 · 색 테마 · 사이드바 섹션 · 카테고리 관리, 지금 값이 골라져 있다', async () => {
     const { user } = await setup();
     const panel = await openFromPcMenu(user);
     const groups = within(panel).getAllByRole('group').map((group) => group.getAttribute('aria-label') ?? group.querySelector('legend')?.textContent?.trim());
-    expect(groups).toEqual(['주 시작 요일', '주차 표시', '처음 화면', '시간 표시', '시간표 칸 주·일간 눈금선 간격', '색 테마']);
+    expect(groups).toEqual(['주 시작 요일', '주차 표시', '처음 화면', '시간 표시', '시간표 칸 주·일간 눈금선 간격', '작은 Todo 체크칸 주·일간 시간표', '색 테마']);
     expect(within(panel).getByRole('radio', { name: '일요일' })).toBeChecked();
-    expect(within(panel).getByRole('radio', { name: '표시' })).toBeChecked();
+    expect(weekNumberChoice(within(panel), '표시')).toBeChecked();
     expect(within(panel).getByRole('radio', { name: '월간' })).toBeChecked();
     expect(within(panel).getByRole('radio', { name: /24시간/ })).toBeChecked();
     expect(within(panel).getByRole('radio', { name: '1시간' })).toBeChecked();
@@ -389,7 +394,7 @@ describe('주차 표시 (D-130·136, #458 승인 b29d91e week-numbers.html · v1
   it("패널 '주 시작 요일' 아래 [표시][숨김] → 숨김을 고르면 이 항목만 PATCH하고 월간에서 바로 사라진다", async () => {
     const { user, api } = await setup();
     const panel = await openFromPcMenu(user);
-    await user.click(within(panel).getByRole('radio', { name: '숨김' }));
+    await user.click(weekNumberChoice(within(panel), '숨김'));
     expect(screen.queryByText('39주차')).not.toBeInTheDocument();
     await waitFor(() => expect(lastPatch(api)).toEqual({ showWeekNumbers: false }));
     expect(await within(panel).findByText('저장했어요.')).toBeInTheDocument();
@@ -398,9 +403,9 @@ describe('주차 표시 (D-130·136, #458 승인 b29d91e week-numbers.html · v1
   it('저장에 실패하면 표시로 되돌리고 안내한다', async () => {
     const { user } = await setup({ patch: () => problem(500, 'INTERNAL_ERROR', '잠시 후 다시 시도해 주세요.') });
     const panel = await openFromPcMenu(user);
-    await user.click(within(panel).getByRole('radio', { name: '숨김' }));
+    await user.click(weekNumberChoice(within(panel), '숨김'));
     expect(await within(panel).findByText('주차 표시: 저장하지 못해 이전 값으로 되돌렸어요. 다시 바꿔 주세요.')).toBeInTheDocument();
-    expect(within(panel).getByRole('radio', { name: '표시' })).toBeChecked();
+    expect(weekNumberChoice(within(panel), '표시')).toBeChecked();
     expect(screen.getByText('39주차')).toBeInTheDocument();
   });
 
@@ -424,9 +429,9 @@ describe('설정을 응답 전에 연달아 바꿀 때 (SET-05, D-136, #463)', (
         ),
     });
     const panel = within(await openFromPcMenu(view.user));
-    await view.user.click(panel.getByRole('radio', { name: '숨김' }));
+    await view.user.click(weekNumberChoice(panel, '숨김'));
     expect(screen.queryByText('39주차')).not.toBeInTheDocument();
-    await view.user.click(panel.getByRole('radio', { name: '표시' }));
+    await view.user.click(weekNumberChoice(panel, '표시'));
     return { ...view, panel, replies };
   };
 
@@ -437,7 +442,7 @@ describe('설정을 응답 전에 연달아 바꿀 때 (SET-05, D-136, #463)', (
     expect(panel.getByRole('status')).toBeEmptyDOMElement();
     replies[1](false);
     await waitFor(() => expect(panel.getByRole('status')).toHaveTextContent(FAILED));
-    expect(panel.getByRole('radio', { name: '표시' })).toBeChecked();
+    expect(weekNumberChoice(panel, '표시')).toBeChecked();
     expect(screen.getByText('39주차')).toBeInTheDocument();
   });
 
@@ -448,7 +453,7 @@ describe('설정을 응답 전에 연달아 바꿀 때 (SET-05, D-136, #463)', (
     expect(panel.getByRole('status')).toBeEmptyDOMElement();
     replies[1](true);
     await waitFor(() => expect(panel.getByRole('status')).toHaveTextContent('저장했어요.'));
-    expect(panel.getByRole('radio', { name: '표시' })).toBeChecked();
+    expect(weekNumberChoice(panel, '표시')).toBeChecked();
     expect(api.calls('PATCH /settings').map((call) => call.body)).toEqual([{ showWeekNumbers: false }, { showWeekNumbers: true }]);
   });
 
@@ -462,7 +467,7 @@ describe('설정을 응답 전에 연달아 바꿀 때 (SET-05, D-136, #463)', (
         ),
     });
     const panel = within(await openFromPcMenu(view.user));
-    await view.user.click(panel.getByRole('radio', { name: '숨김' }));
+    await view.user.click(weekNumberChoice(panel, '숨김'));
     await view.user.click(panel.getByRole('radio', { name: '월요일' }));
     return { ...view, panel, replies };
   };
@@ -478,11 +483,11 @@ describe('설정을 응답 전에 연달아 바꿀 때 (SET-05, D-136, #463)', (
     replies[2](true);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(panel.getByRole('status')).toHaveTextContent(FAILED);
-    expect(panel.getByRole('radio', { name: '표시' })).toBeChecked();
+    expect(weekNumberChoice(panel, '표시')).toBeChecked();
     expect(panel.getByRole('radio', { name: '월요일' })).toBeChecked();
 
     // 실패한 항목을 다시 바꾸면 지난 안내를 지우고, 저장되면 '저장했어요.'
-    await user.click(panel.getByRole('radio', { name: '숨김' }));
+    await user.click(weekNumberChoice(panel, '숨김'));
     expect(panel.getByRole('status')).toBeEmptyDOMElement();
     await waitFor(() => expect(replies).toHaveLength(4));
     replies[3](true);
@@ -496,7 +501,7 @@ describe('설정을 응답 전에 연달아 바꿀 때 (SET-05, D-136, #463)', (
     await waitFor(() => expect(replies).toHaveLength(2));
     replies[1](false);
     await waitFor(() => expect(panel.getByRole('status')).toHaveTextContent('주 시작 요일: 저장하지 못해 이전 값으로 되돌렸어요. 다시 바꿔 주세요.'));
-    expect(panel.getByRole('radio', { name: '숨김' })).toBeChecked();
+    expect(weekNumberChoice(panel, '숨김')).toBeChecked();
     expect(panel.getByRole('radio', { name: '일요일' })).toBeChecked();
   });
 
@@ -536,9 +541,9 @@ describe('설정 저장의 응답을 받지 못했을 때 안내 (US-26, D-149, 
       () => problem(500, 'INTERNAL', '실패'),
       (body) => ('showWeekNumbers' in body ? lost() : json(200, DEFAULT_SETTINGS))
     );
-    await user.click(panel.getByRole('radio', { name: '숨김' }));
+    await user.click(weekNumberChoice(panel, '숨김'));
     await waitFor(() => expect(panel.getByRole('status')).toHaveTextContent(`주차 표시: ${UNCONFIRMED}`));
-    expect(panel.getByRole('radio', { name: '숨김' })).toBeChecked();
+    expect(weekNumberChoice(panel, '숨김')).toBeChecked();
     await user.click(panel.getByRole('radio', { name: '월요일' }));
     await waitFor(() => expect(api.calls('PATCH /settings')).toHaveLength(2));
     await new Promise((resolve) => setTimeout(resolve, 30));
@@ -548,9 +553,9 @@ describe('설정 저장의 응답을 받지 못했을 때 안내 (US-26, D-149, 
 
   it('다시 읽으면 서버 값으로 맞추고, 저장됐다고 단정하지 않는 안내를 보인다', async () => {
     const { user, api, panel } = await open(() => json(200, DEFAULT_SETTINGS), lost);
-    await user.click(panel.getByRole('radio', { name: '숨김' }));
+    await user.click(weekNumberChoice(panel, '숨김'));
     await waitFor(() => expect(panel.getByRole('status').textContent).toBe('주차 표시: 응답이 없어 설정을 다시 불러왔어요. 불러온 때의 값이라 새로고침하면 달라질 수 있어요.'));
-    expect(panel.getByRole('radio', { name: '표시' })).toBeChecked();
+    expect(weekNumberChoice(panel, '표시')).toBeChecked();
     expect(api.calls('PATCH /settings')).toHaveLength(1);
     expect(api.calls('GET /settings')).toHaveLength(1);
   });
@@ -560,7 +565,7 @@ describe('설정 저장의 응답을 받지 못했을 때 안내 (US-26, D-149, 
       () => problem(500, 'INTERNAL', '실패'),
       (body) => ('showWeekNumbers' in body ? lost() : problem(400, 'VALIDATION_FAILED', '거절'))
     );
-    await user.click(panel.getByRole('radio', { name: '숨김' }));
+    await user.click(weekNumberChoice(panel, '숨김'));
     await user.click(panel.getByRole('radio', { name: '월요일' }));
     await waitFor(() => expect(panel.getByRole('status')).toHaveTextContent(`주차 표시: ${UNCONFIRMED}`));
     expect(panel.getByRole('status')).toHaveTextContent('주 시작 요일: 저장하지 못해 이전 값으로 되돌렸어요. 다시 바꿔 주세요.');
@@ -583,7 +588,7 @@ describe('설정 화면을 떠난 뒤 온 저장 결과 (US-26, D-149, #521)', (
       reread: () => (readOk ? json(200, DEFAULT_SETTINGS) : problem(500, 'INTERNAL', '실패')),
     });
     const panel = await openFromPcMenu(view.user);
-    await view.user.click(within(panel).getByRole('radio', { name: '숨김' }));
+    await view.user.click(weekNumberChoice(within(panel), '숨김'));
     return { ...view, panel, answer: (kind: Kind) => answer(kind) };
   };
   const close = (user: User) => user.click(screen.getByRole('button', { name: '달력 설정 닫기' }));
@@ -621,5 +626,79 @@ describe('설정 화면을 떠난 뒤 온 저장 결과 (US-26, D-149, #521)', (
     answer('reject');
     await waitFor(() => expect(within(again).getByRole('status')).toHaveTextContent('주차 표시: 저장하지 못해'));
     expect(messages(store)).toEqual([]);
+  });
+});
+
+describe('작은 Todo 체크칸 설정 (US-15·26, D-154·155, v1.12, #537)', () => {
+  const UNCONFIRMED = '작은 Todo 체크칸: 저장 여부를 확인하지 못했어요. 새로고침해서 확인해 주세요.';
+  const FAILED = '작은 Todo 체크칸: 저장하지 못해 이전 값으로 되돌렸어요. 다시 바꿔 주세요.';
+  /** 이 항목을 모르는 예전 서버의 설정 */
+  const { showSmallTodoCheckboxes: _omit, ...rest } = DEFAULT_SETTINGS;
+  const LEGACY = rest as Settings;
+  const lost = (): MockResponse => {
+    throw new TypeError('Failed to fetch');
+  };
+  const open = async (options: Parameters<typeof setup>[0] = {}) => {
+    const view = await setup(options);
+    return { ...view, panel: within(await openFromPcMenu(view.user)) };
+  };
+  const expectHidden = (panel: ReturnType<typeof within>) => expect(panel.queryByRole('group', { name: SMALL })).not.toBeInTheDocument();
+
+  it("'시간표 칸' 다음에 [표시][숨김]과 설명. 숨김을 고르면 이 항목만 PATCH하고 '저장했어요.'", async () => {
+    const { user, api, panel } = await open();
+    expect(smallChoice(panel, '표시')).toBeChecked();
+    expect(panel.getByRole('group', { name: SMALL })).toHaveAccessibleDescription('좁거나 낮은 블록의 작은 체크칸이에요. 숨기면 블록을 눌러 수정 창에서 완료해요.');
+    await user.click(smallChoice(panel, '숨김'));
+    await waitFor(() => expect(panel.getByRole('status')).toHaveTextContent('저장했어요.'));
+    expect(api.calls('PATCH /settings').map((call) => call.body)).toEqual([{ showSmallTodoCheckboxes: false }]);
+    expect(smallChoice(panel, '숨김')).toBeChecked();
+  });
+
+  it('서버에 저장된 숨김은 숨김으로 보인다 (누락과 구분)', async () => {
+    const { panel } = await open({ settings: { ...DEFAULT_SETTINGS, showSmallTodoCheckboxes: false } });
+    expect(smallChoice(panel, '숨김')).toBeChecked();
+  });
+
+  it('응답에 항목이 없는 예전 서버면 이 선택란만 없고, 기본값을 서버로 보내지 않는다', async () => {
+    const { user, api, panel } = await open({ settings: LEGACY });
+    expectHidden(panel);
+    await user.click(panel.getByRole('radio', { name: '30분' }));
+    await waitFor(() => expect(lastPatch(api)).toEqual({ slotMinutes: 30 }));
+    expectHidden(panel);
+  });
+
+  it('저장 응답에 항목이 없으면 되돌리고, 실패 안내와 선택란을 남긴다', async () => {
+    const { user, panel } = await open({ patch: () => json(200, LEGACY) });
+    await user.click(smallChoice(panel, '숨김'));
+    await waitFor(() => expect(panel.getByRole('status')).toHaveTextContent(FAILED));
+    expect(smallChoice(panel, '표시')).toBeChecked();
+  });
+
+  it.each([
+    ['다시 읽기가 실패하면', () => problem(500, 'INTERNAL', '실패')],
+    ['다시 읽은 설정에 항목이 없으면', () => json(200, LEGACY)],
+  ])('저장 응답이 없고 %s 선택란은 사라져도 확인 안내는 남고, 초점은 제목으로', async (_, reread) => {
+    const { user, api, panel } = await open({ patch: lost, reread });
+    await user.click(smallChoice(panel, '숨김'));
+    await waitFor(() => expect(panel.getByRole('status').textContent).toBe(UNCONFIRMED));
+    expectHidden(panel);
+    expect(panel.getByRole('heading', { name: '달력 설정' })).toHaveFocus();
+    expect(api.calls('PATCH /settings')).toHaveLength(1);
+    expect(api.calls('GET /settings')).toHaveLength(2);
+  });
+
+  it('함께 확인하던 다른 항목을 다시 읽었어도, 이 항목의 확인 안내를 바꾸지 않는다', async () => {
+    const { user, panel } = await open({ patch: lost, reread: () => json(200, LEGACY) });
+    await user.click(smallChoice(panel, '숨김'));
+    await user.click(panel.getByRole('radio', { name: '월요일' }));
+    await waitFor(() => expect(panel.getByRole('status')).toHaveTextContent('주 시작 요일: 응답이 없어 설정을 다시 불러왔어요.'));
+    expect(panel.getByRole('status')).toHaveTextContent(UNCONFIRMED);
+  });
+
+  it('둘러보기가 아닌 모바일 설정 화면에도 같은 선택란이 있다', async () => {
+    const { user } = await setup({ width: 390 });
+    await user.click(within(screen.getByRole('banner', { name: '모바일 머리' })).getByRole('button', { name: '설정 및 계정' }));
+    await user.click(screen.getByRole('button', { name: '달력 설정' }));
+    expect(smallChoice(within(screen.getByRole('dialog', { name: '달력 설정' })), '표시')).toBeChecked();
   });
 });

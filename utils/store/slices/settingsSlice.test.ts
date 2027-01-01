@@ -9,7 +9,7 @@ import { makeStore } from '@store/store';
 import { sessionRenewed } from './authSlice';
 import { selectNotices } from './noticeSlice';
 import { selectColorTheme, selectDarkMode } from './themeSlice';
-import { applySettings, DEFAULT_SETTINGS, fetchSettings, saveSettings, saveSettingsQuietly, selectSettings, selectSidebarItems } from './settingsSlice';
+import { applySettings, DEFAULT_SETTINGS, fetchSettings, saveSettings, saveSettingsQuietly, selectSettings, selectSidebarItems, selectSupportsSmallTodoCheckboxes } from './settingsSlice';
 
 afterEach(() => installDemoMode(null));
 
@@ -32,6 +32,7 @@ describe('설정 store (08 §9 /settings, US-21·26)', () => {
       timeFormat: '24H',
       slotMinutes: 60,
       showWeekNumbers: true,
+      showSmallTodoCheckboxes: true,
       darkMode: false,
       colorTheme: 'GREEN',
       sidebarOpen: true,
@@ -722,5 +723,127 @@ describe('저장 여부를 끝내 모르는 항목을 나중에 새로 읽을 �
     patches[1](true);
     await monday;
     expect(selectSettings(store.getState())).toMatchObject({ showWeekNumbers: false, weekStartDay: 'MON' });
+  });
+});
+
+describe('작은 Todo 체크칸 설정을 확인할 수 없을 때 (US-15·26, D-154·155, #537)', () => {
+  const { showSmallTodoCheckboxes: _omit, ...LEGACY } = DEFAULT_SETTINGS;
+  const HIDE: SettingsUpdateRequest = { showSmallTodoCheckboxes: false };
+  const SHOW: SettingsUpdateRequest = { showSmallTodoCheckboxes: true };
+  const lost = () => {
+    throw new TypeError('Failed to fetch');
+  };
+  type Handler = Parameters<typeof mockApi>[0][string];
+  /** 첫 GET은 first, 그다음부터 again */
+  const open = async (first: object, patch: Handler = () => json(200, LEGACY), again: Handler = () => json(200, first)) => {
+    let reads = 0;
+    const api = mockApi({ 'GET /settings': (req) => (reads++ === 0 ? json(200, first) : again(req)), 'PATCH /settings': patch });
+    const store = makeStore();
+    await store.dispatch(fetchSettings());
+    const shown = () => ({ value: selectSettings(store.getState()).showSmallTodoCheckboxes, supported: selectSupportsSmallTodoCheckboxes(store.getState()) });
+    const save = (patchBody: SettingsUpdateRequest) => store.dispatch(saveSettingsQuietly(patchBody)).unwrap();
+    return { api, store, shown, save };
+  };
+  const echo: Handler = (req) => json(200, { ...DEFAULT_SETTINGS, ...(req.body as object) });
+
+  it('처음 읽기 전과 읽기 실패 뒤에는 지원하는지 모르므로 선택란 없이 표시', async () => {
+    mockApi({ 'GET /settings': () => problem(500, 'INTERNAL', '실패') });
+    const store = makeStore();
+    expect(selectSupportsSmallTodoCheckboxes(store.getState())).toBe(false);
+    await store.dispatch(fetchSettings());
+    expect(selectSupportsSmallTodoCheckboxes(store.getState())).toBe(false);
+    expect(selectSettings(store.getState()).showSmallTodoCheckboxes).toBe(true);
+  });
+
+  it.each([
+    ['숨김(false)', { ...DEFAULT_SETTINGS, ...HIDE }, { value: false, supported: true }],
+    ['표시(true)', DEFAULT_SETTINGS, { value: true, supported: true }],
+    ['누락', LEGACY, { value: true, supported: false }],
+    ['null', { ...DEFAULT_SETTINGS, showSmallTodoCheckboxes: null }, { value: true, supported: false }],
+    ['문자열', { ...DEFAULT_SETTINGS, showSmallTodoCheckboxes: 'false' }, { value: true, supported: false }],
+  ])('읽은 값이 %s', async (_, body, expected) => {
+    const { shown } = await open(body);
+    expect(shown()).toEqual(expected);
+  });
+
+  it.each([
+    ['항목이 없으면', () => json(200, LEGACY)],
+    ['보낸 값과 다르면', () => json(200, DEFAULT_SETTINGS)],
+    ['본문이 비었으면', () => json(200, null)],
+  ] as [string, Handler][])('저장 응답에 %s 실패로 보고 되돌리며, 선택란은 다음에 읽을 때까지 남는다', async (_, patch) => {
+    const { api, store, shown, save } = await open(DEFAULT_SETTINGS, patch, () => json(200, LEGACY));
+    expect(await save(HIDE)).toBe('failed');
+    expect(shown()).toEqual({ value: true, supported: true });
+    expect(api.calls('GET /settings')).toHaveLength(1);
+    await store.dispatch(fetchSettings());
+    expect(shown()).toEqual({ value: true, supported: false });
+  });
+
+  it('앞에서 저장된 숨김이 있으면 그 값으로 되돌린다', async () => {
+    let count = 0;
+    const { shown, save } = await open(DEFAULT_SETTINGS, (req) => (count++ === 0 ? echo(req) : json(200, LEGACY)));
+    expect(await save(HIDE)).toBe('saved');
+    expect(await save(SHOW)).toBe('failed');
+    expect(shown().value).toBe(false);
+  });
+
+  it('뒤이어 다시 골랐으면 앞 응답이 뒤의 선택을 덮지 않는다', async () => {
+    let count = 0;
+    const { shown, save } = await open({ ...DEFAULT_SETTINGS, ...HIDE }, (req) => (count++ === 0 ? json(200, LEGACY) : echo(req)));
+    const results = [save(SHOW), save(HIDE)];
+    expect(await Promise.all(results)).toEqual(['superseded', 'saved']);
+    expect(shown()).toEqual({ value: false, supported: true });
+  });
+
+  it('함께 보낸 다른 항목은 저장된 대로 둔다', async () => {
+    const { store, shown, save } = await open(DEFAULT_SETTINGS, () => json(200, { ...LEGACY, slotMinutes: 30 }));
+    expect(await save({ ...HIDE, slotMinutes: 30 })).toBe('failed');
+    expect(shown().value).toBe(true);
+    expect(selectSettings(store.getState()).slotMinutes).toBe(30);
+  });
+
+  it('다른 항목만 바꾼 응답에 이 항목이 없어도 그 저장은 성공이다', async () => {
+    const { shown, save } = await open(DEFAULT_SETTINGS);
+    expect(await save({ slotMinutes: 30 })).toBe('saved');
+    expect(shown()).toEqual({ value: true, supported: true });
+  });
+
+  it.each([
+    ['다시 읽기 실패', () => problem(500, 'INTERNAL', '실패')],
+    ['다시 읽은 값에 항목 누락', () => json(200, LEGACY)],
+  ] as [string, Handler][])('저장 응답이 없고 %s: 선택란 없이 표시로 동작하고, 저장 여부를 모른다고 한다', async (_, again) => {
+    const { api, shown, save } = await open(DEFAULT_SETTINGS, lost, again);
+    expect(await save(HIDE)).toBe('unconfirmed');
+    expect(shown()).toEqual({ value: true, supported: false });
+    expect(api.calls('PATCH /settings')).toHaveLength(1);
+    expect(api.calls('GET /settings')).toHaveLength(2);
+  });
+
+  it('저장 응답이 없어도 다시 읽은 값에 항목이 있으면 그 값으로 맞춘다', async () => {
+    const { shown, save } = await open(DEFAULT_SETTINGS, lost, () => json(200, { ...DEFAULT_SETTINGS, ...HIDE }));
+    expect(await save(HIDE)).toBe('rechecked');
+    expect(shown()).toEqual({ value: false, supported: true });
+  });
+
+  it('확인하지 못한 뒤 새로 읽어 항목이 있으면 선택란과 값이 돌아온다', async () => {
+    let fail = true;
+    const { store, shown, save } = await open(DEFAULT_SETTINGS, lost, () => (fail ? problem(500, 'INTERNAL', '실패') : json(200, { ...DEFAULT_SETTINGS, ...HIDE })));
+    await save(HIDE);
+    fail = false;
+    await store.dispatch(fetchSettings());
+    expect(shown()).toEqual({ value: false, supported: true });
+  });
+
+  it('다시 읽는 동안 계정이 바뀌면 이전 회원의 결과로 선택란을 바꾸지 않는다', async () => {
+    const me = (email: string) => ({ email, name: '가', hasPassword: true, loginMethods: ['EMAIL'] }) as Me;
+    let answer: (value: ReturnType<typeof json>) => void = () => undefined;
+    const { store, shown, save } = await open(DEFAULT_SETTINGS, lost, () => new Promise((resolve) => (answer = resolve)));
+    store.dispatch(sessionRenewed(me('qa-a@example.com')));
+    const result = save(HIDE);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    store.dispatch(sessionRenewed(me('qa-b@example.com')));
+    answer(json(200, LEGACY));
+    expect(await result).toBe('superseded');
+    expect(shown().supported).toBe(true);
   });
 });
