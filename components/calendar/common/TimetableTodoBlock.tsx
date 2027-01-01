@@ -109,8 +109,9 @@ export default function TimetableTodoBlock({ layout, category, hourHeight, fontS
             style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lineClampFor(height - GAP * 2, fontSize) }}
           >
             {isMarked && (
-              <span aria-hidden="true" className="todo-roomy:hidden">
-                {'✓ '}
+              // inline-block: 제목의 취소선이 ✓ 위로 지나가지 않게
+              <span aria-hidden="true" className="mr-0.5 inline-block todo-roomy:hidden">
+                ✓
               </span>
             )}
             {todo.title}

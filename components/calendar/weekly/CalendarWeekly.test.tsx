@@ -423,7 +423,7 @@ describe('시간표의 Todo 블록 (US-15, D-007 · D-019 · D-027)', () => {
     expect(area).not.toHaveClass('contents');
     const mark = day.getByText('✓');
     expect(mark).toHaveAttribute('aria-hidden', 'true');
-    expect(mark).toHaveClass('todo-roomy:hidden');
+    expect(mark).toHaveClass('todo-roomy:hidden', 'inline-block'); // 취소선은 제목에만
     await user.click(day.getByRole('button', { name: '기획서 초안 Todo, 11:00~12:30, 완료' }));
     expect(onOpenTodo).toHaveBeenCalledTimes(1);
   });
