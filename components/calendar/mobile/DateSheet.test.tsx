@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { CATEGORIES } from '@/test/fixtures';
+import { CATEGORIES, loadedDay } from '@/test/fixtures';
 import { renderWithStore } from '@/test/render';
 import { SEED_SCHEDULES } from '@/test/seed';
 import { applySettings } from '@store/slices/settingsSlice';
@@ -14,7 +14,7 @@ const setup = () => {
   renderWithStore(
     <DateSheet
       date="2026-09-25"
-      schedules={SEED_SCHEDULES}
+      day={loadedDay(SEED_SCHEDULES)}
       categoriesById={new Map(CATEGORIES.map((c) => [c.id, c]))}
       onOpenSchedule={vi.fn()}
       onOpenDayPlan={onOpenDayPlan}
@@ -44,7 +44,7 @@ describe('모바일 날짜 시트 (MO-01 ③, US-06)', () => {
     renderWithStore(
       <DateSheet
         date="2026-09-25"
-        schedules={[...SEED_SCHEDULES, trip]}
+        day={loadedDay([...SEED_SCHEDULES, trip])}
         categoriesById={new Map(CATEGORIES.map((c) => [c.id, c]))}
         onOpenSchedule={vi.fn()}
         onOpenDayPlan={vi.fn()}
@@ -105,7 +105,7 @@ describe('빈 날짜 시트 + 추가 안내 (US-30, MO-17, #427 ①)', () => {
     renderWithStore(
       <DateSheet
         date={date}
-        schedules={schedules}
+        day={loadedDay(schedules)}
         categoriesById={new Map(CATEGORIES.map((c) => [c.id, c]))}
         onOpenSchedule={vi.fn()}
         onOpenDayPlan={vi.fn()}
@@ -136,7 +136,7 @@ describe('날짜 시트·폴드 패널의 12시간 시각은 한 줄 (#443 후�
   it("12시간: '오후 12:30'처럼 긴 시각도 줄바꿈 없는 칸, 24시간: 원래 폭 그대로", () => {
     const lunch = { ...SEED_SCHEDULES[0], id: 41, title: '점심', allDay: false, start: '2026-09-25T12:30:00', end: '2026-09-25T13:30:00', url: null };
     const { store } = renderWithStore(
-      <DateSheet date="2026-09-25" schedules={[lunch]} categoriesById={new Map()} onOpenSchedule={vi.fn()} onOpenDayPlan={vi.fn()} onClose={vi.fn()} />
+      <DateSheet date="2026-09-25" day={loadedDay([lunch])} categoriesById={new Map()} onOpenSchedule={vi.fn()} onOpenDayPlan={vi.fn()} onClose={vi.fn()} />
     );
     expect(screen.getByText('12:30')).toHaveClass('w-10');
     expect(screen.getByText('12:30')).not.toHaveClass('max-tablet:whitespace-nowrap');
@@ -159,7 +159,7 @@ describe('작은 날짜 시트에서 + 버튼이 제목을 덮지 않는다 (#44
 
   it('제목은 24시간·12시간 모두 다섯 글자 자리를 지키고, 모자라면 시각 아랫줄로 내려간다', () => {
     const { store } = renderWithStore(
-      <DateSheet date="2026-09-25" schedules={SEED_SCHEDULES} categoriesById={new Map()} onOpenSchedule={vi.fn()} onOpenDayPlan={vi.fn()} onClose={vi.fn()} />
+      <DateSheet date="2026-09-25" day={loadedDay(SEED_SCHEDULES)} categoriesById={new Map()} onOpenSchedule={vi.fn()} onOpenDayPlan={vi.fn()} onClose={vi.fn()} />
     );
     const title = () => screen.getByText('치과');
     expect(title()).toHaveClass('max-tablet:basis-[5em]');
@@ -175,7 +175,7 @@ describe('좁은 날짜 시트에서 링크가 있는 일정도 제목이 다섯
   const plain = { ...linked, id: 52, title: '그냥 회의', url: null };
   const renderSheet = () =>
     renderWithStore(
-      <DateSheet date="2026-09-25" schedules={[linked, plain]} categoriesById={new Map()} onOpenSchedule={vi.fn()} onOpenDayPlan={vi.fn()} onClose={vi.fn()} />
+      <DateSheet date="2026-09-25" day={loadedDay([linked, plain])} categoriesById={new Map()} onOpenSchedule={vi.fn()} onOpenDayPlan={vi.fn()} onClose={vi.fn()} />
     );
 
   it('자리가 모자라면 링크는 시각 줄 오른쪽으로 올라가고 제목이 아랫줄 전체를 쓴다 (12시간은 시각이 길어 더 일찍)', () => {

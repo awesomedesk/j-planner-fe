@@ -33,3 +33,6 @@ export const todo = (overrides: Partial<Todo> & Pick<Todo, 'id'>): Todo => ({
   overdue: false,
   ...overrides,
 });
+
+/** 다 받은 그날 일정 (날짜 시트·폴드 패널의 useDaySchedules 결과) */
+export const loadedDay = (schedules: Schedule[]) => ({ schedules, isFailed: false, isKnown: true, isFiltered: false, onRetry: () => undefined });
