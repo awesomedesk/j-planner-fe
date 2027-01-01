@@ -111,6 +111,104 @@ describe('모바일 3일 보기 (US-29, D-025 · MO-20)', () => {
   });
 });
 
+/** 날짜 · 제목 · 칸 이름. 오늘 = 2월 28일 */
+const FEBRUARY = [
+  {
+    label: '2028년 윤년: 2월 28일 – 3월 1일',
+    year: 2028,
+    previous: { range: 'from=2028-02-25&to=2028-02-27', title: '2월 25일 – 27일', days: ['2월 25일 (금)', '2월 26일 (토)', '2월 27일 (일)'] },
+    current: { range: 'from=2028-02-28&to=2028-03-01', title: '2월 28일 – 3월 1일', days: ['2월 28일 (월)', '2월 29일 (화)', '3월 1일 (수)'] },
+    next: { range: 'from=2028-03-02&to=2028-03-04', title: '3월 2일 – 4일', days: ['3월 2일 (목)', '3월 3일 (금)', '3월 4일 (토)'] },
+    dates: ['2028-02-28', '2028-02-29', '2028-03-01'],
+  },
+  {
+    label: '2027년 평년: 2월 28일 – 3월 2일',
+    year: 2027,
+    previous: { range: 'from=2027-02-25&to=2027-02-27', title: '2월 25일 – 27일', days: ['2월 25일 (목)', '2월 26일 (금)', '2월 27일 (토)'] },
+    current: { range: 'from=2027-02-28&to=2027-03-02', title: '2월 28일 – 3월 2일', days: ['2월 28일 (일)', '3월 1일 (월)', '3월 2일 (화)'] },
+    next: { range: 'from=2027-03-03&to=2027-03-05', title: '3월 3일 – 5일', days: ['3월 3일 (수)', '3월 4일 (목)', '3월 5일 (금)'] },
+    dates: ['2027-02-28', '2027-03-01', '2027-03-02'],
+  },
+];
+
+describe.each(FEBRUARY)('모바일 3일 보기의 2월 끝 — $label (US-29, D-128, #529)', ({ year, previous, current, next, dates }) => {
+  beforeEach(() => vi.setSystemTime(new Date(year, 1, 28, 10, 0)));
+
+  const timetable = () => screen.getByLabelText('3일 시간표');
+  const head = (name: string) => within(timetable()).getByRole('button', { name });
+  const expectDays = async (api: Awaited<ReturnType<typeof setup>>['api'], expected: typeof current) => {
+    expect(mobileTitle()).toBe(expected.title);
+    const columns = within(timetable())
+      .getAllByRole('group')
+      .map((group) => group.getAttribute('aria-label'))
+      .filter((name) => name?.endsWith('시간표'));
+    expect(columns).toEqual(expected.days.map((day) => `${day} 시간표`));
+    await waitFor(() => expect(api.calls('GET /schedules').at(-1)?.query.toString()).toBe(expected.range));
+  };
+
+  it('양방향으로 세 날짜씩: 빠지거나 겹치는 날 없이 넘기고 되돌아온다', async () => {
+    const { api, user } = await setup();
+    await pickView(user, '3일');
+    await expectDays(api, current);
+    swipe(-120);
+    await expectDays(api, next);
+    swipe(120);
+    await expectDays(api, current);
+    swipe(120);
+    await expectDays(api, previous);
+    swipe(-120);
+    await expectDays(api, current);
+  });
+
+  it.each([
+    ['다음', -120],
+    ['이전', 120],
+  ])('%s 묶음에서 [오늘] → 2월 28일이 맨 왼쪽, 일간도 2월 28일', async (_, dx) => {
+    const { api, user, store } = await setup();
+    await pickView(user, '3일');
+    await user.click(head(current.days[2]));
+    swipe(dx);
+    await user.click(within(mobileHeader()).getByRole('button', { name: '오늘' }));
+    await expectDays(api, current);
+    expect(head(current.days[0])).toHaveAttribute('aria-current', 'date');
+    await pickView(user, '일간');
+    expect(store.getState().calendar).toMatchObject({ viewMode: 'DAY', viewDate: dates[0], selectedDate: dates[0] });
+    expect(mobileTitle()).toBe(current.days[0]);
+  });
+
+  it.each([1, 2, 3])('%i번째 칸을 고르고 양쪽으로 넘겼다 돌아와 일간으로 바꾸면 고른 그날', async (nth) => {
+    const index = nth - 1;
+    const { user, store } = await setup();
+    await pickView(user, '3일');
+    await user.click(head(current.days[index]));
+    for (const dx of [-120, 120, 120, -120]) swipe(dx);
+    expect(store.getState().calendar.selectedDate).toBe(dates[index]);
+    await pickView(user, '일간');
+    expect(store.getState().calendar).toMatchObject({ viewMode: 'DAY', viewDate: dates[index], selectedDate: dates[index] });
+    expect(mobileTitle()).toBe(current.days[index]);
+    expect(screen.getByRole('group', { name: `${current.days[index]} 시간표` })).toBeInTheDocument();
+  });
+
+  it('고른 칸은 넘기면 같은 자리의 날짜로 옮겨 가고 일간도 그날', async () => {
+    const { user, store } = await setup();
+    await pickView(user, '3일');
+    await user.click(head(current.days[1]));
+    swipe(-120);
+    await pickView(user, '일간');
+    expect(mobileTitle()).toBe(next.days[1]);
+    expect(store.getState().calendar.selectedDate).toBe(store.getState().calendar.viewDate);
+  });
+
+  it.each([2, 3])('%i번째 칸의 날짜를 두 번 누르면 그날 일간', async (nth) => {
+    const index = nth - 1;
+    const { user, store } = await setup();
+    await pickView(user, '3일');
+    await user.dblClick(head(current.days[index]));
+    expect(store.getState().calendar).toMatchObject({ viewMode: 'DAY', viewDate: dates[index], selectedDate: dates[index] });
+    expect(mobileTitle()).toBe(current.days[index]);
+  });
+});
+
 describe('모바일 목록 보기 (US-29, D-022 · MO-19)', () => {
   const listView = () => screen.getByRole('region', { name: '목록 보기' });
   const daySection = (name: string) => within(listView()).getByRole('region', { name });
