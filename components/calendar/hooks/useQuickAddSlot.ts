@@ -86,13 +86,14 @@ export function useTimetableQuickAdd({ hourHeight, enableDragCreate, onAddAt, dr
   }, []);
 
   /**
-   * 터치가 띠·빈 시간에 닿았는데 브라우저가 가까운 체크칸을 고르면 완료가 바뀐다 → 완료를 막고 닿은 곳을 누른 것으로 한다 (D-152·154, #537)
+   * 터치가 띠·빈 시간에 닿았는데 브라우저가 가까운 체크칸을 고르거나, 완료 영역에 닿았는데 제목을 고르기도 한다
+   * → 완료 영역 안팎이 다르면 고른 것을 막고 실제로 닿은 곳을 누른 것으로 한다 (D-152·154, #537)
    * 키보드로 누른 click(detail 0)은 앞선 터치와 상관없으니 그대로 둔다.
    */
   const handleClickCapture = (event: MouseEvent<HTMLElement>) => {
     const { isTouch, touched, clientX, clientY } = pressed.current;
-    const area = (event.target as Element).closest(COMPLETION_AREA);
-    if (!area || !isTouch || event.detail === 0 || !touched?.closest('[data-quick-add-slot]') || area.contains(touched)) return;
+    if (!isTouch || event.detail === 0 || !touched?.closest('[data-quick-add-slot]')) return;
+    if ((event.target as Element).closest(COMPLETION_AREA) === touched.closest(COMPLETION_AREA)) return;
     event.preventDefault();
     event.stopPropagation();
     touched.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, clientX, clientY }));
