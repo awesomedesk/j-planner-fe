@@ -113,7 +113,12 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   `useAccountGuard` first `holdRequests()` (new writes fail unsent, GETs wait), then clears/blocks notices (`hideNotices`), then RequireLogin hides the still-mounted app
   (`inert` + `visibility:hidden`) under `AccountGuard` — keep this order, hiding blurs the memo field and would start its autosave. Same account → new CSRF, the 401-rejected
   save goes once more unless cancelled or the account had changed; other account → stays covered and asks. Cancelled with no draft (`hasDraft` false, e.g. a checkbox) → '변경을 저장하지 않았어요' + [로그인 화면으로] without a discard question; an unknown earlier write wins on both cards, drafts too, and is never resent by itself (401/403 don't clear it, D-160·161). One login at a time (`runSignIn`): a cancelled one keeps the next locked until it ends and never uncovers, even if it succeeds late. `useGuardKeys` must be registered before the app's own window
-  key listeners. Unsaved = `hasUnsaved()` (`utils/unsavedWarning`). Detecting a switch made in another tab is stage 2 (#539). `/login` = `LoginPage` + shared `LoginForm` (429 wait lock). Page moves use
+  key listeners. Unsaved = `hasUnsaved()` (`utils/unsavedWarning`). **Same member (D-162·171, 08 13-9, #558)**: `authApi.openSession` keeps the first `accountTicket` of
+  `GET /me` in `utils/api/accountTicket` (memory only — never store, URL, storage, log or error; `me()` strips it) and `client.ts` adds it to every request except the listed exceptions, so a new API
+  gets it with no extra code; retries keep the first one. Server gives none → '작업을 멈췄어요' (`auth.canCheckAccount` false), nothing is read or saved. Only `GET /me/account-check` 204 uncovers
+  (asked after a re-login and on tab return / bfcache return, which cover first; no polling); failed → [다시 확인]. 409 `ACCOUNT_CHANGED` / 428 `CLIENT_UPDATE_REQUIRED` cover the app and are never sent again;
+  reads missed meanwhile come back through `accountRecovered`. A button that goes to Google calls `meApi.allowGoogleStart(purpose)` first and moves only on 204. Tests: `test/setup.ts` keeps `TEST_TICKET`,
+  `mockApi` adds a ticket to `GET /me`; a test that signs in again or returns to the tab also needs `GET /me/account-check`. `/login` = `LoginPage` + shared `LoginForm` (429 wait lock). Page moves use
   `utils/navigation` `goTo` (location.replace, mocked in tests). Account menu (D-109·117, #382 approved 803ad5e): `components/auth/account/` — PC ⚙ `AccountMenuButton` is a modal
   (close × first focus, `utils/hooks/useFocusTrap` Tab last↔first, transparent backdrop closes, focus back to ⚙); mobile
   `SettingsAccountScreen` (× right, same trap) from header ⚙ or ≡. [내 계정] is a `next/link` (store survives) and

@@ -305,6 +305,7 @@ describe('다시 읽다가 로그인이 끝나면 (D-156·166, #549)', () => {
     const api = mockApi({
       'GET /auth/csrf': () => json(204),
       'GET /me': () => json(200, ME),
+      'GET /me/account-check': guarded(() => json(204)),
       'GET /todos': guarded(() => json(200, [])),
       'POST /auth/login': () => {
         Object.assign(state, { expired: false, text: after });

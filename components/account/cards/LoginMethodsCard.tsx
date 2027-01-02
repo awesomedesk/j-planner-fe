@@ -30,7 +30,7 @@ type Load = { kind: 'loading' } | { kind: 'ready'; google: Identity | null } | {
 
 /**
  * 로그인 수단 (US-37 AC3·AC4, 06 SITE-09) — 이메일(비밀번호 유무) · 구글(연결·해제)
- * - [구글 연결]: 재인증 → 연결 시작 주소로 이동 (결과는 /me?linked=google|error=…)
+ * - [구글 연결]: 재인증 → 시작 확인(08 13-9) → 연결 시작 주소로 이동 (결과는 /me?linked=google|error=…)
  * - [연결 해제]: 확인 → 재인증 → DELETE. 마지막 수단(비밀번호 없음)이면 잠금, 서버 409 LAST_IDENTITY도 같은 안내, 404는 목록 다시
  */
 export default function LoginMethodsCard({ me, onAddPassword, onChanged }: LoginMethodsCardProps) {
@@ -63,6 +63,8 @@ export default function LoginMethodsCard({ me, onAddPassword, onChanged }: Login
 
   const connect = async () => {
     if (!(await ensureReauth())) return;
+    const start = await request.send(() => meApi.allowGoogleStart('CONNECT'));
+    if (!start.ok) return;
     markGoogleFlow('connect');
     goTo(CONNECT_GOOGLE_PATH);
   };
@@ -112,7 +114,7 @@ export default function LoginMethodsCard({ me, onAddPassword, onChanged }: Login
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-semibold">구글</span>
           {load.kind === 'ready' && !google && (
-            <ThemeButton size="md" onClick={() => void connect()}>
+            <ThemeButton size="md" disabled={request.locked} onClick={() => void connect()}>
               구글 연결
             </ThemeButton>
           )}

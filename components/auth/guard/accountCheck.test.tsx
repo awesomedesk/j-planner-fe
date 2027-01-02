@@ -135,6 +135,7 @@ const slowCheck = (now: ReturnType<typeof server>['now']) => {
   now.check = () => new Promise((resolve) => answers.push(resolve));
   return (index: number, value: MockResponse) =>
     act(async () => {
+      await vi.waitFor(() => expect(answers.length).toBeGreaterThan(index));
       answers[index](value);
       await new Promise((resolve) => setTimeout(resolve, 20));
     });

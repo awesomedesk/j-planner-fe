@@ -99,6 +99,7 @@ describe('휴면 복원 안내 — 다시 로그인 창 (US-38, D-072 같은 계
         signedIn = true;
         return json(200, loginResult);
       },
+      'GET /me/account-check': () => (!signedIn ? EXPIRED() : (loginResult as typeof ME).email === OTHER.email || after === OTHER ? problem(409, 'ACCOUNT_CHANGED', '계정이 달라요') : json(204)),
       'POST /todos': () => (signedIn ? json(201, { id: 1 }) : EXPIRED()),
     });
     return { api, googleDone: () => (signedIn = true) };

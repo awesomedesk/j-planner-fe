@@ -5,19 +5,34 @@ import type {
   LoginRequest,
   LoginResult,
   Me,
+  MeWithTicket,
   PasswordResetRequest,
   SignupRequest,
   TokenRequest,
 } from '@/types/api';
 
+import { keepFirstAccountTicket } from '../accountTicket';
 import apiClient from '../client';
+
+/** 내 정보와 확인표를 나눈다. 확인표는 처음 받은 것만 두고 여기서 밖으로 내보내지 않는다 (08 13-9) */
+const readMe = async () => {
+  const { accountTicket, ...me } = await apiClient.get<MeWithTicket>('/me');
+  return { me: me as Me, accountTicket };
+};
 
 /** 로그인·로그아웃·내 정보 (US-34), 가입·인증 (US-33), 비밀번호 찾기·재설정 (US-35), 구글 가입 확인 (US-36) — 08 13-3·13-4 */
 export const authApi = {
   /** CSRF 쿠키 받기 (`GET /auth/csrf` 204). 앱을 열 때 */
   csrf: () => apiClient.fetchCsrfToken(),
-  /** 내 정보. 로그인 안 했으면 401 */
-  me: () => apiClient.get<Me>('/me'),
+  /** 앱을 열 때: 내 정보 + 처음 확인표를 둔다. 서버가 확인표를 주지 않으면 canCheckAccount false (D-158) */
+  openSession: async () => {
+    const { me, accountTicket } = await readMe();
+    return { me, canCheckAccount: keepFirstAccountTicket(accountTicket) };
+  },
+  /** 내 정보 다시 받기 (확인표는 처음 것 그대로). 로그인 안 했으면 401 */
+  me: async () => (await readMe()).me,
+  /** 이 화면을 연 회원이 지금 로그인한 회원인지. 다시 로그인한 뒤와 탭으로 돌아왔을 때만 묻는다 */
+  checkAccount: () => apiClient.checkAccount(),
   /** 로그인 → 내 정보 + restored(휴면 복원, US-38) + 세션 쿠키. 실패 401 / 정지 403 / 늦추기 429(Retry-After) */
   login: (body: LoginRequest) => apiClient.post<LoginResult, LoginRequest>('/auth/login', body),
   /** 이 기기 로그아웃 (204) */

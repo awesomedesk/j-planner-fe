@@ -738,7 +738,7 @@ describe('계정 메뉴 자리 (US-34, D-072)', () => {
     setViewportWidth(width);
     mockApi({ 'GET /schedules': () => json(200, []), 'GET /categories': () => json(200, CATEGORIES), 'GET /memos': () => json(200, []), 'GET /todos': () => json(200, []) });
     const store = makeStore();
-    store.dispatch(checkSession.fulfilled(ME, 'test'));
+    store.dispatch(checkSession.fulfilled({ me: ME, canCheckAccount: true }, 'test'));
     await store.dispatch(fetchCategories());
     return renderWithStore(<AppShell />, { store });
   };

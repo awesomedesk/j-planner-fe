@@ -25,7 +25,7 @@ const TRIGGER = '설정 및 계정';
 
 const signedInStore = () => {
   const store = makeStore();
-  store.dispatch(checkSession.fulfilled(ME, 'test'));
+  store.dispatch(checkSession.fulfilled({ me: ME, canCheckAccount: true }, 'test'));
   return store;
 };
 

@@ -5,6 +5,8 @@ import type { LocalDate } from '@/types/api';
 
 import { diaryApi, toErrorMessage } from '@utils/api';
 
+import { accountRecovered } from './authSlice';
+
 /**
  * 일기 (US-24)
  * - dates: 달력에 보이는 기간에서 일기를 쓴 날 (월간 펜 아이콘, D-021). 내용은 들고 있지 않는다
@@ -57,6 +59,9 @@ const diarySlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      .addCase(accountRecovered, (state) => {
+        state.revision += 1;
+      })
       .addCase(fetchDiaryMarks.pending, (state, action) => {
         state.status = 'loading';
         state.range = action.meta.arg;

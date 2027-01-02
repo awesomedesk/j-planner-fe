@@ -10,6 +10,7 @@ BE REST API를 부르는 HTTP 클라이언트와 공통 타입.
 ```
 utils/api/
 ├── client.ts    # apiClient (fetch 래퍼), ApiError
+├── accountTicket.ts # 화면을 연 회원의 확인표 (메모리에만, 08 13-9). apiClient가 알아서 붙인다
 ├── types.ts     # ProblemDetail, 오류 코드, 쿼리 파라미터 타입
 └── index.ts     # public exports
 ```

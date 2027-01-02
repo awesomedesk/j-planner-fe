@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type RefObject } from 'react';
 
 import ThemeButton from '@components/button/ThemeButton';
 
 import { OrDivider } from '../common/AuthFrame';
 import GoogleButton from '../common/GoogleButton';
 import LoginForm from '../LoginForm';
-import { GUARD_TEXT, guardDescription, guardTitle, type Guard, type SigningIn } from './guardState';
+import { GUARD_TEXT, guardDescription, guardTitle, isDiscardCard, type Guard, type SigningIn } from './guardState';
 import type { GuardActions } from './useAccountGuard';
 import { useGoogleRelogin } from './useGoogleRelogin';
 
@@ -51,7 +51,8 @@ export default function AccountGuard({ guard, actions, email, signingIn, rootRef
 function GuardCardView({ guard, actions, email, signingIn }: Omit<AccountGuardProps, 'rootRef'>) {
   const titleId = useId();
   const descriptionId = useId();
-  const isDiscard = guard.card === 'leave' || guard.card === 'confirm';
+  const { card } = guard;
+  const isDiscard = isDiscardCard(card);
   return (
     <section
       role={isDiscard ? 'alertdialog' : 'dialog'}
@@ -66,8 +67,8 @@ function GuardCardView({ guard, actions, email, signingIn }: Omit<AccountGuardPr
       <p id={descriptionId} className="text-sm text-tp-muted">
         {guardDescription(guard)}
       </p>
-      {guard.card === 'login' && <LoginCard guard={guard} actions={actions} email={email} signingIn={signingIn} />}
-      {guard.card === 'held' && (
+      {card === 'login' && <LoginCard guard={guard} actions={actions} email={email} signingIn={signingIn} />}
+      {card === 'held' && (
         <Choices
           first={{ label: GUARD_TEXT.relogin, onClick: actions.relogin }}
           second={
@@ -77,7 +78,7 @@ function GuardCardView({ guard, actions, email, signingIn }: Omit<AccountGuardPr
           }
         />
       )}
-      {guard.card === 'other' && (
+      {card === 'other' && (
         <>
           {guard.isWrongAgain && (
             <p role="alert" className="text-[13px] text-tp-danger">
@@ -90,14 +91,32 @@ function GuardCardView({ guard, actions, email, signingIn }: Omit<AccountGuardPr
           />
         </>
       )}
+      {card === 'checking' && <CheckingButton />}
+      {(card === 'checkFailed' || card === 'unsupported') && (
+        <Choices
+          first={{ label: GUARD_TEXT.recheck, onClick: actions.recheck }}
+          second={{ label: guard.hasDraft ? GUARD_TEXT.leave : GUARD_TEXT.exit, onClick: actions.exit }}
+          startsAtSecond={guard.isBack}
+        />
+      )}
+      {card === 'outdated' && (
+        <Choices
+          first={{ label: GUARD_TEXT.recheck, onClick: actions.recheck }}
+          second={{ label: GUARD_TEXT.reload, onClick: actions.reload }}
+          startsAtSecond={guard.isBack}
+        />
+      )}
       {isDiscard && (
         <Choices
           isDiscard
           first={{ label: GUARD_TEXT.cancel, onClick: actions.cancel }}
           second={
-            guard.card === 'leave'
-              ? { label: GUARD_TEXT.discardAndLeave, onClick: actions.leave }
-              : { label: GUARD_TEXT.discardAndOpen, onClick: actions.openThis }
+            {
+              leave: { label: GUARD_TEXT.discardAndLeave, onClick: actions.leave },
+              exit: { label: GUARD_TEXT.discardAndLeave, onClick: actions.exit },
+              confirm: { label: GUARD_TEXT.discardAndOpen, onClick: actions.openThis },
+              reload: { label: GUARD_TEXT.discardAndReload, onClick: actions.reload },
+            }[card]
           }
         />
       )}
@@ -130,15 +149,27 @@ function LoginCard({ guard, actions, email, signingIn }: Omit<AccountGuardProps,
   );
 }
 
+/** 확인하는 동안 초점을 잡아 두는 버튼. 눌러도 아무 일이 없다 (D-162) */
+function CheckingButton() {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => ref.current?.focus(), []);
+  return (
+    <ThemeButton ref={ref} size="md" variant="primary" aria-disabled="true" className={`${BUTTON} opacity-60`}>
+      {GUARD_TEXT.checking}
+    </ThemeButton>
+  );
+}
+
 interface Choice {
   label: string;
   onClick: () => void;
 }
 
-/** 버튼 둘. 첫 버튼에 초점. 버리기 확인은 둘째가 빨간 버튼 */
-function Choices({ first, second, isDiscard = false }: { first: Choice; second: Choice; isDiscard?: boolean }) {
+/** 버튼 둘. 첫 버튼에 초점(startsAtSecond면 둘째). 버리기 확인은 둘째가 빨간 버튼 */
+function Choices({ first, second, isDiscard = false, startsAtSecond = false }: { first: Choice; second: Choice; isDiscard?: boolean; startsAtSecond?: boolean }) {
   const firstRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => firstRef.current?.focus(), []);
+  const secondRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => (startsAtSecond ? secondRef : firstRef).current?.focus(), [startsAtSecond]);
   return (
     <>
       <ThemeButton ref={firstRef} size="md" variant={isDiscard ? 'secondary' : 'primary'} onClick={first.onClick} className={BUTTON}>
@@ -149,7 +180,7 @@ function Choices({ first, second, isDiscard = false }: { first: Choice; second: 
           {second.label}
         </button>
       ) : (
-        <ThemeButton size="md" onClick={second.onClick} className={BUTTON}>
+        <ThemeButton ref={secondRef} size="md" onClick={second.onClick} className={BUTTON}>
           {second.label}
         </ThemeButton>
       )}

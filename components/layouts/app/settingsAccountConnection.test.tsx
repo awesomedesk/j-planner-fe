@@ -36,7 +36,7 @@ const makeSignedInStore = async () => {
     'GET /diaries': () => json(200, []),
   });
   const store = makeStore();
-  store.dispatch(checkSession.fulfilled(ME, 'test'));
+  store.dispatch(checkSession.fulfilled({ me: ME, canCheckAccount: true }, 'test'));
   await store.dispatch(fetchCategories());
   return store;
 };

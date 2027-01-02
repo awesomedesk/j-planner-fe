@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { createAction, createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 import type { Me } from '@/types/api';
 import { authApi, isApiError, type ApiError } from '@utils/api';
@@ -24,6 +24,10 @@ export interface SessionError {
 interface AuthState {
   status: AuthStatus;
   me: Me | null;
+  /** 서버가 확인표를 줬는지. false면 회원 자료를 읽거나 저장하지 않는다 (D-158, #558). 확인표 자체는 store에 두지 않는다 */
+  canCheckAccount?: boolean;
+  /** accountRecovered 횟수. 자기가 직접 받는 화면(메모)이 다시 읽는 신호 */
+  recoveries?: number;
   error?: SessionError;
   isRetrying?: boolean;
 }
@@ -31,12 +35,12 @@ interface AuthState {
 const initialState: AuthState = { status: 'idle', me: null };
 
 /** 앱을 열 때: CSRF 쿠키를 받고(GET /auth/csrf) 로그인했는지 확인(GET /me) — 08 13-1·13-4 */
-export const checkSession = createAsyncThunk<Me | null, void, { state: RootState; rejectValue: SessionError }>(
+export const checkSession = createAsyncThunk<{ me: Me; canCheckAccount: boolean } | null, void, { state: RootState; rejectValue: SessionError }>(
   'auth/checkSession',
   async (_, { rejectWithValue }) => {
     try {
       await authApi.csrf();
-      return await authApi.me();
+      return await authApi.openSession();
     } catch (error) {
       if (!isApiError(error)) throw error;
       if (error.status === 401) return null;
@@ -45,6 +49,9 @@ export const checkSession = createAsyncThunk<Me | null, void, { state: RootState
   },
   { condition: (_, { getState }) => getState().auth.status !== 'checking' && !getState().auth.isRetrying }
 );
+
+/** 원래 회원으로 돌아왔고, 그사이 못 읽은 자료가 있다 → 화면이 지금 보이는 자료를 한 번씩 다시 읽는다 (#558) */
+export const accountRecovered = createAction('auth/accountRecovered');
 
 const authSlice = createSlice({
   name: 'auth',
@@ -62,18 +69,24 @@ const authSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      .addCase(accountRecovered, (state) => {
+        state.recoveries = (state.recoveries ?? 0) + 1;
+      })
       .addCase(checkSession.pending, (state) => {
-        if (state.status === 'error') state.isRetrying = true;
+        if (state.status === 'error' || state.canCheckAccount === false) state.isRetrying = true;
         else state.status = 'checking';
       })
       .addCase(checkSession.fulfilled, (state, action) => {
-        state.me = action.payload;
+        state.me = action.payload?.me ?? null;
         state.status = action.payload ? 'signedIn' : 'signedOut';
+        if (action.payload) state.canCheckAccount = action.payload.canCheckAccount;
+        else delete state.canCheckAccount;
         delete state.error;
         delete state.isRetrying;
       })
       .addCase(checkSession.rejected, (state, action) => {
         state.status = 'error';
+        delete state.canCheckAccount;
         state.error = action.payload;
         delete state.isRetrying;
       });
@@ -82,6 +95,7 @@ const authSlice = createSlice({
 
 export const { sessionRenewed, meUpdated } = authSlice.actions;
 
+export const selectRecoveries = (state: RootState) => state.auth.recoveries ?? 0;
 export const selectAuth = (state: RootState) => state.auth;
 
 export default authSlice.reducer;

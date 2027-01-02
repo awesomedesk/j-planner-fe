@@ -378,11 +378,12 @@ describe('[취소]한 뒤 (D-156·157, v1.13, #542)', () => {
 
   it('로그인을 보낸 뒤 취소했는데 다른 계정으로 로그인됐으면 계정이 바뀐 것으로 알린다', async () => {
     let answer: (value: MockResponse) => void = () => undefined;
-    const { api } = expiredServer({ 'POST /auth/login': () => new Promise((resolve) => (answer = resolve)) });
+    const { api, as } = expiredServer({ 'POST /auth/login': () => new Promise((resolve) => (answer = resolve)) });
     const { user, field } = await openBySave();
     await signIn(user, OTHER.email);
     await press(user, '취소');
     await card(TITLE.held);
+    Object.assign(as, { signedIn: true, me: OTHER });
     await act(async () => answer(json(200, OTHER)));
     await card(TITLE.other);
     expectCovered(field);

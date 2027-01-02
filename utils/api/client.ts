@@ -6,6 +6,7 @@ import type {
   ProblemDetail,
   QueryParams,
 } from './types';
+import { ACCOUNT_TICKET_HEADER, readAccountTicket } from './accountTicket';
 import { CSRF_HEADER, readCsrfToken } from './csrf';
 
 /** 모든 API 주소 앞에 붙는 경로 (08-api-design.md 2-1절) */
@@ -97,6 +98,28 @@ export type UnauthenticatedHandler = (request: { method: HttpMethod; path: strin
 let unauthenticatedHandler: UnauthenticatedHandler | null = null;
 
 /**
+ * 화면을 연 회원과 지금 로그인한 회원이 맞지 않는다는 답 (08 13-9, D-171, #558). 앱의 로그인 담당이 등록한다.
+ * - changed: 409 ACCOUNT_CHANGED 다른 회원 · outdated: 428 CLIENT_UPDATE_REQUIRED 같은 회원인지 알 수 없음
+ * - isLate: 보낸 뒤에 화면을 잠갔다 풀었다 → 그 답이 지금 상태인지 모른다
+ * 어느 쪽이든 요청은 실패로 끝내고 다시 보내지 않는다
+ */
+export interface AccountMismatch {
+  kind: 'changed' | 'outdated';
+  method: HttpMethod;
+  path: string;
+  isLate: boolean;
+}
+
+let accountMismatchHandler: ((mismatch: AccountMismatch) => void) | null = null;
+
+export function setAccountMismatchHandler(handler: typeof accountMismatchHandler) {
+  accountMismatchHandler = handler;
+}
+
+/** 전용 확인의 답. 같은 회원(same)만 화면을 다시 보여도 된다 */
+export type AccountAnswer = 'same' | 'changed' | 'outdated' | 'signedOut' | 'unsupported' | 'failed';
+
+/**
  * 요청 가로채기 — 설치돼 있으면 서버에 보내지 않고 이 함수가 답한다 (둘러보기 /demo, US-40).
  * 값을 돌려주면 응답 본문, 던지면 그 오류.
  */
@@ -143,11 +166,15 @@ export function releaseRequests() {
 /** 잠금이 풀리기를 기다린다 (잠겨 있지 않으면 바로) */
 export const whenReleased = () => hold?.released ?? Promise.resolve();
 
+/** 계정을 확인할 수 없어 보내지 않음 (D-158) */
+export const ACCOUNT_UNCHECKED_TEXT = '계정을 확인할 수 없어 작업을 멈췄어요. 잠시 후 다시 시도해 주세요.';
+const unchecked = () => new ApiError({ message: ACCOUNT_UNCHECKED_TEXT, status: 428, code: 'CLIENT_UPDATE_REQUIRED' });
+
 const notSignedIn = () => new ApiError({ message: '로그인이 필요해요.', status: 401, code: 'UNAUTHENTICATED' });
 
 /**
  * 서버가 처리했는지 모르는 쓰기 (응답 없음·502·504). 같은 곳에서 확실한 답을 받으면 지운다 (D-156).
- * 401·403은 이번 요청이 들어가지 못했다는 뜻일 뿐 앞선 쓰기가 처리됐는지는 알려 주지 않으므로 지우지 않는다 (D-161)
+ * 401·403과 회원이 맞지 않는다는 답은 이번 요청이 들어가지 못했다는 뜻일 뿐 앞선 쓰기가 처리됐는지는 알려 주지 않으므로 지우지 않는다 (D-161)
  */
 const unknownWrites = new Set<string>();
 export const hasUnknownWrite = () => unknownWrites.size > 0;
@@ -160,6 +187,21 @@ interface Reply {
 }
 
 const isAuthCheck = (method: HttpMethod, path: string) => path.startsWith('/auth/') || (method === 'GET' && path === '/me');
+
+/** 확인표를 붙이지 않는 API (08 13-9 예외). 그 밖은 새 API도 모두 붙인다 */
+const needsTicket = (method: HttpMethod, path: string) =>
+  !isAuthCheck(method, path) && path !== '/health' && !(method === 'POST' && path === '/me/email/verify');
+
+const MISMATCH_KINDS: Partial<Record<string, AccountMismatch['kind']>> = { ACCOUNT_CHANGED: 'changed', CLIENT_UPDATE_REQUIRED: 'outdated' };
+const mismatchOf = ({ response, text }: Reply): AccountMismatch['kind'] | undefined => {
+  if (response.status !== 409 && response.status !== 428) return undefined;
+  try {
+    const body: unknown = JSON.parse(text);
+    return isProblemDetail(body) ? MISMATCH_KINDS[body.code] : undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 function parseRetryAfter(value: string | null): number | undefined {
   if (!value) return undefined;
@@ -227,14 +269,25 @@ export class ApiClient {
   ): Promise<T> {
     if (requestInterceptor) return (await requestInterceptor({ method, path, ...options })) as T;
     const isChecked = !isAuthCheck(method, path);
-    const sentAt = releaseCount;
-    const send = async () => {
+    const isTicketed = needsTicket(method, path);
+    let sentAt = releaseCount;
+    const sendOnce = async () => {
       if (!isChecked) return this.send(method, path, options);
       while (hold) {
         if (method !== 'GET') throw notSignedIn();
         await hold.released;
       }
+      sentAt = releaseCount;
       return method === 'GET' ? this.send(method, path, options) : this.sendWrite(method, path, options);
+    };
+    const send = async () => {
+      if (isTicketed && !readAccountTicket()) throw unchecked();
+      const reply = await sendOnce();
+      // 몇 번째로 보낸 것이든 회원이 맞지 않으면 거기서 끝낸다 (08 13-9)
+      const kind = isTicketed && mismatchOf(reply);
+      if (!kind) return reply;
+      accountMismatchHandler?.({ kind, method, path, isLate: !hold && releaseCount !== sentAt });
+      throw this.toApiError(reply);
     };
     let reply = await send();
 
@@ -262,6 +315,24 @@ export class ApiClient {
     return (reply.text ? JSON.parse(reply.text) : undefined) as T;
   }
 
+  /**
+   * 이 화면을 연 회원이 지금 로그인한 회원인지만 묻는다 (`GET /me/account-check`, 08 13-9).
+   * 화면을 잠근 동안에도 보내고, 답만 돌려준다 (로그인 만료·회원 불일치 처리를 부르지 않는다)
+   */
+  async checkAccount(): Promise<AccountAnswer> {
+    if (!readAccountTicket()) return 'unsupported';
+    try {
+      const reply = await this.send('GET', '/me/account-check', {});
+      const { status } = reply.response;
+      if (status === 204) return 'same';
+      if (status === 401) return 'signedOut';
+      if (status === 404) return 'unsupported';
+      return mismatchOf(reply) ?? 'failed';
+    } catch {
+      return 'failed';
+    }
+  }
+
   /** 쓰기 한 번 + 결과를 모르는 쓰기 기억 */
   private async sendWrite(method: HttpMethod, path: string, options: { params?: QueryParams; body?: unknown }): Promise<Reply> {
     const key = `${method} ${path}`;
@@ -269,7 +340,7 @@ export class ApiClient {
       const reply = await this.send(method, path, options);
       const { status } = reply.response;
       if (status === 502 || status === 504) unknownWrites.add(key);
-      else if (status !== 401 && status !== 403) unknownWrites.delete(key);
+      else if (status !== 401 && status !== 403 && !mismatchOf(reply)) unknownWrites.delete(key);
       return reply;
     } catch (error) {
       unknownWrites.add(key);
@@ -286,6 +357,8 @@ export class ApiClient {
       ...this.defaultHeaders,
       ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
     };
+    const ticket = needsTicket(method, path) ? readAccountTicket() : null;
+    if (ticket) headers[ACCOUNT_TICKET_HEADER] = ticket;
     if (method !== 'GET') {
       let token = readCsrfToken();
       if (!token) {

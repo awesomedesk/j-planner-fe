@@ -5,6 +5,8 @@ export {
   isApiError,
   API_PREFIX,
   setUnauthenticatedHandler,
+  setAccountMismatchHandler,
+  ACCOUNT_UNCHECKED_TEXT,
   setRequestInterceptor,
   isRequestIntercepted,
   holdRequests,
@@ -13,7 +15,7 @@ export {
   hasUnknownWrite,
   forgetUnknownWrites,
 } from './client';
-export type { HttpMethod, UnauthenticatedHandler, RequestInterceptor } from './client';
+export type { AccountAnswer, AccountMismatch, HttpMethod, UnauthenticatedHandler, RequestInterceptor } from './client';
 
 // 오류 → 화면 문구
 export { toErrorMessage, DEFAULT_ERROR_MESSAGE } from './errorMessage';

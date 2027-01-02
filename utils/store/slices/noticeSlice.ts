@@ -52,6 +52,8 @@ const noticeSlice = createSlice({
 });
 
 export const { showNotice, dismissNotice, hideNotices } = noticeSlice.actions;
+/** 계정을 확인하거나 다시 로그인하느라 화면을 가렸는지 */
+export const selectIsCovered = (state: { notice: NoticeState }) => state.notice.isHidden;
 export const selectNotices = (state: { notice: NoticeState }) => state.notice.items;
 
 export default noticeSlice.reducer;

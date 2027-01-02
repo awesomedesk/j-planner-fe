@@ -1,4 +1,4 @@
-import type { DeviceSession, EmailRequest, Identity, Me, MeUpdateRequest, NewPasswordRequest, PasswordRequest, TokenRequest } from '@/types/api';
+import type { DeviceSession, EmailRequest, GoogleStartRequest, Identity, Me, MeUpdateRequest, NewPasswordRequest, PasswordRequest, TokenRequest } from '@/types/api';
 
 import apiClient from '../client';
 
@@ -22,6 +22,8 @@ export const meApi = {
   verifyEmailChange: (body: TokenRequest) => apiClient.post<void, TokenRequest>('/me/email/verify', body),
   /** 비밀번호 바꾸기·추가 → 204(이 기기 유지, 다른 기기 로그아웃) / 400 PASSWORD_REJECTED(errors newPassword) / 403 */
   changePassword: (body: NewPasswordRequest) => apiClient.put<void, NewPasswordRequest>('/me/password', body),
+  /** 구글 연결·본인 확인으로 이동하기 직전의 확인 → 204 (1분 안에 그 용도로 한 번). 페이지 이동에는 헤더를 붙일 수 없어서 먼저 부른다 (08 13-9) */
+  allowGoogleStart: (purpose: GoogleStartRequest['purpose']) => apiClient.post<void, GoogleStartRequest>('/me/google/start', { purpose }),
   /** 연결된 로그인 수단 (없으면 []) */
   identities: () => apiClient.get<Identity[]>('/me/identities'),
   /** 구글 연결 해제 → 204 / 404 / 409 LAST_IDENTITY / 403 */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 
 import ThemeButton from '@components/button/ThemeButton';
 import AuthField from '@components/auth/common/AuthField';
@@ -27,7 +27,7 @@ interface ReauthDialogProps {
 /**
  * 민감 작업 전 본인 확인 (US-37 AC2, D-085 · 06 SITE-09)
  * - 비밀번호: POST /me/reauth → 204면 onConfirmed. 400 REAUTH_FAILED는 칸 오류(로그인 만료 창 아님), 429는 대기 잠금
- * - 구글: /api/v1/me/reauth/google로 이동 → 돌아오면 사용자가 작업을 다시 고른다 (작업 내용은 저장하지 않음)
+ * - 구글: 시작 확인(POST /me/google/start, 08 13-9) 뒤 /api/v1/me/reauth/google로 이동 → 돌아오면 사용자가 작업을 다시 고른다 (작업 내용은 저장하지 않음)
  * - 비밀번호는 이 창 안에만 두고 닫히면 버린다
  */
 export default function ReauthDialog({ hasPassword, hasGoogle, onConfirmed, onCancel }: ReauthDialogProps) {
@@ -57,7 +57,18 @@ export default function ReauthDialog({ hasPassword, hasGoogle, onConfirmed, onCa
     if (result.ok) onConfirmed();
   };
 
-  const withGoogle = () => {
+  const isOpenRef = useRef(true);
+  useEffect(() => {
+    isOpenRef.current = true;
+    return () => {
+      isOpenRef.current = false;
+    };
+  }, []);
+
+  const withGoogle = async () => {
+    const start = await request.send(() => meApi.allowGoogleStart('REAUTH'));
+    // 기다리는 사이 창을 닫았으면 가지 않는다
+    if (!start.ok || !isOpenRef.current) return;
     markGoogleFlow('reauth');
     goTo(REAUTH_GOOGLE_PATH);
   };
@@ -87,10 +98,11 @@ export default function ReauthDialog({ hasPassword, hasGoogle, onConfirmed, onCa
         </form>
       )}
       {hasGoogle && (
-        <ThemeButton size="md" onClick={withGoogle} className="w-full justify-center">
+        <ThemeButton size="md" disabled={request.locked} onClick={() => void withGoogle()} className="w-full justify-center">
           Google로 본인 확인
         </ThemeButton>
       )}
+      {!hasPassword && <CardError message={request.message} />}
       <ThemeButton size="md" onClick={onCancel} className="w-full justify-center">
         취소
       </ThemeButton>

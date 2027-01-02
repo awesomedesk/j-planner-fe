@@ -3,6 +3,8 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { LocalDate } from '@/types/api';
 import type { CalendarViewMode, CategoryFilter, MobileDayTabKey } from '@/types/calendar';
 
+import { accountRecovered } from './authSlice';
+
 import { shiftDate, todayInSeoul, type DateStepUnit } from '@utils/date/dateUtils';
 
 /**
@@ -20,7 +22,7 @@ interface CalendarState {
   /** 지금 화면 자료가 기준으로 삼은 오늘 (한국 날짜) */
   knownToday: LocalDate;
   isFollowingToday: boolean;
-  /** 1 늘면 일정·Todo·D-Day·일기 표시를 지금 보이는 기간으로 한 번씩 다시 받는다 (날이 바뀌었을 때, '오늘'을 눌렀을 때) */
+  /** 1 늘면 일정·Todo·D-Day·일기 표시를 지금 보이는 기간으로 한 번씩 다시 받는다 (날이 바뀌었을 때, '오늘'을 눌렀을 때, 원래 회원으로 돌아왔을 때) */
   dataRevision: number;
   /**
    * 시간표(주간·일간)에서 보던 시간 = 맨 위에 보이는 시각 (00:00부터의 분)
@@ -133,6 +135,11 @@ const calendarSlice = createSlice({
     setMobileDayTab(state, action: PayloadAction<MobileDayTabKey>) {
       state.mobileDayTab = action.payload;
     },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(accountRecovered, (state) => {
+      state.dataRevision += 1;
+    });
   },
 });
 
