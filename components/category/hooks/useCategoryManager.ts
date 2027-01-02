@@ -110,9 +110,13 @@ export const useCategoryManager = () => {
     setEditError(null);
   }, []);
 
+  /** 저장을 보내고 있는 카테고리. 화면이 다시 그려지기 전에 또 눌러도 한 번만 보낸다 (D-169, #556) */
+  const savingIdsRef = useRef(new Set<Id>());
+  /** @returns 저장했거나 보내는 중이면 그 id, 막혔거나 실패했으면 undefined (화면이 초점 갈 곳을 정한다) */
   const saveEdit = useCallback(async () => {
     const original = categories.find((c) => c.id === editingId);
     if (!original) return;
+    if (savingIdsRef.current.has(original.id)) return original.id;
     const message = validateCategoryName(editName, categories, original.id);
     if (message) {
       setEditError(message);
@@ -126,6 +130,7 @@ export const useCategoryManager = () => {
       cancelEdit();
       return original.id;
     }
+    savingIdsRef.current.add(original.id);
     setBusyId(original.id);
     try {
       await categoryApi.update(original.id, patch);
@@ -135,6 +140,7 @@ export const useCategoryManager = () => {
     } catch (error) {
       handleMutationError(error, setEditError);
     } finally {
+      savingIdsRef.current.delete(original.id);
       setBusyId(null);
     }
   }, [cancelEdit, categories, editColor, editName, editingId, handleMutationError, reload]);

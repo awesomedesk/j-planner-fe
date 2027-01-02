@@ -249,7 +249,7 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
 - **Form errors (#543, US-44)**: schedule, Todo and quick add forms call `useFirstErrorFocus(form.failedCount)` (`components/form/`): a save stopped by FE or server field
   errors focuses the first `[aria-invalid=true]`/`[data-invalid]` in form order and scrolls it to the middle. New fields spread `errorProps(errorId, message)` and give `FieldError` that id.
   Saving sends one request even for two presses before a redraw (D-169): `handleSubmit` also checks a `sendingRef` set right before sending and released when the reply comes, not only
-  `isSubmitting`; test a new form with `test/submitTwice`.
+  `isSubmitting`; test a new form with `test/submitTwice`. Category edit locks per category id (#556).
   Only the fixed field's error clears (`clearFixedErrors` / `clearFixedTodoErrors`: a range error also clears from the other end). An emptied start/end date never changes the other values.
 - **Empty days (#543, D-168 #545)**: `calendar/common/EmptyDay` (text + [일정 추가], or only [필터 해제] while a category filter is on; `isInline` = one line in the mobile list) in the date
   sheet, fold panel, PC day list, mobile list and day Todo tab. "Empty" only when loaded (`useDayItemsStatus`; sheet/panel `useDaySchedules`, which fetches a day outside the calendar's range itself); failure = `DayLoadFailed`.
