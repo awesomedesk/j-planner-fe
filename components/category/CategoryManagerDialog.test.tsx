@@ -308,3 +308,122 @@ describe('카테고리 수정 저장은 한 번만 (US-04, D-169, #556)', () => 
     expect(api.calls(KEY)).toHaveLength(2);
   });
 });
+
+describe('먼저 보낸 수정의 늦은 응답은 지금 하는 편집을 건드리지 않는다 (US-04, D-169, #561)', () => {
+  type Reply = ReturnType<typeof json>;
+  const KEY = 'PATCH /categories/:id';
+  const WORK = CATEGORIES.find((c) => c.name === '업무')!;
+  const STUDY = CATEGORIES.find((c) => c.name === '공부')!;
+  const group = (name: string) => screen.getByRole('group', { name: `${name} 수정` });
+  const nameIn = (name: string) => within(group(name)).getByRole('textbox', { name: '이름' });
+  const press = (name: string, button: string) => within(group(name)).getByRole('button', { name: button });
+  const editButton = async (name: string) => within(await rowOf(name)).getByRole('button', { name: '수정' });
+  const duplicated = () => problem(409, 'CATEGORY_NAME_DUPLICATED', '이미 있는 이름이에요');
+  const invalid = () =>
+    json(400, { status: 400, code: 'VALIDATION_FAILED', detail: '입력값을 확인하세요', errors: [{ field: 'name', message: '이름을 확인해 주세요' }] });
+  const serverError = () => problem(500, 'INTERNAL_ERROR', '서버 오류');
+
+  /** '업무'를 '회사'로 저장(응답 대기) → 취소. answer(id, 응답)로 늦게 답한다 */
+  const leaveWhileSaving = async () => {
+    const waiting = new Map<number, (reply: Reply) => void>();
+    let items = WITH_STUDY;
+    const view = setup({
+      'GET /categories': () => json(200, items),
+      [KEY]: (req) => new Promise<Reply>((resolve) => waiting.set(Number(req.path.split('/').at(-1)), resolve)),
+    });
+    await view.user.click(await editButton('업무'));
+    await view.user.clear(nameIn('업무'));
+    await view.user.type(nameIn('업무'), '회사');
+    await view.user.click(press('업무', '저장'));
+    await view.user.click(press('업무', '취소'));
+    const answer = async (id: number, reply: Reply) => {
+      waiting.get(id)!(reply);
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    };
+    const succeed = (id: number, name: string) => {
+      items = items.map((c) => (c.id === id ? { ...c, name } : c));
+      return answer(id, json(200, items.find((c) => c.id === id)));
+    };
+    return { ...view, answer, succeed };
+  };
+  /** '공부'를 열어 이름과 색을 바꾸고 이름 칸에 머문다 */
+  const editStudy = async (user: Awaited<ReturnType<typeof leaveWhileSaving>>['user']) => {
+    await user.click(await editButton('공부'));
+    await user.click(press('공부', '보라'));
+    await user.type(nameIn('공부'), '방');
+  };
+  const expectStudyKept = () => {
+    expect(nameIn('공부')).toHaveValue('공부방');
+    expect(press('공부', '보라')).toHaveAttribute('aria-pressed', 'true');
+    expect(nameIn('공부')).toHaveFocus();
+    expect(nameIn('공부')).toHaveAttribute('aria-invalid', 'false');
+  };
+
+  it('첫 저장이 성공해도 다른 카테고리의 이름·색·초점이 그대로이고, 목록은 새 이름으로 바뀐다', async () => {
+    const { user, succeed } = await leaveWhileSaving();
+    await editStudy(user);
+    await succeed(WORK.id, '회사');
+    expectStudyKept();
+    expect(await rowOf('회사')).toBeVisible();
+    expect(nameIn('공부')).toHaveFocus();
+  });
+
+  it.each([
+    ['이름 중복', duplicated],
+    ['입력값 오류', invalid],
+    ['서버 오류', serverError],
+  ])('첫 저장이 실패해도(%s) 다른 카테고리의 칸에 오류를 옮기지 않는다', async (_, reply) => {
+    const { user, answer } = await leaveWhileSaving();
+    await editStudy(user);
+    await answer(WORK.id, reply());
+    expectStudyKept();
+  });
+
+  it('새 카테고리 이름을 쓰고 있으면 초점을 가져가지 않는다', async () => {
+    const { user, succeed } = await leaveWhileSaving();
+    const input = within(newGroup()).getByRole('textbox', { name: '이름' });
+    await user.type(input, '여행');
+    await succeed(WORK.id, '회사');
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('여행');
+  });
+
+  it('두 저장이 겹쳐도 잠금은 각자 응답이 올 때까지다 — 첫 응답이 둘째의 [저장]을 풀지 않고, 둘째가 첫째의 [수정]을 풀지 않는다', async () => {
+    const { api, user, succeed } = await leaveWhileSaving();
+    await editStudy(user);
+    await user.click(press('공부', '저장'));
+    expect(await editButton('업무')).toBeDisabled();
+    await succeed(WORK.id, '회사');
+    expect(press('공부', '저장')).toBeDisabled();
+    expect(await editButton('회사')).toBeEnabled();
+    submitAgain(press('공부', '저장'));
+    expect(api.calls(KEY)).toHaveLength(2);
+    await succeed(STUDY.id, '공부방');
+    expect(await editButton('공부방')).toHaveFocus();
+  });
+
+  it('첫 저장이 실패해도 둘째 저장이 끝난 뒤 초점은 둘째 줄의 [수정]으로', async () => {
+    const { user, answer, succeed } = await leaveWhileSaving();
+    await editStudy(user);
+    await user.click(press('공부', '저장'));
+    await answer(WORK.id, serverError());
+    await succeed(STUDY.id, '공부방');
+    expect(await editButton('공부방')).toHaveFocus();
+  });
+
+  it.each([
+    ['성공', null],
+    ['이름 중복', duplicated],
+  ])('창을 닫았다 열어 같은 카테고리를 다시 고치는 중이면 첫 저장의 응답(%s)이 와도 그대로다', async (_, reply) => {
+    const { user, answer, succeed, rerender } = await leaveWhileSaving();
+    rerender(<CategoryManagerDialog key="again" onClose={vi.fn()} />);
+    await user.click(await editButton('업무'));
+    await user.clear(nameIn('업무'));
+    await user.type(nameIn('업무'), '일터');
+    await (reply ? answer(WORK.id, reply()) : succeed(WORK.id, '회사'));
+    const input = nameIn(reply ? '업무' : '회사');
+    expect(input).toHaveValue('일터');
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+  });
+});
