@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CATEGORIES } from '@/test/fixtures';
@@ -425,5 +425,169 @@ describe('먼저 보낸 수정의 늦은 응답은 지금 하는 편집을 건�
     expect(input).toHaveValue('일터');
     expect(input).toHaveFocus();
     expect(input).toHaveAttribute('aria-invalid', 'false');
+  });
+});
+
+describe('저장하는 동안 같은 편집에 더 쓴 것을 지킨다 (US-04, D-178, #561)', () => {
+  type Reply = ReturnType<typeof json>;
+  const KEY = 'PATCH /categories/:id';
+  const WORK = CATEGORIES.find((c) => c.name === '업무')!;
+  const group = () => screen.getByRole('group', { name: / 수정$/ });
+  const nameInput = () => within(group()).getByRole('textbox', { name: '이름' });
+  const press = (name: string) => within(group()).getByRole('button', { name });
+  const duplicated = () => problem(409, 'CATEGORY_NAME_DUPLICATED', '이미 있는 이름이에요');
+  const invalid = (field: string) =>
+    json(400, { status: 400, code: 'VALIDATION_FAILED', detail: '입력값을 확인하세요', errors: [{ field, message: '값을 확인해 주세요' }] });
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+
+  /** '업무'를 '회사'로 바꿔 저장을 보내고 응답을 기다리는 상태. 목록 응답도 listReplies로 붙잡을 수 있다 */
+  const saving = async () => {
+    const waiting: ((reply: Reply) => void)[] = [];
+    const lists: ((reply: Reply) => void)[] = [];
+    const state = { name: WORK.name, color: WORK.color, holdsList: false };
+    const list = () => json(200, WITH_STUDY.map((c) => (c.id === WORK.id ? { ...c, name: state.name, color: state.color } : c)));
+    const view = setup({
+      'GET /categories': () => (state.holdsList ? new Promise<Reply>((resolve) => lists.push(resolve)) : list()),
+      [KEY]: () => new Promise<Reply>((resolve) => waiting.push(resolve)),
+    });
+    await view.user.click(within(await rowOf('업무')).getByRole('button', { name: '수정' }));
+    const rename = async (name: string) => {
+      await view.user.clear(nameInput());
+      await view.user.type(nameInput(), name);
+    };
+    await rename('회사');
+    await view.user.click(press('저장'));
+    const patches = () => view.api.calls(KEY).map((call) => call.body);
+    /** 마지막으로 보낸 저장에 답한다 */
+    const answer = async (reply: Reply) => {
+      waiting.at(-1)!(reply);
+      await settle();
+    };
+    const succeed = () => {
+      Object.assign(state, patches().at(-1));
+      return answer(json(200, { ...WORK, name: state.name, color: state.color }));
+    };
+    return { ...view, rename, patches, answer, succeed, lists, state, list };
+  };
+  const expectClosed = () => expect(screen.queryByRole('group', { name: / 수정$/ })).not.toBeInTheDocument();
+
+  it('이름을 더 쓰면 성공해도 편집·이름·초점이 남고, 저절로 보내지 않는다. 다시 저장하면 그 이름을 보내고 닫힌다', async () => {
+    const { user, rename, patches, succeed } = await saving();
+    await rename('회사 일');
+    await succeed();
+    expect(nameInput()).toHaveValue('회사 일');
+    expect(nameInput()).toHaveFocus();
+    expect(patches()).toEqual([{ name: '회사' }]);
+
+    await user.click(press('저장'));
+    expect(patches()).toEqual([{ name: '회사' }, { name: '회사 일' }]);
+    await succeed();
+    expectClosed();
+    expect(within(await rowOf('회사 일')).getByRole('button', { name: '수정' })).toHaveFocus();
+  });
+
+  it('색만 바꿔도 남고, 다시 저장하면 색만 보낸다', async () => {
+    const { user, patches, succeed } = await saving();
+    await user.click(press('보라'));
+    await succeed();
+    expect(press('보라')).toHaveAttribute('aria-pressed', 'true');
+    expect(press('보라')).toHaveFocus();
+    await user.click(press('저장'));
+    expect(patches()[1]).toEqual({ color: expect.any(String) });
+  });
+
+  it('앞뒤 공백만 더한 것은 바뀐 것이 아니라서 전처럼 닫힌다', async () => {
+    const { user, succeed } = await saving();
+    await user.type(nameInput(), ' ');
+    await succeed();
+    expectClosed();
+  });
+
+  it('원래 이름으로 되돌리면 이미 저장된 이름과 다르므로 그대로 남고, 목록을 받기 전에 저장해도 원래 이름을 보낸다', async () => {
+    const { user, rename, patches, succeed, state } = await saving();
+    await rename('업무');
+    state.holdsList = true;
+    await succeed();
+    expect(nameInput()).toHaveValue('업무');
+    await user.click(press('저장'));
+    expect(patches()).toEqual([{ name: '회사' }, { name: '업무' }]);
+  });
+
+  it('더 쓴 것을 저장한 값으로 되돌려 저장하면 요청 없이 닫힌다', async () => {
+    const { user, rename, patches, succeed, state } = await saving();
+    await rename('회사 일');
+    state.holdsList = true;
+    await succeed();
+    await rename('회사');
+    await user.click(press('저장'));
+    expectClosed();
+    expect(patches()).toHaveLength(1);
+  });
+
+  it('두 번 이어 저장했을 때 먼저 부른 목록이 늦게 와도 나중 이름이 남는다', async () => {
+    const { user, rename, succeed, lists, state, list } = await saving();
+    await rename('회사 일');
+    state.holdsList = true;
+    await succeed();
+    const oldList = list();
+    await user.click(press('저장'));
+    await succeed();
+    lists[1](list());
+    await settle();
+    lists[0](oldList);
+    await settle();
+    expect(await rowOf('회사 일')).toBeVisible();
+  });
+
+  it('닫을 때는 저장한 값과 견줘 더 쓴 것이 있으면 묻는다 (D-037)', async () => {
+    const { user, rename, succeed, state, onClose } = await saving();
+    await rename('업무');
+    state.holdsList = true;
+    await succeed();
+    await user.click(screen.getAllByRole('button', { name: '닫기' })[0]);
+    expect(await screen.findByText('작성을 취소할까요?')).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['이름 중복', duplicated],
+    ['이름 오류', () => invalid('name')],
+  ])('보낸 이름의 오류(%s)는 새로 쓴 이름의 오류로 보이지 않고, 새 이름은 다시 저장할 수 있다', async (_, reply) => {
+    const { user, rename, patches, answer } = await saving();
+    await rename('회사 일');
+    await answer(reply());
+    expect(nameInput()).toHaveValue('회사 일');
+    expect(nameInput()).toHaveAttribute('aria-invalid', 'false');
+    expect(nameInput()).toHaveFocus();
+    await user.click(press('저장'));
+    expect(patches()).toEqual([{ name: '회사' }, { name: '회사 일' }]);
+  });
+
+  it('색만 바꿨으면 보낸 이름의 오류는 그대로 보이고, 색으로 옮긴 초점은 남는다', async () => {
+    const { user, answer } = await saving();
+    await user.click(press('보라'));
+    await answer(duplicated());
+    expect(nameInput()).toHaveAttribute('aria-invalid', 'true');
+    expect(press('보라')).toHaveFocus();
+  });
+
+  it.each([
+    ['이름 중복', duplicated],
+    ['서버 오류', () => problem(500, 'INTERNAL_ERROR', '서버 오류')],
+  ])('실패했을 때(%s) 잠긴 [저장]에서 초점을 잃었으면 이름 칸으로 돌아온다', async (_, reply) => {
+    const { answer } = await saving();
+    // 브라우저는 누른 버튼이 잠기면 초점을 뺀다 (jsdom은 그대로 둔다)
+    act(() => (document.activeElement as HTMLElement).blur());
+    await answer(reply());
+    expect(nameInput()).toHaveFocus();
+  });
+
+  it('실패했을 때 새 카테고리 이름을 쓰고 있으면 초점을 옮기지 않는다', async () => {
+    const { user, answer } = await saving();
+    const input = within(newGroup()).getByRole('textbox', { name: '이름' });
+    await user.type(input, '여행');
+    await answer(duplicated());
+    expect(input).toHaveFocus();
+    expect(nameInput()).toHaveAttribute('aria-invalid', 'true');
   });
 });
