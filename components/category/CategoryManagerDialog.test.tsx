@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CATEGORIES } from '@/test/fixtures';
 import { json, mockApi, problem } from '@/test/mockApi';
 import { renderWithStore } from '@/test/render';
+import { pressTwice, submitAgain } from '@/test/submitTwice';
 
 import CategoryManagerDialog from './CategoryManagerDialog';
 
@@ -229,5 +230,81 @@ describe("'새 카테고리' 입력 그룹 (#368 D-111 · 승인 ef2c8b7 규칙 
     await user.click(within(group).getByRole('button', { name: '저장' }));
     await waitFor(() => expect(screen.queryByRole('group', { name: '업무 수정' })).not.toBeInTheDocument());
     expect(within(await rowOf('업무')).getByRole('button', { name: '수정' })).toHaveFocus();
+  });
+});
+
+describe('카테고리 수정 저장은 한 번만 (US-04, D-169, #556)', () => {
+  type Reply = ReturnType<typeof json>;
+  const KEY = 'PATCH /categories/:id';
+  const editGroup = () => screen.getByRole('group', { name: '업무 수정' });
+  const saveButton = () => within(editGroup()).getByRole('button', { name: '저장' });
+  const nameInput = () => within(editGroup()).getByRole('textbox', { name: '이름' });
+  const purple = () => within(editGroup()).getByRole('button', { name: '보라' });
+  const slow = (reply: () => Reply) => () => new Promise<Reply>((resolve) => setTimeout(() => resolve(reply()), 50));
+  const saved = () => json(200, { ...CATEGORIES[2], name: '회사' });
+  const serverError = () => problem(500, 'INTERNAL_ERROR', '서버 오류');
+
+  /** '업무'의 이름과 색을 바꾼 상태까지 */
+  const openChanged = async (patch: () => Promise<Reply>) => {
+    const view = setup({ [KEY]: patch });
+    await view.user.click(within(await rowOf('업무')).getByRole('button', { name: '수정' }));
+    await view.user.clear(nameInput());
+    await view.user.type(nameInput(), '회사');
+    await view.user.click(purple());
+    return view;
+  };
+  const expectClosed = () => waitFor(() => expect(screen.queryByRole('group', { name: '업무 수정' })).not.toBeInTheDocument());
+
+  it('화면이 다시 그려지기 전에 저장을 두 번 눌러도 요청은 한 번, 저장 뒤 그 줄의 [수정]에 초점', async () => {
+    const { api } = await openChanged(slow(saved));
+    pressTwice(saveButton());
+    await expectClosed();
+    expect(api.calls(KEY)).toHaveLength(1);
+    expect(api.calls(KEY)[0].body).toMatchObject({ name: '회사', color: expect.any(String) });
+    await waitFor(async () => expect(within(await rowOf('업무')).getByRole('button', { name: '수정' })).toHaveFocus());
+  });
+
+  it('저장하는 도중에 다시 제출해도 요청은 한 번', async () => {
+    const { api, user } = await openChanged(slow(saved));
+    await user.click(saveButton());
+    expect(saveButton()).toBeDisabled();
+    submitAgain(saveButton());
+    await expectClosed();
+    expect(api.calls(KEY)).toHaveLength(1);
+  });
+
+  it('실패하면 이름과 색이 그대로 남고, 다시 저장하면 한 번 더 보낸다', async () => {
+    let count = 0;
+    const { api, user } = await openChanged(slow(() => (++count === 1 ? serverError() : saved())));
+    pressTwice(saveButton());
+    await waitFor(() => expect(api.calls(KEY).length).toBeGreaterThan(0));
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    expect(api.calls(KEY)).toHaveLength(1);
+    expect(nameInput()).toHaveValue('회사');
+    expect(purple()).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(saveButton());
+    await expectClosed();
+    expect(api.calls(KEY)).toHaveLength(2);
+    expect(api.calls(KEY)[1].body).toEqual(api.calls(KEY)[0].body);
+  });
+
+  it('바꾼 것이 없으면 두 번 눌러도 요청 없이 닫힌다', async () => {
+    const { api, user } = setup({ [KEY]: saved });
+    await user.click(within(await rowOf('업무')).getByRole('button', { name: '수정' }));
+    pressTwice(saveButton());
+    await expectClosed();
+    expect(api.calls(KEY)).toHaveLength(0);
+  });
+
+  it('저장 중에 취소하고 다른 카테고리를 고쳐도 그 저장은 막히지 않는다', async () => {
+    const { api, user } = await openChanged(() => new Promise<Reply>(() => {}));
+    await user.click(saveButton());
+    await user.click(within(editGroup()).getByRole('button', { name: '취소' }));
+    await user.click(within(await rowOf('공부')).getByRole('button', { name: '수정' }));
+    const other = screen.getByRole('group', { name: '공부 수정' });
+    await user.type(within(other).getByRole('textbox', { name: '이름' }), '방');
+    await user.click(within(other).getByRole('button', { name: '저장' }));
+    expect(api.calls(KEY)).toHaveLength(2);
   });
 });
