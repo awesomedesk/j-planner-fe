@@ -255,6 +255,12 @@ function CategoryRow({ category, manager, onDeleteCancelled, onDeleted }: Catego
   );
 }
 
+/** 누른 [저장]이 잠기며 잃은 초점인지. 브라우저에 따라 body·창 제목에 있거나 그 [저장]에 남는다 (D-178) */
+const isFocusLost = (field: HTMLInputElement | null) => {
+  const active = document.activeElement;
+  return !active?.matches('input, button, select, textarea, a') || (active instanceof HTMLButtonElement && active.type === 'submit' && active.form === field?.form);
+};
+
 interface EditingRowProps {
   category: Category;
   manager: Manager;
@@ -265,6 +271,7 @@ interface EditingRowProps {
 function EditingRow({ category, manager, onSaving, onNotSaved }: EditingRowProps) {
   const isBusy = manager.busyIds.has(category.id);
   const nameId = useId();
+  const nameRef = useRef<HTMLInputElement>(null);
   return (
     <form
       noValidate
@@ -272,8 +279,9 @@ function EditingRow({ category, manager, onSaving, onNotSaved }: EditingRowProps
         event.preventDefault();
         // 저장하면 목록을 다시 받으며 이 행이 닫힌다 → 그 전에 초점 갈 곳을 알려 두고, 실패하면 지운다
         onSaving();
-        const savedId = await manager.saveEdit();
-        if (savedId === undefined) onNotSaved();
+        const result = await manager.saveEdit();
+        if (result === 'open' || result === 'failed') onNotSaved();
+        if (result === 'failed' && isFocusLost(nameRef.current)) nameRef.current?.focus();
       }}
     >
       {/* 이름과 색을 같은 편집 그룹에, 저장·취소는 색 아래 마지막 행동 (#368 v1.5) */}
@@ -283,6 +291,7 @@ function EditingRow({ category, manager, onSaving, onNotSaved }: EditingRowProps
           이름
         </label>
         <input
+          ref={nameRef}
           id={nameId}
           type="text"
           value={manager.editName}

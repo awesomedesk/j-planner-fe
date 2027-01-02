@@ -13,6 +13,8 @@ interface CategoryState {
   items: Category[];
   status: 'idle' | 'loading' | 'succeeded' | 'failed';
   error: string | null;
+  /** 마지막으로 부른 목록. 먼저 부른 목록이 늦게 와도 나중 것을 덮지 않는다 (D-178) */
+  requestId?: string;
 }
 
 const initialState: CategoryState = { items: [], status: 'idle', error: null };
@@ -38,15 +40,18 @@ const categorySlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchCategories.pending, (state) => {
+      .addCase(fetchCategories.pending, (state, action) => {
+        state.requestId = action.meta.requestId;
         state.status = 'loading';
         state.error = null;
       })
       .addCase(fetchCategories.fulfilled, (state, action) => {
+        if (state.requestId && state.requestId !== action.meta.requestId) return;
         state.status = 'succeeded';
         state.items = sortCategories(action.payload);
       })
       .addCase(fetchCategories.rejected, (state, action) => {
+        if (state.requestId && state.requestId !== action.meta.requestId) return;
         state.status = 'failed';
         state.error = action.payload ?? null;
       });

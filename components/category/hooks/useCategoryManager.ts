@@ -8,8 +8,17 @@ import { fetchCategories, selectCategories } from '@store/slices/categorySlice';
 
 import { categoryApi, isApiError } from '@utils/api';
 import { useErrorNotice } from '@utils/hooks/useErrorNotice';
+import { useLatest } from '@utils/hooks/useLatest';
 
 import { DUPLICATED_NAME_MESSAGE, getMoveAfterId, validateCategoryName, type MoveDirection } from '../utils/categoryUtils';
+
+type CategoryValues = Pick<Category, 'name' | 'color'>;
+/**
+ * 수정 저장의 결과. 화면이 초점 갈 곳을 정한다
+ * - closed: 저장해서 편집이 닫힘 · sending: 이미 보내는 중
+ * - open: 편집이 그대로 열려 있거나(입력 확인에 막힘, 보낸 뒤 더 씀) 이미 떠난 편집 · failed: 저장하지 못함
+ */
+type SaveEditResult = 'closed' | 'sending' | 'open' | 'failed';
 
 /**
  * 카테고리 관리 창(OV-04)의 상태와 동작 (US-04)
@@ -30,6 +39,8 @@ export const useCategoryManager = () => {
   const [editingId, setEditingId] = useState<Id | null>(null);
   const [editName, setEditName] = useState('');
   const [editColor, setEditColor] = useState<HexColor | null>(null);
+  /** 서버에 있는 것으로 아는 값. 바뀐 것은 이것과 견준다 — 저장 직후에는 목록이 아직 옛값일 수 있다 (D-178) */
+  const [editBase, setEditBase] = useState<CategoryValues | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
 
   const [deleteConfirmId, setDeleteConfirmId] = useState<Id | null>(null);
@@ -47,13 +58,13 @@ export const useCategoryManager = () => {
 
   /** 이름 중복(409)은 칸 아래 문구로, 그 밖의 오류는 짧은 안내로 */
   const handleMutationError = useCallback(
-    (error: unknown, setFieldError: (message: string) => void) => {
+    (error: unknown, setFieldError: (message: string, field: string) => void) => {
       if (isApiError(error) && error.code === 'CATEGORY_NAME_DUPLICATED') {
-        setFieldError(DUPLICATED_NAME_MESSAGE);
+        setFieldError(DUPLICATED_NAME_MESSAGE, 'name');
         return;
       }
       if (isApiError(error) && error.code === 'VALIDATION_FAILED' && error.errors.length > 0) {
-        setFieldError(error.errors[0].message);
+        setFieldError(error.errors[0].message, error.errors[0].field);
         return;
       }
       notifyError(error);
@@ -97,14 +108,22 @@ export const useCategoryManager = () => {
 
   /** 몇 번째 편집인지. 먼저 보낸 저장의 늦은 응답이 그 뒤에 연 편집을 닫거나 오류를 남기지 않게 (#561) */
   const editTurnRef = useRef(0);
+  /** 화면이 다시 그려지기 전에 또 저장해도 맞게 견주도록 ref에도 둔다 */
+  const editBaseRef = useRef<CategoryValues | null>(null);
+  const changeEditBase = useCallback((base: CategoryValues) => {
+    editBaseRef.current = base;
+    setEditBase(base);
+  }, []);
+  const latestEdit = useLatest<CategoryValues>({ name: editName, color: editColor });
   const startEdit = useCallback((category: Category) => {
     editTurnRef.current += 1;
     setEditingId(category.id);
+    changeEditBase({ name: category.name, color: category.color });
     setEditName(category.name);
     setEditColor(category.color);
     setEditError(null);
     setDeleteConfirmId(null);
-  }, []);
+  }, [changeEditBase]);
 
   const cancelEdit = useCallback(() => {
     editTurnRef.current += 1;
@@ -119,41 +138,55 @@ export const useCategoryManager = () => {
 
   /** 저장을 보내고 있는 카테고리. 화면이 다시 그려지기 전에 또 눌러도 한 번만 보낸다 (D-169, #556) */
   const savingIdsRef = useRef(new Set<Id>());
-  /** @returns 저장했거나 보내는 중이면 그 id, 막혔거나 실패했으면 undefined (화면이 초점 갈 곳을 정한다) */
-  const saveEdit = useCallback(async () => {
+  const saveEdit = useCallback(async (): Promise<SaveEditResult> => {
     const original = categories.find((c) => c.id === editingId);
-    if (!original) return;
-    if (savingIdsRef.current.has(original.id)) return original.id;
+    const base = editBaseRef.current;
+    if (!original || !base) return 'open';
+    if (savingIdsRef.current.has(original.id)) return 'sending';
     const message = validateCategoryName(editName, categories, original.id);
     if (message) {
       setEditError(message);
-      return;
+      return 'open';
     }
+    const sent: CategoryValues = { name: editName.trim(), color: editColor };
     const patch = {
-      ...(editName.trim() !== original.name ? { name: editName.trim() } : {}),
-      ...(editColor !== null && editColor !== original.color ? { color: editColor } : {}),
+      ...(sent.name !== base.name ? { name: sent.name } : {}),
+      ...(sent.color !== null && sent.color !== base.color ? { color: sent.color } : {}),
     };
     if (Object.keys(patch).length === 0) {
       cancelEdit();
-      return original.id;
+      return 'closed';
     }
     const turn = editTurnRef.current;
     const isSameEdit = () => editTurnRef.current === turn;
+    const isNameKept = () => latestEdit.current.name.trim() === sent.name;
+    const isColorKept = () => latestEdit.current.color === sent.color;
     savingIdsRef.current.add(original.id);
     lock(original.id);
     try {
       await categoryApi.update(original.id, patch);
-      if (isSameEdit()) cancelEdit();
+      if (isSameEdit()) {
+        if (!isNameKept() || !isColorKept()) {
+          // 보낸 뒤 더 쓴 것이 있다: 닫지 않고 그대로 둔다. 저절로 보내지 않고, 목록을 기다리지 않고 다시 저장할 수 있다 (D-178)
+          changeEditBase({ ...base, ...patch });
+          void reload();
+          return 'open';
+        }
+        cancelEdit();
+      }
       await reload();
-      return original.id;
+      return 'closed';
     } catch (error) {
-      // 떠난 편집의 칸 오류는 보일 칸이 없다
-      handleMutationError(error, (message) => isSameEdit() && setEditError(message));
+      // 떠난 편집이나 그사이 고친 값에는 보낸 값의 오류를 남기지 않는다 (#561, D-178)
+      handleMutationError(error, (text, field) => {
+        if (isSameEdit() && (field === 'color' ? isColorKept() : isNameKept())) setEditError(text);
+      });
+      return isSameEdit() ? 'failed' : 'open';
     } finally {
       savingIdsRef.current.delete(original.id);
       unlock(original.id);
     }
-  }, [cancelEdit, categories, editColor, editName, editingId, handleMutationError, lock, reload, unlock]);
+  }, [cancelEdit, categories, changeEditBase, editColor, editName, editingId, handleMutationError, latestEdit, lock, reload, unlock]);
 
   /** 삭제는 줄에서 한 번 더 확인한다 (확인 / 취소, D-037). @returns 지웠으면 true */
   const deleteCategory = useCallback(
@@ -201,9 +234,8 @@ export const useCategoryManager = () => {
   /** 입력하거나 바꾼 것이 있는가 → 닫을 때 "작성을 취소할까요?" (D-037) */
   const isDirty = useMemo(() => {
     if (newName.trim() !== '' || newColor !== null) return true;
-    const editing = categories.find((c) => c.id === editingId);
-    return Boolean(editing && (editName.trim() !== editing.name || editColor !== editing.color));
-  }, [categories, editColor, editName, editingId, newColor, newName]);
+    return editingId !== null && editBase !== null && (editName.trim() !== editBase.name || editColor !== editBase.color);
+  }, [editBase, editColor, editName, editingId, newColor, newName]);
 
   // 4. Return
   return {
