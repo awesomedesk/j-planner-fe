@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { json, problem } from '@/test/mockApi';
+import { pressTwice } from '@/test/submitTwice';
 import { goTo } from '@utils/navigation';
 import { LAST_VIEW_KEY } from '@utils/storage/lastViewStorage';
 
@@ -108,12 +109,13 @@ describe('본인 확인 창 (US-37 AC2, D-085 · SITE-09 민감 작업 전 본�
   });
 
   it('구글도 연결돼 있으면 [Google로 본인 확인] → /api/v1/me/reauth/google로 이동, 무엇을 하려 했는지는 저장하지 않는다', async () => {
-    signedIn({}, ME_WITH_GOOGLE, [GOOGLE_IDENTITY]);
+    const api = signedIn({ 'POST /me/google/start': () => json(204) }, ME_WITH_GOOGLE, [GOOGLE_IDENTITY]);
     const { user } = openAccount();
     await startPasswordChange(user);
     const dialog = await reauthDialog();
     await user.click(dialog.getByRole('button', { name: 'Google로 본인 확인' }));
-    expect(goTo).toHaveBeenCalledWith('/api/v1/me/reauth/google');
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith('/api/v1/me/reauth/google'));
+    expect(api.calls('POST /me/google/start').map((r) => r.body)).toEqual([{ purpose: 'REAUTH' }]);
     expect(Object.keys(sessionStorage)).toEqual(['jp.account.googleFlow']);
     expect(sessionStorage.getItem('jp.account.googleFlow')).toBe('reauth');
   });
@@ -199,7 +201,7 @@ describe('내 계정 — 비밀번호 바꾸기·추가 (US-37 AC3·AC4, SITE-09
 
 describe('내 계정 — 로그인 수단 (US-37 AC3·AC4, SITE-09)', () => {
   it('이메일: 비밀번호 있으면 "사용 중", 구글 없으면 [구글 연결] → 재인증 → /api/v1/me/identities/google/connect 이동', async () => {
-    signedIn({ 'POST /me/reauth': () => json(204) });
+    const api = signedIn({ 'POST /me/reauth': () => json(204), 'POST /me/google/start': () => json(204) });
     const { user } = openAccount();
     const methods = await card('로그인 수단');
     expect(methods.getByText('사용 중')).toBeInTheDocument();
@@ -207,6 +209,35 @@ describe('내 계정 — 로그인 수단 (US-37 AC3·AC4, SITE-09)', () => {
     await confirmWithPassword(user);
     await waitFor(() => expect(goTo).toHaveBeenCalledWith('/api/v1/me/identities/google/connect'));
     expect(sessionStorage.getItem('jp.account.googleFlow')).toBe('connect');
+    expect(api.calls('POST /me/google/start').map((r) => r.body)).toEqual([{ purpose: 'CONNECT' }]);
+  });
+
+  it('구글로 가기 전 시작 확인이 실패하면 이동하지 않고 그 자리에서 알린다. 연달아 눌러도 확인은 한 번 (08 13-9, #558)', async () => {
+    const api = signedIn({ 'POST /me/reauth': () => json(204), 'POST /me/google/start': () => problem(500, 'INTERNAL_ERROR', '서버 오류') });
+    const { user } = openAccount('?reauth=google');
+    const methods = await card('로그인 수단');
+    pressTwice(await methods.findByRole('button', { name: '구글 연결' }));
+    expect(await methods.findByRole('alert')).toBeInTheDocument();
+    expect(api.calls('POST /me/google/start')).toHaveLength(1);
+    expect(goTo).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('jp.account.googleFlow')).toBeNull();
+    await user.click(methods.getByRole('button', { name: '구글 연결' }));
+    await waitFor(() => expect(api.calls('POST /me/google/start')).toHaveLength(2));
+  });
+
+  it('본인 확인 창을 닫으면 늦게 온 시작 확인으로 구글에 가지 않는다 (#558)', async () => {
+    let answer: (value: ReturnType<typeof json>) => void = () => undefined;
+    signedIn({ 'POST /me/google/start': () => new Promise((resolve) => (answer = resolve)) }, ME_WITH_GOOGLE, [GOOGLE_IDENTITY]);
+    const { user } = openAccount();
+    await user.click(await (await card('회원 탈퇴')).findByRole('button', { name: '회원 탈퇴' }));
+    const dialog = await reauthDialog();
+    await user.click(dialog.getByRole('button', { name: 'Google로 본인 확인' }));
+    await user.click(dialog.getByRole('button', { name: '취소' }));
+    await act(async () => {
+      answer(json(204));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(goTo).not.toHaveBeenCalled();
   });
 
   it('구글이 연결돼 있으면 연결된 이메일·연결일·[연결 해제] → 확인 → 재인증 → DELETE → 목록·내 정보 다시 받고 "구글 연결을 해제했어요"', async () => {

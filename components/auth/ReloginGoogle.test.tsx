@@ -49,6 +49,7 @@ const expiredServer = (after: typeof ME = ME) => {
       }
       return signedIn ? json(200, after) : EXPIRED();
     },
+    'GET /me/account-check': () => (!signedIn ? EXPIRED() : after === ME ? json(204) : problem(409, 'ACCOUNT_CHANGED', '계정이 달라요')),
     'POST /todos': () => (signedIn ? json(201, { id: 1 }) : EXPIRED()),
   });
   return { api, googleDone: () => (signedIn = true) };
@@ -98,7 +99,7 @@ describe('다시 로그인 창의 [구글로 계속하기] (US-36 AC4, D-072·D-
     expect(await screen.findByText('저장됨')).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: '계속하려면 다시 로그인해 주세요' })).not.toBeInTheDocument();
     const keys = api.all().map((r) => r.key);
-    expect(keys.slice(keys.indexOf('POST /todos') + 1)).toEqual(['GET /me', 'GET /auth/csrf', 'POST /todos']);
+    expect(keys.slice(keys.indexOf('POST /todos') + 1)).toEqual(['GET /me', 'GET /auth/csrf', 'GET /me/account-check', 'POST /todos']);
     expect(goTo).not.toHaveBeenCalled();
   });
 

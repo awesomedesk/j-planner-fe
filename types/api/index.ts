@@ -66,8 +66,12 @@ export type SidebarItem = Schemas['SidebarItem'];
 export type LoginMethod = Schemas['LoginMethod'];
 /** `POST /auth/login` 본문 */
 export type LoginRequest = Schemas['LoginRequest'];
-/** 내 정보 `GET /me` (로그인 응답도 같은 모양) */
+/** 내 정보 (로그인 응답도 같은 모양) */
 export type Me = Schemas['Me'];
+/** `GET /me` 응답 = 내 정보 + 확인표 (08 13-9). 확인표는 utils/api 밖으로 내보내지 않는다 */
+export type MeWithTicket = Schemas['MeWithTicket'];
+/** 구글 연결·본인 확인으로 가기 직전의 확인 `POST /me/google/start` */
+export type GoogleStartRequest = Schemas['GoogleStartRequest'];
 /** 로그인 응답 `POST /auth/login` = Me + restored (US-38 휴면 복원) */
 export type LoginResult = Schemas['LoginResult'];
 /** `POST /auth/signup` 본문 (US-33) */

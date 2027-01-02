@@ -9,6 +9,7 @@ import { renderWithStore } from '@/test/render';
 import { setViewportWidth } from '@/test/viewport';
 import { selectDate, setTimetableTopMinutes, setViewMode } from '@store/slices/calendarSlice';
 import { fetchCategories } from '@store/slices/categorySlice';
+import { hideNotices } from '@store/slices/noticeSlice';
 import { makeStore } from '@store/store';
 
 import AppShell from './AppShell';
@@ -227,6 +228,20 @@ describe('[오늘]·실패·연결 끊김 (D-165)', () => {
     expect(screen.getAllByRole('button', { name: /회의/ }).length).toBeGreaterThan(0);
     expect(within(sidebar()).getByText('D-3')).toBeInTheDocument();
     expect(within(sidebar()).getByText('남은 일')).toBeInTheDocument();
+  });
+
+  it('계정을 확인하느라 화면을 가린 동안에는 기다렸다가, 풀리면 옮기고 한 번 받는다 (D-162, #558)', async () => {
+    const { store, counts } = await setup();
+    const before = counts();
+    act(() => void store.dispatch(hideNotices(true)));
+    at('2026-10-01T09:00:00');
+    await comeBack();
+    expect(dates(store)).toEqual(['2026-09-30', '2026-09-30']);
+    expect(counts()).toEqual(before);
+    act(() => void store.dispatch(hideNotices(false)));
+    await settle();
+    expect(dates(store)).toEqual(['2026-10-01', '2026-10-01']);
+    expect(counts().map((count, i) => count - before[i])).toEqual([1, 1, 1, 1, 1]);
   });
 
   it('연결이 끊긴 채 날이 바뀌면 연결이 돌아왔을 때 옮기고 받는다', async () => {

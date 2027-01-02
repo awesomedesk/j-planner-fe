@@ -56,7 +56,9 @@ function Writer({ path = '/todos' }: { path?: string }) {
 
 /** 세션이 끝난 서버. 다시 로그인하면 as.me로 로그인된다 */
 const expiredServer = (extra: Record<string, (req: MockRequest) => MockResponse | Promise<MockResponse>> = {}) => {
-  const as = { me: ME, signedIn: false };
+  /** member: 회원 구분(전용 확인의 답). 이메일과 따로 정할 수 있다 */
+  const as = { me: ME, signedIn: false, member: undefined as 'same' | 'other' | undefined };
+  const isSame = () => (as.member ? as.member === 'same' : as.me.email === ME.email);
   const data = (body: unknown) => () => (as.signedIn ? json(200, body) : EXPIRED());
   const api = mockApi({
     'GET /auth/csrf': () => json(204),
@@ -65,6 +67,7 @@ const expiredServer = (extra: Record<string, (req: MockRequest) => MockResponse 
       as.signedIn = true;
       return json(200, as.me);
     },
+    'GET /me/account-check': () => (!as.signedIn ? EXPIRED() : isSame() ? json(204) : problem(409, 'ACCOUNT_CHANGED', '계정이 달라요')),
     'POST /todos': data({ id: 1 }),
     'POST /schedules': data({ id: 2 }),
     'GET /todos': data([]),
@@ -284,18 +287,28 @@ describe('원래 계정으로 다시 로그인 (D-072·156, v1.13, #542)', () =>
     expect(await screen.findByText('/todos 저장됨')).toBeInTheDocument();
     expectBack(field);
     const keys = api.all().map((r) => r.key);
-    expect(keys.slice(keys.indexOf('POST /todos') + 1)).toEqual(['POST /auth/login', 'GET /auth/csrf', 'POST /todos']);
+    expect(keys.slice(keys.indexOf('POST /todos') + 1)).toEqual(['POST /auth/login', 'GET /auth/csrf', 'GET /me/account-check', 'POST /todos']);
     expect(api.calls('POST /todos')[1].body).toEqual({ title: '오늘 할 일' });
     expect(screen.getByRole('button', { name: '/todos 저장' })).toHaveFocus();
     expect(goTo).not.toHaveBeenCalled();
   });
 
-  it('이메일 대소문자만 달라도 같은 계정이다', async () => {
+  it('같은 회원인지는 이메일이 아니라 전용 확인으로 본다: 이메일을 바꾼 같은 회원이면 돌아온다 (D-171, #558)', async () => {
     const { as } = expiredServer();
-    as.me = { ...ME, email: 'QA@Example.com' };
+    Object.assign(as, { me: { ...ME, email: 'new@example.com' }, member: 'same' });
     const { user } = await openBySave();
     await signIn(user);
     expect(await screen.findByText('/todos 저장됨')).toBeInTheDocument();
+  });
+
+  it('이메일이 같아도 전용 확인이 다른 회원이라고 하면 가린 채 고르게 한다 (D-171, #558)', async () => {
+    const { api, as } = expiredServer();
+    as.member = 'other';
+    const { user, field } = await openBySave();
+    await signIn(user);
+    await card(TITLE.other);
+    expectCovered(field);
+    expect(api.calls('POST /todos')).toHaveLength(1);
   });
 
   it('조회만 만료됐으면 조회만 다시 하고 저장은 새로 만들지 않는다', async () => {
@@ -796,7 +809,7 @@ describe('로그인 처리 중에 취소하고 다시 로그인할 때 (D-156, #
     const view = await openBySave();
     const answer = (index: number, value: MockResponse) =>
       act(async () => {
-        if (value.status === 200) server.as.signedIn = true;
+        if (value.status === 200) Object.assign(server.as, { signedIn: true, me: value.body });
         answers[index](value);
         await new Promise((resolve) => setTimeout(resolve, 30));
       });

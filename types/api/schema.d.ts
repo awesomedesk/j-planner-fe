@@ -568,7 +568,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 내 정보 */
+        /**
+         * 내 정보
+         * @description 확인표를 받는 곳. 늘 지금 로그인한 회원으로 답하므로 확인표 헤더를 보지 않는다 (409·428 없음)
+         */
         get: operations["getMe"];
         put?: never;
         post?: never;
@@ -581,6 +584,48 @@ export interface paths {
         head?: never;
         /** 이름 변경 */
         patch: operations["updateMe"];
+        trace?: never;
+    };
+    "/me/account-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 이 화면을 연 회원이 지금 로그인한 회원인지 확인
+         * @description 회원 자료를 읽거나 바꾸지 않는다. 204 = 같은 회원, 409 = 다른 회원, 428 = 알 수 없음(확인표가 없으면 개발 중에도 428).
+         *     404 = 이 기능이 없는 서버. 204는 물어본 순간의 답이다. 일정 간격으로 계속 묻지 않는다 (로그인 마지막 사용 시각이 갱신됨).
+         */
+        get: operations["checkAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/google/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 구글 연결·재인증으로 이동하기 직전의 회원 확인
+         * @description 페이지 이동에는 헤더를 붙일 수 없어서 먼저 부른다. 204면 이 로그인에서 1분 안에 그 용도로 한 번 시작할 수 있다.
+         *     그 뒤 /me/identities/google/connect 또는 /me/reauth/google로 이동한다. 확인표가 없으면 개발 중에도 428.
+         */
+        post: operations["allowGoogleStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/me/reauth": {
@@ -614,6 +659,7 @@ export interface paths {
          * 구글로 재인증 (prompt=login, max_age=0) → 302 구글 → 콜백 → 302 FE
          * @description 브라우저가 이 주소로 이동한다 (비밀번호 없는 구글 회원의 재인증, US-37). 콜백은 이 회원에 연결된 구글이고 방금(5분 안) 다시 로그인했을 때만
          *     이 기기를 5분 재인증 → /me?reauth=google. 다른 구글 → /me?error=GOOGLE_ACCOUNT_MISMATCH, 그 밖의 실패 → /me?error=GOOGLE_FAILED.
+         *     먼저 POST /me/google/start {purpose: REAUTH}. 시작 허용이 없거나 1분이 지났으면 /me?error=GOOGLE_FAILED로 302 (첫 출시부터).
          *     구글이 연결돼 있지 않으면 404 (POST /me/reauth를 쓴다). 구글 설정이 없는 서버는 /me?error=GOOGLE_FAILED로 302.
          */
         get: operations["reauthGoogle"];
@@ -712,7 +758,8 @@ export interface paths {
         /**
          * 구글 연결 시작 (재인증) → 302 구글 → 콜백 → 302 FE
          * @description 브라우저가 이 주소로 이동한다. 먼저 POST /me/reauth (5분 유효). 구글에서 계정을 고르게 prompt=select_account.
-         *     검사 순서: 401 로그인 → 409 IDENTITY_ALREADY_CONNECTED(이미 구글 있음, 계정당 하나) → 403 REAUTH_REQUIRED.
+         *     그다음 POST /me/google/start {purpose: CONNECT}. 시작 허용이 없거나 1분이 지났으면 /me?error=GOOGLE_FAILED로 302 (첫 출시부터).
+         *     검사 순서: 401 로그인 → 시작 허용 → 409 IDENTITY_ALREADY_CONNECTED(이미 구글 있음, 계정당 하나) → 403 REAUTH_REQUIRED.
          *     구글 설정이 없는 서버는 /me?error=GOOGLE_FAILED로 302.
          */
         get: operations["connectGoogle"];
@@ -824,7 +871,7 @@ export interface components {
             detail?: string;
             instance?: string;
             /** @enum {string} */
-            code: "VALIDATION_FAILED" | "INVALID_QUERY" | "NOT_FOUND" | "CATEGORY_NAME_DUPLICATED" | "DEFAULT_CATEGORY_LOCKED" | "CONFLICT" | "UNSUPPORTED_REQUEST" | "INTERNAL_ERROR" | "UNAUTHENTICATED" | "CSRF_INVALID" | "REAUTH_REQUIRED" | "REAUTH_FAILED" | "ACCOUNT_SUSPENDED" | "PASSWORD_REJECTED" | "TOKEN_INVALID" | "GOOGLE_SIGNUP_EXPIRED" | "EMAIL_ALREADY_REGISTERED" | "LAST_IDENTITY" | "IDENTITY_ALREADY_CONNECTED" | "TOO_MANY_REQUESTS" | "CONTENT_TOO_LARGE";
+            code: "VALIDATION_FAILED" | "INVALID_QUERY" | "NOT_FOUND" | "CATEGORY_NAME_DUPLICATED" | "DEFAULT_CATEGORY_LOCKED" | "CONFLICT" | "UNSUPPORTED_REQUEST" | "INTERNAL_ERROR" | "UNAUTHENTICATED" | "CSRF_INVALID" | "REAUTH_REQUIRED" | "REAUTH_FAILED" | "ACCOUNT_SUSPENDED" | "PASSWORD_REJECTED" | "TOKEN_INVALID" | "GOOGLE_SIGNUP_EXPIRED" | "EMAIL_ALREADY_REGISTERED" | "LAST_IDENTITY" | "IDENTITY_ALREADY_CONNECTED" | "TOO_MANY_REQUESTS" | "CONTENT_TOO_LARGE" | "ACCOUNT_CHANGED" | "CLIENT_UPDATE_REQUIRED";
             errors?: {
                 field: string;
                 message: string;
@@ -1176,6 +1223,23 @@ export interface components {
             hasPassword: boolean;
             loginMethods: components["schemas"]["LoginMethod"][];
         };
+        /** @description GET /me 응답 = Me + accountTicket */
+        MeWithTicket: {
+            email: string;
+            name: string;
+            /** @description false = 비밀번호 없음 (구글만 */
+            hasPassword: boolean;
+            loginMethods: components["schemas"]["LoginMethod"][];
+            /** @description 확인표 (08 문서 13-9). 받을 때마다 다르므로 두 값을 비교하지 않는다. 화면 메모리에만 둔다. 이 기능이 있는 서버는 항상 보내며, 없으면 지원하지 않는 서버 */
+            accountTicket?: string;
+        };
+        GoogleStartRequest: {
+            /**
+             * @description CONNECT = /me/identities/google/connect
+             * @enum {string}
+             */
+            purpose: "CONNECT" | "REAUTH";
+        };
         /** @description 이메일 로그인 응답 = Me + restored */
         LoginResult: {
             email: string;
@@ -1236,7 +1300,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description 규칙 충돌 (CATEGORY_NAME_DUPLICATED, DEFAULT_CATEGORY_LOCKED, M5 LAST_IDENTITY·IDENTITY_ALREADY_CONNECTED) 또는 동시 저장 충돌 (CONFLICT) */
+        /** @description 규칙 충돌 (CATEGORY_NAME_DUPLICATED, DEFAULT_CATEGORY_LOCKED, M5 LAST_IDENTITY·IDENTITY_ALREADY_CONNECTED) 또는 동시 저장 충돌 (CONFLICT) 또는 다른 회원의 확인표 (ACCOUNT_CHANGED) */
         Conflict: {
             headers: {
                 [name: string]: unknown;
@@ -1263,7 +1327,25 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description (M5) 이미 가입된 이메일 (EMAIL_ALREADY_REGISTERED) — loginMethods로 안내 (D-061) */
+        /** @description 확인표가 지금 로그인한 회원의 것이 아님 (ACCOUNT_CHANGED). 아무것도 읽거나 저장하지 않음. 바뀐 회원의 정보는 넣지 않음. 자동 재전송 금지 */
+        AccountChanged: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description 확인표가 없거나 읽을 수 없음 (CLIENT_UPDATE_REQUIRED) — 예전 화면, 깨진 값, 서버 키 교체. 같은 회원인지 알 수 없음. 자동 재전송 금지 */
+        ClientUpdateRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description (M5) 이미 가입된 이메일 (EMAIL_ALREADY_REGISTERED) — loginMethods로 안내 (D-061). 로그인한 회원의 요청이면 다른 회원의 확인표 (ACCOUNT_CHANGED)도 */
         EmailAlreadyRegistered: {
             headers: {
                 [name: string]: unknown;
@@ -1294,6 +1376,11 @@ export interface components {
         };
     };
     parameters: {
+        /**
+         * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+         *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+         */
+        AccountTicket: string;
         Id: number;
         /** @description 시작 날짜 (포함) */
         FromRequired: string;
@@ -1359,7 +1446,13 @@ export interface operations {
     listCategories: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1375,13 +1468,21 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     createCategory: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1406,13 +1507,20 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     deleteCategory: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -1431,13 +1539,20 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     updateCategory: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -1465,13 +1580,20 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     moveCategory: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -1498,6 +1620,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -1511,7 +1634,13 @@ export interface operations {
                 /** @description 카테고리 필터. 여러 번 쓸 수 있음. 없으면 전체 */
                 categoryId?: components["parameters"]["CategoryIdFilter"];
             };
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1528,13 +1657,21 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     createSchedule: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1557,14 +1694,22 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     getSchedule: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -1583,13 +1728,21 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     deleteSchedule: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -1607,13 +1760,21 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     updateSchedule: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -1639,7 +1800,9 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -1654,7 +1817,13 @@ export interface operations {
                 /** @description 카테고리 필터. 여러 번 쓸 수 있음. 없으면 전체 */
                 categoryId?: components["parameters"]["CategoryIdFilter"];
             };
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1671,13 +1840,21 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     createTodo: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1700,14 +1877,22 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     getTodo: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -1726,13 +1911,21 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     deleteTodo: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -1750,13 +1943,21 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     updateTodo: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -1782,14 +1983,22 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     moveTodo: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -1814,14 +2023,22 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     listDdays: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1837,13 +2054,21 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     createDday: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1866,14 +2091,22 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     getDday: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -1892,13 +2125,21 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     deleteDday: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -1916,13 +2157,21 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     updateDday: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -1948,14 +2197,22 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     moveDday: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -1980,7 +2237,9 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -1992,7 +2251,13 @@ export interface operations {
                 /** @description 끝 날짜 (포함). from부터 최대 62일, 넘으면 400 INVALID_QUERY (D-032) */
                 to: components["parameters"]["ToRequired"];
             };
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2009,6 +2274,8 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -2020,7 +2287,13 @@ export interface operations {
                 /** @description 끝 날짜 (포함). from부터 최대 62일, 넘으면 400 INVALID_QUERY (D-032) */
                 to: components["parameters"]["ToRequired"];
             };
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2037,13 +2310,21 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     getDiary: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 /** @description YYYY-MM-DD. 형식이 틀리면 400 */
                 date: string;
@@ -2064,13 +2345,21 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     putDiary: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 /** @description YYYY-MM-DD. 형식이 틀리면 400 */
                 date: string;
@@ -2105,14 +2394,22 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     deleteDiary: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 /** @description YYYY-MM-DD. 형식이 틀리면 400 */
                 date: string;
@@ -2132,13 +2429,21 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     listMemos: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2154,13 +2459,21 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     createMemo: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2183,14 +2496,22 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     getMemo: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -2209,13 +2530,21 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     deleteMemo: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -2233,13 +2562,21 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     updateMemo: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -2265,14 +2602,22 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     getSettings: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2288,13 +2633,21 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     updateSettings: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2317,7 +2670,9 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -2623,7 +2978,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Me"];
+                    "application/json": components["schemas"]["MeWithTicket"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -2633,7 +2988,13 @@ export interface operations {
     deleteMe: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2648,13 +3009,21 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     updateMe: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2676,14 +3045,85 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    checkAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 같은 회원 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    allowGoogleStart: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleStartRequest"];
+            };
+        };
+        responses: {
+            /** @description 시작할 수 있음 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountChanged"];
+            413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     reauth: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2711,7 +3151,9 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -2739,7 +3181,13 @@ export interface operations {
     changeEmail: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2761,6 +3209,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["EmailAlreadyRegistered"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -2793,7 +3242,13 @@ export interface operations {
     changePassword: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2813,14 +3268,22 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountChanged"];
             413: components["responses"]["ContentTooLarge"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     listIdentities: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2836,6 +3299,8 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -2864,7 +3329,13 @@ export interface operations {
     disconnectGoogle: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2881,13 +3352,20 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     listSessions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2903,13 +3381,21 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     deleteOtherSessions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2924,13 +3410,21 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };
     deleteSession: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description 이 화면을 열 때 GET /me에서 처음 받은 확인표(accountTicket). 재시도에도 처음 값을 그대로 보낸다. 첫 출시부터 필수(없으면 428).
+                 *     개발 중에는 서버 설정에 따라 없어도 통과할 수 있어 required는 false로 적는다.
+                 */
+                "X-JP-Account-Ticket"?: components["parameters"]["AccountTicket"];
+            };
             path: {
                 sessionId: string;
             };
@@ -2948,6 +3442,8 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["AccountChanged"];
+            428: components["responses"]["ClientUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
     };

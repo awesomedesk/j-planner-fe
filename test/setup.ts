@@ -1,7 +1,10 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 
+import { forgetAccountTicket, keepFirstAccountTicket } from '@utils/api/accountTicket';
+
+import { TEST_TICKET } from './accountTicket';
 import { installCsrfCookie, resetCsrfCookie } from './csrfCookie';
 import { resetViewport, resizeHeight, resizeListeners, resizeWidth } from './viewport';
 
@@ -14,6 +17,12 @@ afterEach(() => {
 });
 
 installCsrfCookie();
+
+// 로그인한 화면처럼 확인표를 가진 채 시작한다. 처음 받는 것을 보는 테스트는 forgetAccountTicket()부터
+beforeEach(() => {
+  forgetAccountTicket();
+  keepFirstAccountTicket(TEST_TICKET);
+});
 
 // jsdom에 없는 브라우저 기능
 class ResizeObserverStub {

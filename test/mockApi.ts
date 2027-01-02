@@ -1,5 +1,7 @@
 import { vi } from 'vitest';
 
+import { TEST_TICKET } from './accountTicket';
+
 /**
  * 가짜 BE (fetch 대체). 08-api-design의 응답 모양을 테스트에서 직접 정한다.
  *
@@ -38,6 +40,13 @@ export const problem = (status: number, code: string, detail: string, errors: { 
   body: { title: 'Error', status, detail, code, errors },
 });
 
+/** `GET /me`는 늘 확인표를 함께 준다 (08 13-9). 확인표를 모르는 서버는 `accountTicket: undefined`로 적는다 */
+const withTicket = (key: string, response: MockResponse): MockResponse => {
+  const { status, body } = response;
+  if (key !== 'GET /me' || status !== 200 || typeof body !== 'object' || body === null || 'accountTicket' in body) return response;
+  return { ...response, body: { ...body, accountTicket: TEST_TICKET } };
+};
+
 export const mockApi = (routes: Record<string, Handler>) => {
   const requests: (MockRequest & { key: string })[] = [];
 
@@ -58,7 +67,7 @@ export const mockApi = (routes: Record<string, Handler>) => {
 
     const handler = routes[key];
     if (!handler) throw new TypeError(`mockApi: 처리할 경로가 없음 ${exactKey}`);
-    const response = await handler(request);
+    const response = withTicket(key, await handler(request));
     const text = response.body === undefined ? '' : JSON.stringify(response.body);
     return new Response(response.status === 204 ? null : text, {
       status: response.status,
