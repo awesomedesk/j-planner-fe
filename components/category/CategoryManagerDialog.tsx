@@ -32,10 +32,15 @@ export default function CategoryManagerDialog({ onClose }: CategoryManagerDialog
   useEffect(() => {
     if (focusEditId.current === null) return;
     const button = document.querySelector<HTMLElement>(`[data-category-edit="${focusEditId.current}"]`);
+    // 그사이 다른 칸이나 단추로 갔으면 초점을 가져오지 않는다. 줄이 닫혀 잃은 초점은 body나 창 제목에 있다 (#561)
+    if (button && document.activeElement?.matches('input, button')) {
+      focusEditId.current = null;
+      return;
+    }
     // 저장 중에는 버튼이 잠겨 초점이 안 간다 → 실제로 갔을 때만 끝낸다
     button?.focus();
     if (button && document.activeElement === button) focusEditId.current = null;
-  }, [categories, manager.editingId, manager.busyId, manager.deleteConfirmId]);
+  }, [categories, manager.editingId, manager.busyIds, manager.deleteConfirmId]);
 
   return (
     <DialogFrame title="카테고리 관리" onClose={onClose} isDirty={manager.isDirty} footer={<ManagerFooter />}>
@@ -49,7 +54,14 @@ export default function CategoryManagerDialog({ onClose }: CategoryManagerDialog
             {category.isDefault ? (
               <DefaultCategoryRow category={category} />
             ) : manager.editingId === category.id ? (
-              <EditingRow category={category} manager={manager} onSaving={(id) => (focusEditId.current = id)} />
+              <EditingRow
+                category={category}
+                manager={manager}
+                onSaving={() => (focusEditId.current = category.id)}
+                onNotSaved={() => {
+                  if (focusEditId.current === category.id) focusEditId.current = null;
+                }}
+              />
             ) : (
               <CategoryRow
                 category={category}
@@ -101,7 +113,7 @@ export default function CategoryManagerDialog({ onClose }: CategoryManagerDialog
             {manager.newColor ? `선택: ${itemColorName(manager.newColor)} · 다시 누르면 선택 해제` : `선택 안 함 · 기본색(${itemColorName(DEFAULT_CATEGORY_COLOR)})으로 저장돼요`}
           </p>
           <Preview color={manager.newColor ?? DEFAULT_CATEGORY_COLOR} name={manager.newName.trim() || '새 카테고리'} />
-          <ThemeButton type="submit" variant="primary" size="md" disabled={manager.busyId === 'new'} className="max-fold:w-full fold:self-end">
+          <ThemeButton type="submit" variant="primary" size="md" disabled={manager.busyIds.has('new')} className="max-fold:w-full fold:self-end">
             카테고리 추가
           </ThemeButton>
         </fieldset>
@@ -168,7 +180,7 @@ interface CategoryRowProps {
 }
 
 function CategoryRow({ category, manager, onDeleteCancelled, onDeleted }: CategoryRowProps) {
-  const isBusy = manager.busyId === category.id;
+  const isBusy = manager.busyIds.has(category.id);
   const canMoveUp = getMoveAfterId(manager.categories, category.id, 'up') !== undefined;
   const canMoveDown = getMoveAfterId(manager.categories, category.id, 'down') !== undefined;
 
@@ -243,8 +255,15 @@ function CategoryRow({ category, manager, onDeleteCancelled, onDeleted }: Catego
   );
 }
 
-function EditingRow({ category, manager, onSaving }: { category: Category; manager: Manager; onSaving: (id: Id | null) => void }) {
-  const isBusy = manager.busyId === category.id;
+interface EditingRowProps {
+  category: Category;
+  manager: Manager;
+  onSaving: () => void;
+  onNotSaved: () => void;
+}
+
+function EditingRow({ category, manager, onSaving, onNotSaved }: EditingRowProps) {
+  const isBusy = manager.busyIds.has(category.id);
   const nameId = useId();
   return (
     <form
@@ -252,9 +271,9 @@ function EditingRow({ category, manager, onSaving }: { category: Category; manag
       onSubmit={async (event) => {
         event.preventDefault();
         // 저장하면 목록을 다시 받으며 이 행이 닫힌다 → 그 전에 초점 갈 곳을 알려 두고, 실패하면 지운다
-        onSaving(category.id);
+        onSaving();
         const savedId = await manager.saveEdit();
-        if (savedId === undefined) onSaving(null);
+        if (savedId === undefined) onNotSaved();
       }}
     >
       {/* 이름과 색을 같은 편집 그룹에, 저장·취소는 색 아래 마지막 행동 (#368 v1.5) */}

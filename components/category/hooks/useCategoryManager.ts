@@ -33,7 +33,10 @@ export const useCategoryManager = () => {
   const [editError, setEditError] = useState<string | null>(null);
 
   const [deleteConfirmId, setDeleteConfirmId] = useState<Id | null>(null);
-  const [busyId, setBusyId] = useState<Id | 'new' | null>(null);
+  /** 요청을 보내고 있는 것들. 겹쳐 보내도 각자 응답이 올 때까지 잠근다 (#561) */
+  const [busyIds, setBusyIds] = useState<ReadonlySet<Id | 'new'>>(new Set());
+  const lock = useCallback((id: Id | 'new') => setBusyIds((ids) => new Set(ids).add(id)), []);
+  const unlock = useCallback((id: Id | 'new') => setBusyIds((ids) => new Set([...ids].filter((busy) => busy !== id))), []);
 
   const reload = useCallback(() => dispatch(fetchCategories()), [dispatch]);
 
@@ -75,7 +78,7 @@ export const useCategoryManager = () => {
       return false;
     }
     addingRef.current = true;
-    setBusyId('new');
+    lock('new');
     try {
       await categoryApi.create({ name: newName.trim(), color: newColor });
       setNewName('');
@@ -88,11 +91,14 @@ export const useCategoryManager = () => {
       return false;
     } finally {
       addingRef.current = false;
-      setBusyId(null);
+      unlock('new');
     }
-  }, [categories, handleMutationError, newColor, newName, reload]);
+  }, [categories, handleMutationError, lock, newColor, newName, reload, unlock]);
 
+  /** 몇 번째 편집인지. 먼저 보낸 저장의 늦은 응답이 그 뒤에 연 편집을 닫거나 오류를 남기지 않게 (#561) */
+  const editTurnRef = useRef(0);
   const startEdit = useCallback((category: Category) => {
+    editTurnRef.current += 1;
     setEditingId(category.id);
     setEditName(category.name);
     setEditColor(category.color);
@@ -101,6 +107,7 @@ export const useCategoryManager = () => {
   }, []);
 
   const cancelEdit = useCallback(() => {
+    editTurnRef.current += 1;
     setEditingId(null);
     setEditError(null);
   }, []);
@@ -130,30 +137,33 @@ export const useCategoryManager = () => {
       cancelEdit();
       return original.id;
     }
+    const turn = editTurnRef.current;
+    const isSameEdit = () => editTurnRef.current === turn;
     savingIdsRef.current.add(original.id);
-    setBusyId(original.id);
+    lock(original.id);
     try {
       await categoryApi.update(original.id, patch);
-      cancelEdit();
+      if (isSameEdit()) cancelEdit();
       await reload();
       return original.id;
     } catch (error) {
-      handleMutationError(error, setEditError);
+      // 떠난 편집의 칸 오류는 보일 칸이 없다
+      handleMutationError(error, (message) => isSameEdit() && setEditError(message));
     } finally {
       savingIdsRef.current.delete(original.id);
-      setBusyId(null);
+      unlock(original.id);
     }
-  }, [cancelEdit, categories, editColor, editName, editingId, handleMutationError, reload]);
+  }, [cancelEdit, categories, editColor, editName, editingId, handleMutationError, lock, reload, unlock]);
 
   /** 삭제는 줄에서 한 번 더 확인한다 (확인 / 취소, D-037). @returns 지웠으면 true */
   const deleteCategory = useCallback(
     async (category: Category): Promise<boolean> => {
       if (deleteConfirmId !== category.id) {
         setDeleteConfirmId(category.id);
-        setEditingId(null);
+        cancelEdit();
         return false;
       }
-      setBusyId(category.id);
+      lock(category.id);
       try {
         await categoryApi.remove(category.id);
         setDeleteConfirmId(null);
@@ -163,10 +173,10 @@ export const useCategoryManager = () => {
         notifyError(error);
         return false;
       } finally {
-        setBusyId(null);
+        unlock(category.id);
       }
     },
-    [deleteConfirmId, notifyError, reload]
+    [cancelEdit, deleteConfirmId, lock, notifyError, reload, unlock]
   );
 
   const cancelDelete = useCallback(() => setDeleteConfirmId(null), []);
@@ -175,17 +185,17 @@ export const useCategoryManager = () => {
     async (category: Category, direction: MoveDirection) => {
       const afterId = getMoveAfterId(categories, category.id, direction);
       if (afterId === undefined) return;
-      setBusyId(category.id);
+      lock(category.id);
       try {
         await categoryApi.move(category.id, { afterId });
         await reload();
       } catch (error) {
         notifyError(error);
       } finally {
-        setBusyId(null);
+        unlock(category.id);
       }
     },
-    [categories, notifyError, reload]
+    [categories, lock, notifyError, reload, unlock]
   );
 
   /** 입력하거나 바꾼 것이 있는가 → 닫을 때 "작성을 취소할까요?" (D-037) */
@@ -207,7 +217,7 @@ export const useCategoryManager = () => {
     editColor,
     editError,
     deleteConfirmId,
-    busyId,
+    busyIds,
     changeNewName,
     setNewColor,
     addCategory,
