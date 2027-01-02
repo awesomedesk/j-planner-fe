@@ -1,6 +1,7 @@
 import type { DeviceSession, EmailRequest, GoogleStartRequest, Identity, Me, MeUpdateRequest, NewPasswordRequest, PasswordRequest, TokenRequest } from '@/types/api';
 
 import apiClient from '../client';
+import { changesLogin } from './authApi';
 
 /** 구글 본인 확인 — 브라우저 이동 → `/me?reauth=google` 또는 `/me?error=…` */
 export const REAUTH_GOOGLE_PATH = '/api/v1/me/reauth/google';
@@ -19,7 +20,7 @@ export const meApi = {
   /** 이메일 바꾸기 → 202(새 주소로 인증 링크) / 400 errors email / 409 EMAIL_ALREADY_REGISTERED / 403 / 429 */
   changeEmail: (body: EmailRequest) => apiClient.put<void, EmailRequest>('/me/email', body),
   /** 새 이메일 인증 (로그인 없이) → 204(모든 기기 로그아웃) / 400 TOKEN_INVALID / 429 */
-  verifyEmailChange: (body: TokenRequest) => apiClient.post<void, TokenRequest>('/me/email/verify', body),
+  verifyEmailChange: (body: TokenRequest) => changesLogin(apiClient.post<void, TokenRequest>('/me/email/verify', body)),
   /** 비밀번호 바꾸기·추가 → 204(이 기기 유지, 다른 기기 로그아웃) / 400 PASSWORD_REJECTED(errors newPassword) / 403 */
   changePassword: (body: NewPasswordRequest) => apiClient.put<void, NewPasswordRequest>('/me/password', body),
   /** 구글 연결·본인 확인으로 이동하기 직전의 확인 → 204 (1분 안에 그 용도로 한 번). 페이지 이동에는 헤더를 붙일 수 없어서 먼저 부른다 (08 13-9) */
@@ -33,5 +34,5 @@ export const meApi = {
   /** 그 기기만 로그아웃 → 204 / 404 (지금 기기면 이 기기 로그아웃) */
   endSession: (id: string) => apiClient.delete(`/me/sessions/${encodeURIComponent(id)}`),
   /** 탈퇴 → 204(모든 기기 로그아웃 + 데이터 즉시 삭제) / 403 */
-  deleteAccount: () => apiClient.delete('/me'),
+  deleteAccount: () => changesLogin(apiClient.delete('/me')),
 };

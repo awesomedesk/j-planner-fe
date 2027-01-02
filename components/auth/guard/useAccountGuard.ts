@@ -10,6 +10,7 @@ import { hideNotices, showNotice } from '@store/slices/noticeSlice';
 import {
   ApiError,
   authApi,
+  hasPendingWrite,
   hasUnknownWrite,
   holdRequests,
   releaseRequests,
@@ -18,11 +19,12 @@ import {
   type AccountMismatch,
   type UnauthenticatedHandler,
 } from '@utils/api';
+import { announceGoogleLogin, forgetGoogleLogin, onLoginChange } from '@utils/auth/loginChange';
 import { loginPathFor } from '@utils/auth/nextPath';
 import { RESTORED_TEXT } from '@utils/auth/restored';
 import { currentFocusSpot, returnFocus, type FocusSpot } from '@utils/dom/returnFocus';
 import { currentPath, goTo } from '@utils/navigation';
-import { hasUnsaved } from '@utils/unsavedWarning';
+import { hasAnyDraft, hasUnsaved } from '@utils/unsavedWarning';
 
 import { NEW_GUARD, type Guard, type SigningIn } from './guardState';
 
@@ -34,6 +36,8 @@ const isAccountWrite = (method: string, path: string) => method !== 'GET' && (pa
 
 /** 카테고리 이름은 저장 안 한 글로 세지 않지만(D-142), 저장하다 막혔으면 버릴 때 묻는다 (D-156) */
 const isCategoryWrite = (method: string, path: string) => method !== 'GET' && path.startsWith('/categories');
+
+const isHidden = () => document.visibilityState === 'hidden';
 
 /** 앞선 저장 결과를 모르면 로그인·취소 안내 모두 그것부터 알린다. 쓰던 글이 없어도, 다른 항목이어도 (D-161) */
 const requestNow = (fallback: Guard['request']): Guard['request'] => (hasUnknownWrite() ? 'unknown' : fallback);
@@ -52,8 +56,9 @@ const requestNow = (fallback: Guard['request']): Guard['request'] => (hasUnknown
  *
  * 같은 회원인지 (08 13-9)
  * - 이메일로 견주지 않는다. 처음 확인표로 묻는 전용 확인이 같은 회원(204)이라고 할 때만 가림을 푼다
- * - 묻는 때는 둘뿐이다: 다시 로그인한 뒤, 탭으로 돌아왔을 때(먼저 가리고 묻는다). 실패하면 사용자가 [다시 확인]을 누른다
+ * - 묻는 때는 정해져 있다: 다시 로그인한 뒤, 탭으로 돌아왔을 때(먼저 가리고 묻는다). 실패하면 사용자가 [다시 확인]을 누른다
  * - 어느 요청이든 409·428을 받으면 가린다. 그 요청은 실패로 끝나고 다시 보내지 않는다
+ * - 다른 탭에서 로그인이 바뀌었다는 알림을 숨은 탭이 받아도 한 번 묻는다 (D-180, useEffect의 onLoginChange)
  * - 묻는 사이 새 소식(다시 돌아옴, 다른 회원이라는 답)이 있으면 그 전에 시작한 확인의 204는 믿지 않는다
  */
 export function useAccountGuard(isActive: boolean) {
@@ -76,6 +81,11 @@ export function useAccountGuard(isActive: boolean) {
   const renewalRef = useRef<{ me: Me; restored: boolean } | null>(null);
   /** 회원이 맞지 않아 못 읽은 조회들 → 돌아오면 화면이 다시 읽는다 */
   const missedReadsRef = useRef(new Set<string>());
+
+  /** 탭으로 돌아온 횟수. 숨은 동안 시작한 확인이 그사이 돌아왔는지 본다 */
+  const returnsRef = useRef(0);
+  /** 숨은 동안 가려 두었다 → 돌아오면 그때의 회원을 묻는다 */
+  const isForReturnRef = useRef(false);
 
   const update = useCallback((next: Guard | null) => {
     guardRef.current = next;
@@ -175,6 +185,13 @@ export function useAccountGuard(isActive: boolean) {
     },
     [applyAnswer, askAccount]
   );
+
+  /** 화면을 새로 열면 잃는 것이 있는지. 결과를 모르는 저장처럼 판단할 수 없는 것도 있는 것으로 본다 (D-180) */
+  const hasWork = useCallback(() => {
+    const now = guardRef.current;
+    const isKept = now !== null && (now.hasDraft || now.request !== 'view');
+    return isKept || hasAnyDraft() || hasPendingWrite() || hasUnknownWrite() || waitersRef.current.length > 0 || attemptRef.current !== null;
+  }, []);
 
   /** 어느 요청이 409·428을 받았을 때 (08 13-9) */
   const onMismatch = useCallback(
@@ -316,8 +333,13 @@ export function useAccountGuard(isActive: boolean) {
     if (!isActive) return;
     const onReturn = () => {
       newsRef.current += 1;
+      returnsRef.current += 1;
       // 이미 가려져 있으면 그 카드의 차례를 따른다. 확인 중이던 것은 askAccount가 다시 묻는다
-      if (guardRef.current) return;
+      if (guardRef.current) {
+        if (isForReturnRef.current && guardRef.current.card === 'checking') void check();
+        isForReturnRef.current = false;
+        return;
+      }
       // 브라우저가 쓰던 화면을 그리기 전에 가린다
       flushSync(() => cover({ card: 'checking' }));
       void check();
@@ -331,6 +353,47 @@ export function useAccountGuard(isActive: boolean) {
       window.removeEventListener('pageshow', onPageShow, true);
     };
   }, [check, cover, isActive]);
+
+  // 다른 탭에서 로그인이 바뀌면 숨은 탭은 한 번 묻는다 (D-180).
+  // 다른 회원이거나 로그인이 끝났으면 숨어 있는 동안 새로 열고, 쓰던 글이 있으면 가려만 두었다가 돌아왔을 때 계정을 확인한다
+  useEffect(() => {
+    if (!isActive) return;
+    announceGoogleLogin();
+    let signals = 0;
+    /** 묻는 중이거나, 새로 여는 중이거나, 화면을 떠남 */
+    let isBusy = false;
+    const onSignal = async () => {
+      signals += 1;
+      if (isBusy || !isHidden() || (guardRef.current && hasWork())) return;
+      isBusy = true;
+      const returns = returnsRef.current;
+      let seen: number;
+      let answer: AccountAnswer;
+      do {
+        seen = signals;
+        answer = await authApi.checkAccount();
+      } while (seen !== signals);
+      if (isStopped) return;
+      isBusy = false;
+      // 그사이 돌아왔으면 돌아왔을 때의 확인에 맡긴다
+      if (returns !== returnsRef.current || !isHidden()) return;
+      if (answer !== 'changed' && answer !== 'signedOut') return;
+      if (!hasWork()) {
+        isBusy = true;
+        forgetGoogleLogin();
+        goTo(currentPath());
+      } else if (!guardRef.current) {
+        isForReturnRef.current = true;
+        cover({ card: 'checking', hasDraft: hasAnyDraft() });
+      }
+    };
+    let isStopped = false;
+    const stop = onLoginChange(() => void onSignal());
+    return () => {
+      isStopped = true;
+      stop();
+    };
+  }, [cover, hasWork, isActive]);
 
   // 되살린 뒤 쓰던 자리로 초점 (스크롤은 그대로)
   const isGuarded = guard !== null;

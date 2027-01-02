@@ -180,6 +180,10 @@ const unknownWrites = new Set<string>();
 export const hasUnknownWrite = () => unknownWrites.size > 0;
 export const forgetUnknownWrites = () => unknownWrites.clear();
 
+/** 보내고 아직 끝나지 않은 쓰기 (다시 로그인하기를 기다리는 것 포함, D-180) */
+let pendingWrites = 0;
+export const hasPendingWrite = () => pendingWrites > 0;
+
 /** 받은 응답과 다 읽은 본문 */
 interface Reply {
   response: Response;
@@ -262,7 +266,17 @@ export class ApiClient {
     return this.csrfRequest;
   }
 
-  private async request<T>(
+  private async request<T>(method: HttpMethod, path: string, options: { params?: QueryParams; body?: unknown } = {}): Promise<T> {
+    if (method === 'GET' || isAuthCheck(method, path)) return this.exchange<T>(method, path, options);
+    pendingWrites += 1;
+    try {
+      return await this.exchange<T>(method, path, options);
+    } finally {
+      pendingWrites -= 1;
+    }
+  }
+
+  private async exchange<T>(
     method: HttpMethod,
     path: string,
     options: { params?: QueryParams; body?: unknown } = {}

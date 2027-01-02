@@ -8,6 +8,7 @@ import { fetchCategories, selectCategories } from '@store/slices/categorySlice';
 
 import { categoryApi, isApiError } from '@utils/api';
 import { useErrorNotice } from '@utils/hooks/useErrorNotice';
+import { useKeepDraft } from '@utils/hooks/useKeepDraft';
 import { useLatest } from '@utils/hooks/useLatest';
 
 import { DUPLICATED_NAME_MESSAGE, getMoveAfterId, validateCategoryName, type MoveDirection } from '../utils/categoryUtils';
@@ -236,6 +237,7 @@ export const useCategoryManager = () => {
     if (newName.trim() !== '' || newColor !== null) return true;
     return editingId !== null && editBase !== null && (editName.trim() !== editBase.name || editColor !== editBase.color);
   }, [editBase, editColor, editName, editingId, newColor, newName]);
+  useKeepDraft(isDirty);
 
   // 4. Return
   return {

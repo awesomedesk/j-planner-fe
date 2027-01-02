@@ -8,6 +8,7 @@ import { CardError } from '@components/auth/common/AuthFrame';
 import { useAuthRequest } from '@components/auth/common/useAuthRequest';
 import { authApi, isApiError, meApi } from '@utils/api';
 import { cardErrorOf } from '@utils/auth/authRules';
+import { announceLoginChange } from '@utils/auth/loginChange';
 import { goTo } from '@utils/navigation';
 
 import { AccountCard, CardSuccess } from '../common/AccountCard';
@@ -71,6 +72,7 @@ export default function DevicesCard({ refreshKey }: { refreshKey: number }) {
     if (!result.ok) return;
     setPending(null);
     if (target.kind === 'one' && target.session.current) {
+      announceLoginChange();
       goTo('/login');
       return;
     }

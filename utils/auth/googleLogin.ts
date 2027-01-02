@@ -1,5 +1,6 @@
 import { goTo } from '@utils/navigation';
 
+import { markGoogleLogin } from './loginChange';
 import { safeNextPath } from './nextPath';
 
 /**
@@ -29,6 +30,7 @@ export function googleStartPath(next?: string | null): string {
 
 /** [구글로 계속하기]·[구글로 로그인]: 구글 로그인으로 브라우저 이동 */
 export function startGoogleLogin(next?: string | null): void {
+  markGoogleLogin();
   goTo(googleStartPath(next));
 }
 

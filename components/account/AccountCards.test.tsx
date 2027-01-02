@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { installBroadcast } from '@/test/broadcast';
 import { json, problem } from '@/test/mockApi';
 import { pressTwice } from '@/test/submitTwice';
 import { goTo } from '@utils/navigation';
@@ -322,7 +323,8 @@ describe('내 계정 — 로그인한 기기 (US-37 AC3·AC4, SITE-09)', () => {
     expect(goTo).not.toHaveBeenCalled();
   });
 
-  it('이 기기 [로그아웃] → "이 기기에서 로그아웃할까요?" → 204면 로그인 화면으로', async () => {
+  it('이 기기 [로그아웃] → "이 기기에서 로그아웃할까요?" → 204면 다른 탭에 알리고(D-180) 로그인 화면으로', async () => {
+    const tabs = installBroadcast();
     signedIn({ 'DELETE /me/sessions/aaa111': () => json(204) });
     const { user } = openAccount();
     const items = await (await card('로그인한 기기')).findAllByRole('listitem');
@@ -330,6 +332,7 @@ describe('내 계정 — 로그인한 기기 (US-37 AC3·AC4, SITE-09)', () => {
     await screen.findByRole('alertdialog', { name: '이 기기에서 로그아웃할까요?' });
     await user.click(screen.getByRole('button', { name: '로그아웃하기' }));
     await waitFor(() => expect(goTo).toHaveBeenCalledWith('/login'));
+    expect(tabs.sent).toEqual(['changed']);
   });
 
   it('[다른 기기 모두 로그아웃] → 확인 → DELETE /me/sessions → 목록 다시 받음, 다른 기기가 없으면 잠금', async () => {

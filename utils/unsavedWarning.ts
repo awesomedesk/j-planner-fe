@@ -36,6 +36,18 @@ export function holdUnsavedWarning(): () => void {
 /** 저장하지 않은 글이 있는지: 일정(빠른 추가 포함)·Todo·D-Day·일기·메모 (D-142·159). 카테고리·내 계정 입력은 세지 않는다 */
 export const hasUnsaved = () => holds > 0;
 
+/** 경고 없이 '쓰던 것이 있다'고만 적어 둔다. 돌려준 함수를 부르면 지운다 (D-180) */
+let drafts = 0;
+export function keepDraft(): () => void {
+  drafts += 1;
+  return () => {
+    drafts -= 1;
+  };
+}
+
+/** 앱이 스스로 화면을 새로 열면 사라질 글이 있는지: hasUnsaved + 카테고리 이름·색. 내 계정 입력은 남기지 않는다 (D-159) */
+export const hasAnyDraft = () => holds > 0 || drafts > 0;
+
 /** 앱이 스스로 페이지를 옮길 때(로그아웃·탈퇴·세션 만료·구글 로그인)는 묻지 않는다. 뒤로 가기로 되살아나면 다시 묻는다 */
 export function skipUnsavedWarning() {
   isLeaving = true;

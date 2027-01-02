@@ -117,7 +117,11 @@ Guidance for Claude working in this repository (the **FE window** of J-planner).
   `GET /me` in `utils/api/accountTicket` (memory only — never store, URL, storage, log or error; `me()` strips it) and `client.ts` adds it to every request except the listed exceptions, so a new API
   gets it with no extra code; retries keep the first one. Server gives none → '작업을 멈췄어요' (`auth.canCheckAccount` false), nothing is read or saved. Only `GET /me/account-check` 204 uncovers
   (asked after a re-login and on tab return / bfcache return, which cover first; no polling); failed → [다시 확인]. 409 `ACCOUNT_CHANGED` / 428 `CLIENT_UPDATE_REQUIRED` cover the app and are never sent again;
-  reads missed meanwhile come back through `accountRecovered`. A button that goes to Google calls `meApi.allowGoogleStart(purpose)` first and moves only on 204. Tests: `test/setup.ts` keeps `TEST_TICKET`,
+  reads missed meanwhile come back through `accountRecovered`. **Login changed in another tab (D-180, #539)**: `utils/auth/loginChange` tells the browser's other tabs only 'changed'
+  (BroadcastChannel; no member data) after a successful login / logout / withdrawal — a new API of that kind wraps its request in `changesLogin`; a Google login marks the tab and announces when the app opens.
+  A hidden `RequireLogin` tab asks account-check once: other member / signed out → `goTo(currentPath())` while hidden if nothing would be lost (`hasWork`: drafts, pending / unknown writes), else it stays covered and asks again
+  on return. Visible tabs, failed checks and browsers without the channel keep the tab-return check only. Input that must not be lost but has no browser warning uses `useKeepDraft` (categories). Tests: `test/broadcast.ts`.
+  A button that goes to Google calls `meApi.allowGoogleStart(purpose)` first and moves only on 204. Tests: `test/setup.ts` keeps `TEST_TICKET`,
   `mockApi` adds a ticket to `GET /me`; a test that signs in again or returns to the tab also needs `GET /me/account-check`. `/login` = `LoginPage` + shared `LoginForm` (429 wait lock). Page moves use
   `utils/navigation` `goTo` (location.replace, mocked in tests). Account menu (D-109·117, #382 approved 803ad5e): `components/auth/account/` — PC ⚙ `AccountMenuButton` is a modal
   (close × first focus, `utils/hooks/useFocusTrap` Tab last↔first, transparent backdrop closes, focus back to ⚙); mobile

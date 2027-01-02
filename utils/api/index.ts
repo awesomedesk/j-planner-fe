@@ -12,6 +12,7 @@ export {
   holdRequests,
   releaseRequests,
   whenReleased,
+  hasPendingWrite,
   hasUnknownWrite,
   forgetUnknownWrites,
 } from './client';

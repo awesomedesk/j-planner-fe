@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 
+import { announceLoginChange } from '@utils/auth/loginChange';
 import { postGoogleDone, toGoogleResultCode } from '@utils/auth/googleLogin';
 import { withRestored } from '@utils/auth/restored';
 import { goTo } from '@utils/navigation';
@@ -19,6 +20,7 @@ export default function GoogleDonePage() {
     const params = new URLSearchParams(window.location.search);
     const rawError = params.get('error');
     const restored = params.get('restored') === '1';
+    if (!toGoogleResultCode(rawError)) announceLoginChange();
     if (postGoogleDone(rawError, restored)) {
       window.close();
       return;

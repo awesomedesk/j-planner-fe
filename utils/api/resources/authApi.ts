@@ -11,6 +11,8 @@ import type {
   TokenRequest,
 } from '@/types/api';
 
+import { announceLoginChange } from '@utils/auth/loginChange';
+
 import { keepFirstAccountTicket } from '../accountTicket';
 import apiClient from '../client';
 
@@ -18,6 +20,13 @@ import apiClient from '../client';
 const readMe = async () => {
   const { accountTicket, ...me } = await apiClient.get<MeWithTicket>('/me');
   return { me: me as Me, accountTicket };
+};
+
+/** 이 브라우저의 로그인이 바뀌는 요청: 성공하면 다른 탭에 알린다 (D-180) */
+export const changesLogin = async <T>(request: Promise<T>): Promise<T> => {
+  const result = await request;
+  announceLoginChange();
+  return result;
 };
 
 /** 로그인·로그아웃·내 정보 (US-34), 가입·인증 (US-33), 비밀번호 찾기·재설정 (US-35), 구글 가입 확인 (US-36) — 08 13-3·13-4 */
@@ -34,9 +43,9 @@ export const authApi = {
   /** 이 화면을 연 회원이 지금 로그인한 회원인지. 다시 로그인한 뒤와 탭으로 돌아왔을 때만 묻는다 */
   checkAccount: () => apiClient.checkAccount(),
   /** 로그인 → 내 정보 + restored(휴면 복원, US-38) + 세션 쿠키. 실패 401 / 정지 403 / 늦추기 429(Retry-After) */
-  login: (body: LoginRequest) => apiClient.post<LoginResult, LoginRequest>('/auth/login', body),
+  login: (body: LoginRequest) => changesLogin(apiClient.post<LoginResult, LoginRequest>('/auth/login', body)),
   /** 이 기기 로그아웃 (204) */
-  logout: () => apiClient.post<void>('/auth/logout'),
+  logout: () => changesLogin(apiClient.post<void>('/auth/logout')),
   /** 이 기기 빼고 모두 로그아웃 (204). '모든 기기 로그아웃' = 이것 + logout */
   logoutOtherDevices: () => apiClient.delete('/me/sessions'),
 
@@ -49,10 +58,10 @@ export const authApi = {
   /** 비밀번호 찾기 → 늘 202 (가입 여부를 드러내지 않음) */
   forgotPassword: (body: EmailRequest) => apiClient.post<void, EmailRequest>('/auth/password/forgot', body),
   /** 새 비밀번호 → 204(모든 기기 로그아웃, 로그인 안 됨) / 400 TOKEN_INVALID·PASSWORD_REJECTED(newPassword) / 429 */
-  resetPassword: (body: PasswordResetRequest) => apiClient.post<void, PasswordResetRequest>('/auth/password/reset', body),
+  resetPassword: (body: PasswordResetRequest) => changesLogin(apiClient.post<void, PasswordResetRequest>('/auth/password/reset', body)),
 
   /** 구글 가입 대기 정보 (D-083) → 200 {email, name, next?} / 400 GOOGLE_SIGNUP_EXPIRED */
   googleSignupInfo: () => apiClient.get<GoogleSignupInfo>('/auth/google/signup'),
   /** 구글 가입 확인 → 201 내 정보 + 로그인 / 400 GOOGLE_SIGNUP_EXPIRED·VALIDATION_FAILED / 409 EMAIL_ALREADY_REGISTERED(loginMethods) */
-  completeGoogleSignup: (body: GoogleSignupRequest) => apiClient.post<Me, GoogleSignupRequest>('/auth/google/signup', body),
+  completeGoogleSignup: (body: GoogleSignupRequest) => changesLogin(apiClient.post<Me, GoogleSignupRequest>('/auth/google/signup', body)),
 };
